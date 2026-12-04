@@ -3,358 +3,588 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Where are we? · 金融资产周期研究</title>
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+<meta http-equiv="Pragma" content="no-cache" />
+<meta http-equiv="Expires" content="0" />
+<title>Where are we? · 金融资产周期复盘</title>
 <link rel="preload" href="fonts/noto-serif-sc.woff2" as="font" type="font/woff2" crossorigin />
-<link rel="stylesheet" href="style.css?v=20261122h" />
-<link rel="stylesheet" href="research.css?v=20261122aa" />
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3Crect width='34' height='34' rx='7' fill='%230E1F35'/%3E%3Cpath d='M8 24 L14 15 L19 19 L27 9' stroke='%23C2A878' stroke-width='2.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='27' cy='9' r='2.2' fill='%23C2A878'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="style.css?v=2026120411" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%230E2A47'/%3E%3Cpath d='M9 27 L16 18 L22 22 L31 11' stroke='%23B08D57' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='31' cy='11' r='2.4' fill='%23B08D57'/%3E%3C/svg%3E" />
 </head>
-<body data-view="intro">
+<body>
 
-<!-- 顶部品牌栏 + 功能栏 -->
-<header class="brand">
-  <svg class="logo" viewBox="0 0 30 30">
-    <rect x="0.5" y="0.5" width="29" height="29" rx="6" fill="#0E1F35"/>
-    <path d="M7 20 L12 13 L16 16.5 L23 8" stroke="#C2A878" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-    <circle cx="23" cy="8" r="2.2" fill="#C2A878"/>
-  </svg>
-  <div class="name">Where are we?</div>
-  <div class="divider"></div>
-  <div class="tag">金融资产周期研究</div>
-
-  <nav class="topnav">
-    <a class="tn-item active" data-view="intro">首页介绍</a>
-    <div class="tn-item has-menu" id="nav-current">
-      当前观察 <span class="caret">▾</span>
-      <div class="menu">
-        <div class="menu-label">当前观察</div>
-        <a class="menu-item" data-view="trends">资产走势</a>
-        <a class="menu-item" data-view="current">综合建议</a>
-      </div>
-    </div>
-    <div class="tn-item has-menu" id="nav-assets">
-      资产周期 <span class="caret">▾</span>
-      <div class="menu">
-        <div class="menu-label">资产类别</div>
-        <div class="menu-item has-sub">
-          股票 <span class="sub-arr">›</span>
-          <div class="menu sub">
-            <div class="menu-label">股票市场</div>
-            <a class="menu-item" data-view="history">A股</a>
-            <div class="menu-item disabled">美股 <em>未上线</em></div>
-            <div class="menu-item disabled">日股 <em>未上线</em></div>
-          </div>
+<header class="nav">
+  <div class="nav-in">
+    <a class="brand" href="#home">
+      <svg class="mark" viewBox="0 0 40 40" aria-hidden="true">
+        <defs>
+          <linearGradient id="lg-mark" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#5B8CFF"/><stop offset="1" stop-color="#1E4FD8"/>
+          </linearGradient>
+        </defs>
+        <rect width="40" height="40" rx="10" fill="url(#lg-mark)"/>
+        <g class="bm-orbit">
+          <circle cx="20" cy="20" r="11.5" fill="none" stroke="#FFFFFF" stroke-width="3"
+                  stroke-dasharray="61.2 11" stroke-linecap="round"/>
+          <circle cx="30.2" cy="14.7" r="3.2" fill="#FFFFFF"/>
+        </g>
+      </svg>
+      <span class="word">Where are we?</span>
+      <span class="tag">FINANCIAL CYCLE</span>
+    </a>
+    <nav class="nav-links" id="nav-links">
+      <a class="nav-link" data-nav="home" href="#home">首页介绍</a>
+      <div class="nav-drop" data-drop="stock">
+        <button type="button">股票 <span class="caret">▾</span></button>
+        <div class="menu">
+          <a href="#a-share">A股</a>
+          <span class="menu-off">美股 <em>未上线</em></span>
+          <span class="menu-off">日股 <em>未上线</em></span>
         </div>
-        <div class="menu-item disabled">债券 <em>未上线</em></div>
-        <div class="menu-item disabled">商品 <em>未上线</em></div>
-        <div class="menu-item disabled">其他 <em>未上线</em></div>
-        <div class="menu-sep"></div>
-        <a class="menu-item" data-view="macro">宏观环境</a>
       </div>
-    </div>
-    <a class="tn-item" data-view="academy">金融学院</a>
-  </nav>
-
+      <span class="nav-off">商品 <em>未上线</em></span>
+      <span class="nav-off">债券 <em>未上线</em></span>
+    </nav>
+    <div class="nav-asof"><span class="dot"></span>数据截至 <b id="asof">—</b></div>
+  </div>
 </header>
 
-<div class="main">
+<main>
 
-  <!-- 全局研究口径：当前观察/宏观保留基准指数；A 股复盘页只保留牛熊周期 -->
-  <div class="scope-bar" id="scope-bar">
-    <div class="scope-group scope-group-index">
-      <span class="scope-label">基准指数</span>
-      <div class="scope-chips" id="scope-index"></div>
-    </div>
-    <div class="scope-group scope-cycles">
-      <span class="scope-label" id="cycle-scope-label">牛熊周期</span>
-      <div class="cycle-tabs" id="cycle-tabs"></div>
-    </div>
-  </div>
-
-  <!-- ========== 1. 首页介绍 ========== -->
-  <section class="view active" id="view-intro">
-    <div class="hero">
+<!-- ================= 首页 ================= -->
+<section id="view-home">
+  <div class="hero">
+    <div class="wrap hero-inner">
       <div class="hero-copy">
-        <div class="overline">金融资产周期研究</div>
-        <h1>History rhymes.<br>Read it.</h1>
-        <div class="cn-title">从历史中探寻当下及未来</div>
-        <div class="sub">从资产每轮牛熊的<b>宏观-中观-微观</b>视角全方位切入，还原周期形成与反转的完整机制。</div>
-        <div class="hero-actions">
-          <a class="btn solid" href="#trends">资产走势 <span class="arr">→</span></a>
-          <a class="btn ghost" href="#current">综合建议 <span class="arr">→</span></a>
-        </div>
+        <div class="kicker">Financial Asset Cycle Review</div>
+        <h1 class="h1">History rhymes.<br>Read it.</h1>
+        <p class="hero-sub">从历史中探寻当下及未来</p>
       </div>
-      <div class="hero-figure">
-        <div class="hero-fig-head"><span class="t" id="hero-name">沪深300</span><span class="r" id="hero-range"></span></div>
-        <div class="scope-chips hero-chips" id="hero-chips"></div>
-        <div id="hero-chart"></div>
-        <div class="hero-fig-foot"><span class="v" id="hero-val">—</span><span class="chg" id="hero-chg">—</span><span class="note">牛市金 · 熊市青</span></div>
-      </div>
-    </div>
-
-    <div class="sec-head">
-      <div>
-        <div class="overline">Asset Selection</div>
-        <h2 class="section-title">资产类别</h2>
-      </div>
-      <div class="sec-meta">4 类资产 · 已上线 1</div>
-    </div>
-    <div class="asset-grid">
-      <a class="asset-card active" href="#history">
-        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V9M9 21V4M15 21v-7M21 21v-9"/></svg>
-        <span class="a-name">股票</span><span class="a-sub">A 股 · 已上线</span>
-      </a>
-      <div class="asset-card disabled">
-        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8l4 4 4-4 4 4 4-4"/><path d="M4 20h16"/></svg>
-        <span class="a-name">债券</span><span class="a-sub">未上线</span>
-      </div>
-      <div class="asset-card disabled">
-        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 5v8l-8 5-8-5V8z"/><path d="M12 8v8M8 12h8"/></svg>
-        <span class="a-name">商品</span><span class="a-sub">未上线</span>
-      </div>
-      <div class="asset-card disabled">
-        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M7 12h10"/></svg>
-        <span class="a-name">其他</span><span class="a-sub">未上线</span>
+      <div class="hero-mark" aria-hidden="true">
+        <svg class="cycle-mark" viewBox="0 0 220 220">
+          <defs>
+            <linearGradient id="lg-ring" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#6E9BFF"/>
+              <stop offset=".55" stop-color="#2F6BFF"/>
+              <stop offset="1" stop-color="#1B45C4"/>
+            </linearGradient>
+            <linearGradient id="lg-trail" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#FFFFFF" stop-opacity="0"/>
+              <stop offset="1" stop-color="#FFFFFF" stop-opacity=".95"/>
+            </linearGradient>
+            <radialGradient id="rg-glow">
+              <stop offset="0" stop-color="#2F6BFF" stop-opacity=".14"/>
+              <stop offset=".7" stop-color="#2F6BFF" stop-opacity=".05"/>
+              <stop offset="1" stop-color="#2F6BFF" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <!-- 中心呼吸光晕 -->
+          <circle class="cm-glow" cx="110" cy="110" r="78" fill="url(#rg-glow)"/>
+          <!-- 骨架 -->
+          <circle class="cm-ghost" cx="110" cy="110" r="86"/>
+          <circle class="cm-inner" cx="110" cy="110" r="63"/>
+          <!-- 渐变主弧 -->
+          <circle class="cm-spin" cx="110" cy="110" r="86"/>
+          <!-- 轨道卫星：亮点 + 拖尾，绕轨道运行 -->
+          <g class="cm-orbit">
+            <path class="cm-trail" d="M 175.9 54.7 A 86 86 0 0 1 196 110" />
+            <circle class="cm-sat" cx="196" cy="110" r="5.2"/>
+            <circle class="cm-sat-core" cx="196" cy="110" r="2.1"/>
+          </g>
+        </svg>
       </div>
     </div>
-
-  </section>
-
-  <!-- ========== 2. 历史复盘（A股） ========== -->
-  <section class="view" id="view-history">
-    <div class="page-head">
-      <div>
-        <div class="overline">A-Share · Cycle Review</div>
-        <h1 class="page-title">A股五轮牛熊复盘</h1>
-      </div>
-      <div class="page-meta">2005 — 2026 · 5 轮周期</div>
-    </div>
-
-    <div class="chart-card">
-      <div class="chart" id="chart-history"></div>
-    </div>
-
-    <div id="cycle-overview"></div>
-  </section>
-
-  <!-- ========== 2b. 单轮牛熊完整叙事 ========== -->
-  <section class="view" id="view-cycle">
-    <div id="cycle-page"></div>
-  </section>
-
-  <!-- ========== 3. 当前观察 ========== -->
-  <!-- ===== 当前观察 · 资产走势 ===== -->
-  <section class="view" id="view-trends">
-    <div class="page-head">
-      <div>
-        <div class="overline">Asset Cycles</div>
-        <h1 class="page-title">资产走势</h1>
-      </div>
-      <div class="page-meta" id="trends-asof"></div>
-    </div>
-
-    <div class="sec-head">
-      <div>
-        <div class="overline">Cycle Overlay</div>
-        <h2 class="section-title">各轮周期走势</h2>
-      </div>
-      <div class="sec-meta">每轮从 0 起算 · 横轴为该轮第 N 个交易日</div>
-    </div>
-    <div class="asset-flow">
-      <div class="af-list" id="af-list"></div>
-      <div class="af-main chart-card">
-        <div class="card-head"><h2 id="af-title"></h2><span class="asof" id="af-cycle-count"></span></div>
-        <div class="scope-chips af-items" id="af-items"></div>
-        <div class="chart" id="chart-cycle-overlay" style="height:400px"></div>
-        <div class="af-note" id="af-note"></div>
-        <div class="af-stats" id="af-stats"></div>
-      </div>
-    </div>
-
-    <div class="sec-head trend-scenario-head">
-      <div>
-        <div class="overline">Historical Analogues · Forward Path</div>
-        <h2 class="section-title">历史走势与未来 20 日路径</h2>
-        <p class="trend-scenario-intro">左侧为当前指数最近 20 个交易日，右侧从最新实际终点接续历史相似走势的后续分布。</p>
-      </div>
-      <div class="sec-meta" id="forward-scenario-meta">跟随上方 A 股指数选择</div>
-    </div>
-    <div id="forward-scenario"></div>
-  </section>
-
-  <!-- ===== 当前观察 · 综合建议 ===== -->
-  <section class="view" id="view-current">
-    <div class="page-head">
-      <div>
-        <div class="overline">Recommendation</div>
-        <h1 class="page-title">综合建议</h1>
-      </div>
-      <div class="page-meta" id="dash-asof"></div>
-    </div>
-
-    <div class="af-list af-list-cur" id="af-list-cur"></div>
-    <span id="conclusion-anchor"></span>
-    <div class="rec" id="conclusion"></div>
-
-    <div id="a-only">
-      <!-- 两套原评价系统：左历史统计 / 右机器学习 -->
-      <div class="rec-grid">
-        <section class="rec-panel">
-          <div class="rec-panel-h">
-            <div class="rph-t"><span class="rph-n">A</span>历史统计</div>
-            <div class="rph-r">
-              <button type="button" class="guide-btn" data-guide="A" aria-expanded="false">指标说明<i>▾</i></button>
-              <div class="rph-s" id="hist-asof"></div>
-            </div>
-          </div>
-          <div class="panel-guide" id="guide-A" hidden>
-            <dl>
-              <dt>阶段</dt><dd>该指数当前处于牛市还是熊市（按牛熊周期划分）。</dd>
-              <dt>技术</dt><dd>趋势 / 位置 / 量价 / 动量九项打分。分数越高代表<b>越超跌、越极端</b>，不是越强。</dd>
-              <dt>基本面</dt><dd>估值（PE / PB）与财务（营收增速、毛利率、负债率、每股现金流、股息率）。分数越高越便宜。</dd>
-              <dt>情绪</dt><dd>换手率、成交占比、两融等情绪分位。分数越高代表市场越冷清。</dd>
-              <dt>10日 / 20日</dt><dd>历史上与当前状态最相似的交易日，其后 10 / 20 个交易日的上涨概率；下方小字是独立片段数（样本不重叠的段数），段数越多越可信。</dd>
-              <dt>模型20</dt><dd>机器学习给出的「20 日上行估计」百分比，与右侧 B 面板同一来源。</dd>
-              <dt>综合</dt><dd>综合分 = 65% × 规则分（10/20 日收缩胜率加权）+ 35% × 模型 20 日上行估计，用于排序。</dd>
-              <dt>倾向</dt><dd>综合以上维度得出的操作倾向：偏买入 / 观察 / 偏减仓。</dd>
-            </dl>
-            <p class="pg-note">分数区间 0–100，均为「历史分位」而非绝对好坏：技术、估值、情绪三类都是分数越高越极端。</p>
-          </div>
-          <div class="ml-tabs">
-            <button class="ml-tab on" data-htab="idx">指数 <em>8</em></button>
-            <button class="ml-tab" data-htab="sec">板块 <em>31</em></button>
-          </div>
-          <div class="ml-pane" id="hist-pane-idx" data-hpane="idx"></div>
-          <div class="ml-pane" id="hist-pane-sec" data-hpane="sec" hidden></div>
-          <div class="ml-note" id="hist-note"></div>
-        </section>
-        <section class="rec-panel">
-          <div class="rec-panel-h">
-            <div class="rph-t"><span class="rph-n">B</span>机器学习机制</div>
-            <div class="rph-r">
-              <button type="button" class="guide-btn" data-guide="B" aria-expanded="false">模型说明<i>▾</i></button>
-              <div class="rph-s" id="ml-asof"></div>
-            </div>
-          </div>
-          <div class="panel-guide" id="guide-B" hidden>
-            <dl>
-              <dt>未来 20 日上行估计</dt><dd>模型估计未来 20 个交易日收盘价高于今天的概率。<b>不是实际胜率</b>，只适合横向比较不同指数的相对强弱。</dd>
-              <dt>20 日中位</dt><dd>相似历史样本在后 20 个交易日收益的中位数，代表「典型情况」。</dd>
-              <dt>下行 P10</dt><dd>相似样本的第 10 百分位收益，代表偏悲观情况（约 10% 的样本比它更差）。</dd>
-              <dt>上行 P90</dt><dd>相似样本的第 90 百分位收益，代表偏乐观情况（约 10% 的样本比它更好）。</dd>
-              <dt>扇形图</dt><dd>中间深色线是<b>中位路径</b>，浅色区间是 <b>P10–P90 分位带</b>；越往右越宽，说明时间越远、不确定性越大。</dd>
-              <dt>下方表格</dt><dd>按综合分排序的指数（或板块），给出「10 日中位 / 20 日上行 / 20 日中位」，用于同一时点的横向对比。</dd>
-            </dl>
-            <p class="pg-note">模型基于历史相似样本的统计分布，不预测单一路径；样本重叠时独立性会下降，仅供参考。</p>
-          </div>
-          <div id="ml-body"></div>
-        </section>
-      </div>
-
-      <!-- 可观察的资金面代理 -->
-      <div class="sec-head research-head">
-        <div>
-          <div class="overline">ETF Flow Proxy</div>
-          <h2 class="section-title">宽基 ETF 净申购 · 资金面确认</h2>
-          <p class="section-intro">以份额变化 × 收盘价估算 20 日净申购，作为资金面代理，不等同于国家队全部交易。</p>
-        </div>
-        <div class="sec-meta" id="nsf-asof"></div>
-      </div>
-      <div class="chart-card research-chart-card" id="nsf-card">
-        <div class="scope-chips nsf-scope" id="nsf-scope"></div>
-        <div class="chart" id="chart-nsf" style="height:380px"></div>
-        <div class="ss-note" id="nsf-note"></div>
-      </div>
-
-      <!-- 原模型面板 -->
-      <div class="sec-head">
-        <div>
-          <div class="overline">Model Panel</div>
-          <h2 class="section-title">模型面板</h2>
-        </div>
-        <div class="rph-r">
-          <button type="button" class="guide-btn" data-guide="MP" aria-expanded="false">指标说明<i>▾</i></button>
-          <div class="sec-meta" id="mp-asof"></div>
-        </div>
-      </div>
-      <div class="panel-guide" id="guide-MP" hidden>
-        <dl>
-          <dt>集成分</dt><dd>把下面四项等权平均成 0–100 的分。分数越高 ≈ 越接近底部、越值得分批建仓。</dd>
-          <dt>20 日转牛概率</dt><dd>历史上处在<b>相同熊市进度</b>时，未来 20 个交易日内熊市结束的频率。</dd>
-          <dt>中位剩余</dt><dd>在「已经走了这么多天」的前提下，熊市<b>还要再走多久</b>（中位数，单位交易日）。</dd>
-          <dt>20 日 VaR95</dt><dd>尾部风险：未来 20 个交易日、95% 置信度下的最大跌幅（当前取样为创业板指）。</dd>
-          <dt>贝叶斯后验</dt><dd>以海外市场同阶段收益为先验、A 股历史为数据，融合后的阶段期望收益。</dd>
-        </dl>
-        <p class="pg-note">口径提示：集成分的「横截面排名」目前用板块均值近似、「模型中位」取 60 日预测，而面板其余指标是 20 日口径；转牛概率的历史进度按「该市场最长熊市」归一化，高进度段样本较少。这些均已标注，解读时请结合三项一起看，不要单看一个数字。</p>
-      </div>
-      <div class="mp-tiles" id="mp-tiles"></div>
-      <div class="mp-grid">
-        <div class="mp-card">
-          <div class="mp-h"><b>横截面排名</b><span>未来 20 日相对强弱</span></div>
-          <div class="chart" id="mp-rank" style="height:250px"></div>
-        </div>
-        <div class="mp-card">
-          <div class="mp-h"><b>熊市生存曲线</b><span>已经走了多久，还剩多久</span></div>
-          <div class="chart" id="mp-surv" style="height:250px"></div>
-        </div>
-        <div class="mp-card">
-          <div class="mp-h"><b>转牛概率</b><span>按已走时间分档，未来 20 日</span></div>
-          <div class="chart" id="mp-trans" style="height:230px"></div>
-        </div>
-        <div class="mp-card">
-          <div class="mp-h"><b>变点强度</b><span>近 250 个交易日</span></div>
-          <div class="chart" id="mp-cp" style="height:230px"></div>
-        </div>
-      </div>
-
-      <div class="sec-head research-head">
-        <div>
-          <div class="overline">Key Indicators · Historical Position</div>
-          <h2 class="section-title">关键指标 · 历史位置</h2>
-        </div>
-        <div class="sec-meta">14 项全A</div>
-      </div>
-      <div class="ind-sub"><b>全A 结构指标</b><span>2005 起 · 周频</span></div>
-      <div class="ind-grid" id="ind-grid"></div>
-    </div>
-  </section>
-
-  <!-- ========== 4. 宏观环境 ========== -->
-  <section class="view" id="view-macro">
-    <div class="page-head">
-      <div>
-        <div class="overline">Macro Environment</div>
-        <h1 class="page-title">宏观环境</h1>
-      </div>
-      <div class="page-meta" id="macro-meta">ADV 中国宏观</div>
-    </div>
-    <div class="chart-card" id="macro-corr-card">
-      <div class="card-head"><h2>宏观指标与牛熊的相关性</h2><span class="asof" id="macro-corr-asof"></span></div>
-      <div id="macro-corr-body"></div>
-    </div>
-    <div class="ind-grid" id="macro-grid"></div>
-  </section>
-
-  <!-- ========== 5. 金融学院 ========== -->
-  <section class="view" id="view-academy">
-    <div class="page-head">
-      <div>
-        <div class="overline">Academy</div>
-        <h1 class="page-title">金融学院</h1>
-      </div>
-      <div class="page-meta">即将上线</div>
-    </div>
-  </section>
-
-  <div class="foot">
-    历史规律不代表未来，仅供复盘研究，不构成投资建议。
+    <div class="hero-map" id="world-map"></div>
   </div>
-</div>
+
+  <div class="wrap section" id="framework">
+    <div class="sec-head">
+      <div>
+        <div class="kicker">Research Framework</div>
+        <h2 class="h2">研究框架</h2>
+        <p class="framework-sub">以 AI 驱动金融资产研究</p>
+      </div>
+    </div>
+    <div class="flow-wrap">
+      <svg class="flow" viewBox="0 0 1240 580" role="img" aria-labelledby="fw-title fw-desc">
+        <title id="fw-title">AI 驱动金融资产研究框架</title>
+        <desc id="fw-desc">AI 研究引擎依次完成市场状态识别、条件概率预测、历史相似场景对照、事后验证与复盘，并将验证结果回流修正状态判断。</desc>
+        <defs>
+          <marker id="fw-arrow" markerWidth="7" markerHeight="5" refX="6" refY="2.5" orient="auto">
+            <polygon points="0 0, 7 2.5, 0 5" fill="#2F6BFF"/>
+          </marker>
+          <symbol id="icon-regime" viewBox="0 0 24 24">
+            <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 19h18"/><path d="M4 15l4-5 4 3 4-7 4 4"/><path d="M4 5v14" opacity=".4"/>
+            </g>
+          </symbol>
+          <symbol id="icon-prob" viewBox="0 0 24 24">
+            <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 19h18"/><path d="M3 17c3 0 4-1 5-4s2-7 4-7 3 4 4 7 2 4 5 4"/>
+              <path d="M12 6v13" stroke-dasharray="3 3" opacity=".5"/>
+            </g>
+          </symbol>
+          <symbol id="icon-analog" viewBox="0 0 24 24">
+            <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="16" rx="2"/><path d="M6 15l3-4 3 2 3-5 3 3"/>
+              <path d="M3 8h18" opacity=".4"/>
+            </g>
+          </symbol>
+          <symbol id="icon-valid" viewBox="0 0 24 24">
+            <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20 11a8 8 0 0 0-14-5L4 8"/><path d="M4 4v4h4"/>
+              <path d="M4 13a8 8 0 0 0 14 5l2-2"/><path d="M20 20v-4h-4"/><path d="M8 12l3 3 5-6"/>
+            </g>
+          </symbol>
+        </defs>
+
+        <!-- AI 引擎 -->
+        <rect x="0" y="0" width="1240" height="76" rx="12" fill="#F5F8FC" stroke="#E5EBF3" stroke-width="1"/>
+        <rect x="22" y="18" width="40" height="40" rx="10" fill="#2F6BFF"/>
+        <text x="42" y="45" fill="#FFFFFF" font-size="15" font-weight="700" font-family="-apple-system, PingFang SC, sans-serif" text-anchor="middle">AI</text>
+        <text x="78" y="36" fill="#0A1220" font-size="17" font-weight="700" font-family="-apple-system, PingFang SC, sans-serif">AI 研究引擎</text>
+        <text x="78" y="60" fill="#5B6979" font-size="13.5" font-family="-apple-system, PingFang SC, sans-serif">数据 · 特征 · 模型 · 证据</text>
+        <text x="1220" y="36" fill="#0A1220" font-size="13.5" font-weight="600" font-family="-apple-system, PingFang SC, sans-serif" text-anchor="end">宏观 · 中观 · 微观 · 行情 · 交易行为</text>
+        <text x="1220" y="60" fill="#8A97A8" font-size="10" letter-spacing="1.8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="end">POINT-IN-TIME DATA · FEATURE STORE · MODEL REGISTRY</text>
+
+        <!-- 引擎到四步 -->
+        <g fill="none" stroke="#9DB4D8" stroke-width="1.1">
+          <line x1="140" y1="76" x2="140" y2="112" marker-end="url(#fw-arrow)"/>
+          <line x1="460" y1="76" x2="460" y2="112" marker-end="url(#fw-arrow)"/>
+          <line x1="780" y1="76" x2="780" y2="112" marker-end="url(#fw-arrow)"/>
+          <line x1="1100" y1="76" x2="1100" y2="112" marker-end="url(#fw-arrow)"/>
+        </g>
+
+        <!-- 主流程箭头 -->
+        <g fill="none" stroke="#2F6BFF" stroke-width="1.2">
+          <line x1="285" y1="279" x2="315" y2="279" marker-end="url(#fw-arrow)"/>
+          <line x1="605" y1="279" x2="635" y2="279" marker-end="url(#fw-arrow)"/>
+          <line x1="925" y1="279" x2="955" y2="279" marker-end="url(#fw-arrow)"/>
+        </g>
+
+        <g class="step">
+          <rect class="step-bg" x="0" y="116" width="280" height="326" rx="12" fill="#FFFFFF" stroke="#E5EBF3" stroke-width="1"/>
+          <rect class="chip" x="20" y="136" width="52" height="30" rx="7" fill="rgba(10,24,48,.05)"/>
+          <text class="num" x="46" y="157" fill="#5B6979" font-size="13.5" font-weight="700" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="middle">01</text>
+          <rect class="iconbox" x="20" y="182" width="56" height="56" rx="10" fill="rgba(10,24,48,.04)"/>
+          <use class="icon" href="#icon-regime" x="32" y="194" width="32" height="32" color="#0A1830"/>
+          <text class="ttl" x="20" y="284" fill="#0A1220" font-size="21" font-weight="700" font-family="-apple-system, PingFang SC, sans-serif">状态识别</text>
+          <text class="ttl" x="20" y="318" fill="#5B6979" font-size="14.5" font-family="-apple-system, PingFang SC, sans-serif">识别趋势、波动与切换风险</text>
+          <text class="ttl" x="20" y="344" fill="#8A97A8" font-size="14" font-family="-apple-system, PingFang SC, sans-serif">输出实时市场状态概率</text>
+          <line class="divider" x1="20" y1="382" x2="260" y2="382" stroke="rgba(10,24,48,.08)" stroke-width="1"/>
+          <text class="ttl" x="20" y="410" fill="#8A97A8" font-size="10" letter-spacing="1.8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">OUTPUT</text>
+          <text class="ttl" x="260" y="411" fill="#0A1220" font-size="15.5" font-weight="700" font-family="-apple-system, PingFang SC, sans-serif" text-anchor="end">状态画像</text>
+        </g>
+        <g class="step">
+          <rect class="step-bg" x="320" y="116" width="280" height="326" rx="12" fill="#FFFFFF" stroke="#E5EBF3" stroke-width="1"/>
+          <rect class="chip" x="340" y="136" width="52" height="30" rx="7" fill="rgba(10,24,48,.05)"/>
+          <text class="num" x="366" y="157" fill="#5B6979" font-size="13.5" font-weight="700" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="middle">02</text>
+          <rect class="iconbox" x="340" y="182" width="56" height="56" rx="10" fill="rgba(10,24,48,.04)"/>
+          <use class="icon" href="#icon-prob" x="352" y="194" width="32" height="32" color="#0A1830"/>
+          <text class="ttl" x="340" y="284" fill="#0A1220" font-size="21" font-weight="700" font-family="-apple-system, PingFang SC, sans-serif">概率预测</text>
+          <text class="ttl" x="340" y="318" fill="#5B6979" font-size="14.5" font-family="-apple-system, PingFang SC, sans-serif">估计多期限收益与回撤分布</text>
+          <text class="ttl" x="340" y="344" fill="#8A97A8" font-size="14" font-family="-apple-system, PingFang SC, sans-serif">给出情景概率与置信度</text>
+          <line class="divider" x1="340" y1="382" x2="580" y2="382" stroke="rgba(10,24,48,.08)" stroke-width="1"/>
+          <text class="ttl" x="340" y="410" fill="#8A97A8" font-size="10" letter-spacing="1.8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">OUTPUT</text>
+          <text class="ttl" x="580" y="411" fill="#0A1220" font-size="15.5" font-weight="700" font-family="-apple-system, PingFang SC, sans-serif" text-anchor="end">概率分布</text>
+        </g>
+        <g class="step">
+          <rect class="step-bg" x="640" y="116" width="280" height="326" rx="12" fill="#FFFFFF" stroke="#E5EBF3" stroke-width="1"/>
+          <rect class="chip" x="660" y="136" width="52" height="30" rx="7" fill="rgba(10,24,48,.05)"/>
+          <text class="num" x="686" y="157" fill="#5B6979" font-size="13.5" font-weight="700" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="middle">03</text>
+          <rect class="iconbox" x="660" y="182" width="56" height="56" rx="10" fill="rgba(10,24,48,.04)"/>
+          <use class="icon" href="#icon-analog" x="672" y="194" width="32" height="32" color="#0A1830"/>
+          <text class="ttl" x="660" y="284" fill="#0A1220" font-size="21" font-weight="700" font-family="-apple-system, PingFang SC, sans-serif">历史对照</text>
+          <text class="ttl" x="660" y="318" fill="#5B6979" font-size="14.5" font-family="-apple-system, PingFang SC, sans-serif">匹配宏观、中观、微观条件</text>
+          <text class="ttl" x="660" y="344" fill="#8A97A8" font-size="14" font-family="-apple-system, PingFang SC, sans-serif">比较相似与不同结局</text>
+          <line class="divider" x1="660" y1="382" x2="900" y2="382" stroke="rgba(10,24,48,.08)" stroke-width="1"/>
+          <text class="ttl" x="660" y="410" fill="#8A97A8" font-size="10" letter-spacing="1.8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">OUTPUT</text>
+          <text class="ttl" x="900" y="411" fill="#0A1220" font-size="15.5" font-weight="700" font-family="-apple-system, PingFang SC, sans-serif" text-anchor="end">历史对照</text>
+        </g>
+        <g class="step">
+          <rect class="step-bg" x="960" y="116" width="280" height="326" rx="12" fill="#FFFFFF" stroke="#E5EBF3" stroke-width="1"/>
+          <rect class="chip" x="980" y="136" width="52" height="30" rx="7" fill="rgba(10,24,48,.05)"/>
+          <text class="num" x="1006" y="157" fill="#5B6979" font-size="13.5" font-weight="700" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="middle">04</text>
+          <rect class="iconbox" x="980" y="182" width="56" height="56" rx="10" fill="rgba(10,24,48,.04)"/>
+          <use class="icon" href="#icon-valid" x="992" y="194" width="32" height="32" color="#0A1830"/>
+          <text class="ttl" x="980" y="284" fill="#0A1220" font-size="21" font-weight="700" font-family="-apple-system, PingFang SC, sans-serif">验证复盘</text>
+          <text class="ttl" x="980" y="318" fill="#5B6979" font-size="14.5" font-family="-apple-system, PingFang SC, sans-serif">跟踪预测与实际结果偏差</text>
+          <text class="ttl" x="980" y="344" fill="#8A97A8" font-size="14" font-family="-apple-system, PingFang SC, sans-serif">沉淀证据，校准模型</text>
+          <line class="divider" x1="980" y1="382" x2="1220" y2="382" stroke="rgba(10,24,48,.08)" stroke-width="1"/>
+          <text class="ttl" x="980" y="410" fill="#8A97A8" font-size="10" letter-spacing="1.8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">OUTPUT</text>
+          <text class="ttl" x="1220" y="411" fill="#0A1220" font-size="15.5" font-weight="700" font-family="-apple-system, PingFang SC, sans-serif" text-anchor="end">验证记录</text>
+        </g>
+
+        <!-- 验证回流 -->
+        <path d="M1100 442 V492 Q1100 500 1092 500 H148 Q140 500 140 492 V448"
+              fill="none" stroke="#9DB4D8" stroke-width="1.1" stroke-dasharray="5,5" marker-end="url(#fw-arrow)"/>
+        <rect x="528" y="486" width="184" height="26" rx="6" fill="#FFFFFF"/>
+        <text x="620" y="504" fill="#5B6979" font-size="13" font-family="-apple-system, PingFang SC, sans-serif" text-anchor="middle">验证结果反哺研究</text>
+
+        <!-- 底部图例 -->
+        <text x="0" y="562" fill="#8A97A8" font-size="9.5" letter-spacing="1.8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">RESEARCH LOOP</text>
+        <line x1="150" y1="558" x2="190" y2="558" stroke="#5B6979" stroke-width="1.2"/>
+        <text x="200" y="562" fill="#5B6979" font-size="12.5" font-family="-apple-system, PingFang SC, sans-serif">研究流程</text>
+        <line x1="296" y1="558" x2="336" y2="558" stroke="#5B6979" stroke-width="1.2" stroke-dasharray="5,5"/>
+        <text x="346" y="562" fill="#5B6979" font-size="12.5" font-family="-apple-system, PingFang SC, sans-serif">验证回流</text>
+        <text x="1240" y="562" fill="#8A97A8" font-size="12.5" font-family="-apple-system, PingFang SC, sans-serif" text-anchor="end">状态 → 分布 → 类比 → 证据 → 再识别</text>
+      </svg>
+    </div>
+
+    <!-- 窄屏：四步纵向排列 -->
+    <div class="flow-m">
+      <div class="fm-engine">
+        <span class="fm-ai">AI</span>
+        <div class="fm-engine-t"><b>AI 研究引擎</b><i>数据 · 特征 · 模型 · 证据</i></div>
+      </div>
+      <div class="fm-step">
+        <div class="fm-top">
+          <span class="fm-num">01</span>
+          <svg class="fm-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-regime"/></svg>
+          <b class="fm-title">状态识别</b>
+        </div>
+        <p class="fm-desc">识别趋势、波动与切换风险<br><span>输出实时市场状态概率</span></p>
+        <div class="fm-out"><span>OUTPUT</span><b>状态画像</b></div>
+      </div>
+      <div class="fm-step">
+        <div class="fm-top">
+          <span class="fm-num">02</span>
+          <svg class="fm-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-prob"/></svg>
+          <b class="fm-title">概率预测</b>
+        </div>
+        <p class="fm-desc">估计多期限收益与回撤分布<br><span>给出情景概率与置信度</span></p>
+        <div class="fm-out"><span>OUTPUT</span><b>概率分布</b></div>
+      </div>
+      <div class="fm-step">
+        <div class="fm-top">
+          <span class="fm-num">03</span>
+          <svg class="fm-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-analog"/></svg>
+          <b class="fm-title">历史对照</b>
+        </div>
+        <p class="fm-desc">匹配宏观、中观、微观条件<br><span>比较相似与不同结局</span></p>
+        <div class="fm-out"><span>OUTPUT</span><b>历史对照</b></div>
+      </div>
+      <div class="fm-step">
+        <div class="fm-top">
+          <span class="fm-num">04</span>
+          <svg class="fm-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-valid"/></svg>
+          <b class="fm-title">验证复盘</b>
+        </div>
+        <p class="fm-desc">跟踪预测与实际结果偏差<br><span>沉淀证据，校准模型</span></p>
+        <div class="fm-out"><span>OUTPUT</span><b>验证记录</b></div>
+      </div>
+      <div class="fm-loop">验证结果反哺研究</div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= A股 ================= -->
+<section id="view-a" hidden>
+  <div class="wrap page-head">
+    <div>
+      <div class="kicker">A-Share</div>
+      <h2 class="h2">A股</h2>
+    </div>
+  </div>
+
+  <div class="wrap tabs-float">
+    <div class="funcbar">
+      <div class="seg">
+        <button class="seg-btn on" data-atab="current">当前观察</button>
+        <button class="seg-btn" data-atab="cycle">历史牛熊</button>
+      </div>
+      <div class="chips funcbar-idx" id="a-sub-chips">
+        <button class="chip-btn on" data-asub="view">市场定位</button>
+        <button class="chip-btn" data-asub="alloc">指数策略</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 当前观察 -->
+  <div class="wrap" id="a-current" style="padding-bottom:70px">
+    <div id="a-sub-index">
+      <div id="a-idx-body" class="eds">
+        <!-- ===== 子页一：市场定位 ===== -->
+        <div id="a-view-pos">
+        <div class="chips ph-sticky" id="ph-chips"></div>
+        <section class="eds-hero" style="padding-top:26px">
+          <div class="eds-hero-l">
+            <div class="kicker" id="ph-kicker">市场定位 · 周度</div>
+            <div class="ph-main" id="ph-main">—</div>
+            <div class="eds-verdict flat" id="ph-sub" style="font-size:40px">—</div>
+            <div class="eds-hold" id="ph-dur">—</div>
+            <div class="ph-concl" id="ph-concl"></div>
+            <div class="ph-prog" id="ph-prog"></div>
+          </div>
+          <div class="eds-hero-r">
+            <div class="ph-sub-t">历史同期对比 · 同一阶段</div>
+            <div id="ph-hist"></div>
+            <div class="eds-foot" id="ph-lag"></div>
+          <div class="ph-sub-t" style="margin-top:26px">各指标当前的历史分位（近 10 年）</div>
+            <div id="ph-gauges"></div>
+            <div class="gauge-hint">分位 = 现在处在近 10 年的什么位置（0% = 历史最低，100% = 历史最高）。<b>估值</b>越高越贵、<b>动量</b>越高越强、<b>成交热度</b>越高越热、<b>杠杆</b>越高越激进。</div>
+            <button class="doc-btn" id="ph-gbtn" type="button" style="margin-top:14px">各指标历史走势 ＋</button>
+          </div>
+        </section>
+
+        <div class="eds-doc" id="ph-gdoc" hidden>
+          <div class="gcharts" id="ph-gcharts"></div>
+          <div class="eds-foot" id="ph-grule"></div>
+        </div>
+
+        <section class="eds-sec">
+          <div class="eds-head">
+            <h3>历史走势对比</h3>
+            <div class="seg ph-win" id="ph-win">
+              <button class="seg-btn" data-pwin="w1">1 周</button>
+              <button class="seg-btn" data-pwin="m1">1 个月</button>
+              <button class="seg-btn on" data-pwin="m3">3 个月</button>
+            </div>
+          </div>
+          <div class="bt-split" style="grid-template-columns:1fr 1fr;gap:40px">
+            <div>
+              <div class="ph-sub-t" id="ph-cy-t">历轮同类区间走势 · 2005 年以来</div>
+              <div id="ph-cycles" class="chart" style="height:330px"></div>
+            </div>
+            <div>
+              <div class="ph-sub-t" id="ph-an-t">相似形态对比</div>
+              <div id="ph-analog" class="chart" style="height:330px"></div>
+            </div>
+          </div>
+          <div id="ph-edge"></div>
+          <div class="eds-foot" id="ph-an-note"></div>
+          <button class="doc-btn" id="ph-fbtn" type="button" style="margin-top:14px">历史统计表（全部同阶段段）＋</button>
+          <div id="ph-fdoc" hidden>
+            <div id="ph-fwd" style="margin-top:16px"></div>
+          </div>
+        </section>
+
+        <section class="eds-sec">
+          <div class="eds-head"><h3>近 10 年阶段时间带</h3><span class="meta">每周一格 · 牛 / 熊 / 震荡</span></div>
+          <div class="hold-strip" id="ph-band"></div>
+          <div class="ph-years" id="ph-years"></div>
+          <div class="hold-legend" id="ph-legend"></div>
+          <div class="eds-foot">红色=牛市、绿色=熊市、灰色=震荡市；深一档为子状态里的强势半段（趋势上行 / 底部修复 / 趋势修复）。当前所处阶段见上方定位。</div>
+        </section>
+
+        <div class="ph-foot" id="ph-foot"></div>
+        </div>
+
+        <!-- ===== 子页二：资产配置（量化策略布局） ===== -->
+        <div id="a-view-alloc" hidden>
+          <section class="eds-hero">
+            <div class="eds-hero-l">
+              <div class="kicker">指数策略 · 大类资产周频轮动</div>
+              <div class="eds-verdict" id="av-act" style="font-size:72px">—</div>
+              <div class="eds-hold" id="av-hold">—</div>
+              <div class="eds-hero-sub" id="av-signal">—</div>
+              <div class="wbar" id="av-wbar"></div>
+              <div class="eds-hero-sub" id="av-risk"></div>
+              <div class="eds-hero-sub">9 资产池：7 股指 + 黄金ETF + 10年国债ETF · 空仓信号时股票换短融ETF</div>
+            </div>
+            <div class="eds-hero-r">
+              <div class="mgrid" id="av-metrics"></div>
+            </div>
+          </section>
+
+          <section class="eds-sec">
+            <div class="eds-head"><h3>净值与回撤</h3><span class="meta">近 10 年 · 双边万五已扣 · 图例可开关指数对照</span></div>
+            <div id="alloc-nav" class="chart" style="height:300px"></div>
+            <div id="av-dd" class="chart" style="height:110px"></div>
+            <div class="bt-split" style="margin-top:18px">
+              <div id="alloc-stats"></div>
+              <div class="eds-foot" id="alloc-note" style="margin-top:4px"></div>
+            </div>
+          </section>
+
+          <section class="eds-sec">
+            <div class="eds-head"><h3>持仓与调仓</h3><span class="meta">Top2 等权 · 跌出前 4 名才换仓</span></div>
+            <div class="eds-sub" style="border-top:0;padding-top:0;margin-top:0">当前资产评分与选择</div>
+            <div class="arank" id="alloc-rank"></div>
+            <div class="eds-sub">回测中每周实际持有的两只（近 2 年）</div>
+            <div class="hold-strip" id="hold-strip"></div>
+            <div class="hold-legend" id="hold-legend"></div>
+            <div class="eds-foot" id="hold-note"></div>
+            <div class="seg ph-win" id="av-tabs" style="margin-top:24px">
+              <button class="seg-btn on" data-avtab="contrib">收益贡献</button>
+              <button class="seg-btn" data-avtab="switches">调仓记录</button>
+              <button class="seg-btn" data-avtab="yearly">分年度收益</button>
+            </div>
+            <div id="avt-contrib" style="margin-top:16px"><div id="av-contrib"></div></div>
+            <div id="avt-switches" hidden style="margin-top:16px"><div id="av-switches"></div></div>
+            <div id="avt-yearly" hidden style="margin-top:16px"><div id="av-yearly"></div></div>
+          </section>
+
+          <section class="eds-sec">
+            <div class="eds-head"><h3>策略构建 · 择时信号（六维评分）</h3><span class="meta">周度评分 ≥ 0 持有股票 · &lt; 0 换短融</span></div>
+            <div class="vwarn" id="v-warn" hidden></div>
+            <div class="bt-split" style="grid-template-columns:300px minmax(0,1fr)">
+              <div>
+                <div class="hrow"><span>周度评分</span><b id="v-fast">—</b></div>
+                <div class="vs-track" style="margin:8px 0 14px"><i class="vs-mark" id="vm-fast"></i></div>
+                <div class="hrow"><span>置信度</span><b id="ans-conf">—</b></div>
+                <div class="eds-foot" id="v-line"></div>
+                <button class="doc-btn" id="hero-doc-btn" type="button">评分说明 ＋</button>
+              </div>
+              <div id="radar-fast" class="chart" style="height:360px"></div>
+            </div>
+          </section>
+
+          <div class="eds-doc" id="hero-doc" hidden>
+            <div class="doc-params">
+              <div class="dp"><b>周度评分</b>政策 / 资金 / 基本面 / 技术 / 情绪 / 海外六个维度的加权分，范围 −1 ~ +1，0 为中性；≥ 0 建议持有，&lt; 0 建议空仓。</div>
+              <div class="dp"><b>置信度</b>评分对未来 13 周收益的历史预测力（IC）：≥ 0.10 为高、≥ 0.05 为中、其余为低。</div>
+              <div class="dp"><b>IC</b>分数与未来收益的相关性（Spearman 秩相关），0 表示无预测力；全部按「只用当时可见数据」滚动计算，无未来函数。</div>
+              <div class="dp"><b>状态自适应权重</b>每月按「只用当时可见数据」重估每个指标在当前市场状态下的历史 IC，只用正 IC 的指标；样本不足或全部失效时回退等权。挑战者因子权重减半观察。</div>
+            </div>
+            <div class="eds-sub">六个维度怎么构建 · 当前各指标得分</div>
+            <div class="doc-dims" id="doc-dims"></div>
+          </div>
+
+          <section class="eds-sec">
+            <div class="eds-head"><h3>研究支撑</h3><span class="meta">择时信号 · 政策事件 · 指标检验</span></div>
+            <div class="rs-btns">
+              <button class="doc-btn" id="av-fanbtn" type="button">择时信号的历史分布 ＋</button>
+              <button class="doc-btn" id="av-ptlbtn" type="button">政策时间轴 ＋</button>
+              <button class="doc-btn" id="av-glbtn" type="button">跨市场长期验证 ＋</button>
+            </div>
+            <div id="av-fandoc" hidden style="margin-top:18px">
+              <div class="eds-sub" style="border-top:0;padding-top:0;margin-top:0" id="hist-meta">—</div>
+              <div id="fan-chart" class="chart" style="height:300px"></div>
+              <div class="stat-row" id="dist-stats"></div>
+              <div class="eds-foot" id="dist-note"></div>
+            </div>
+            <div id="av-ptldoc" hidden style="margin-top:18px">
+              <div id="ptl-chart" class="chart" style="height:380px"></div>
+              <div id="ptl-stats"></div>
+              <div class="eds-foot" id="ptl-note"></div>
+            </div>
+            <div id="av-gldoc" hidden style="margin-top:18px">
+              <div id="gl-stats"></div>
+              <div id="gl-chart" class="chart" style="height:300px"></div>
+              <div class="eds-foot" id="gl-note"></div>
+            </div>
+            <div class="rs-btns" style="margin-top:14px">
+              <button class="doc-btn" id="av-rgbtn" type="button">指标什么时候有效 ＋</button>
+              <button class="doc-btn" id="av-fcbtn" type="button">在测的新因子 ＋</button>
+            </div>
+            <div id="av-rgdoc" hidden style="margin-top:16px"><div id="regime-table"></div><div class="eds-foot" id="regime-note"></div></div>
+            <div id="av-fcdoc" hidden style="margin-top:16px"><div id="factor-table"></div><div class="eds-foot" id="factor-note"></div></div>
+          </section>
+
+          <section class="eds-sec">
+            <div class="eds-head"><h3>策略说明与局限</h3></div>
+            <button class="doc-btn" id="av-mbtn" type="button">规则、成本与已知局限 ＋</button>
+            <div id="av-mdoc" hidden style="margin-top:16px"><div class="eds-foot" id="av-method" style="margin-top:0"></div></div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 历史牛熊 -->
+  <div class="wrap" id="a-cycle" hidden style="padding-bottom:70px">
+    <div class="panel">
+      <div class="panel-head">
+        <h3>历轮牛熊 · 形态对照</h3>
+        <span class="meta">每轮从起点归零</span>
+      </div>
+      <div class="chart" id="cycle-chart" style="height:440px"></div>
+      <div class="note">每条线从该轮起点归零，横轴为第几个交易日，纵轴是相对起点的累计收益。红色为本轮。划分口径：研报规范牛熊（build_web_data.CYCLES）。</div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 美股 ================= -->
+<section id="view-us" hidden>
+  <div class="wrap page-head">
+    <div><div class="kicker">US Equities</div><h2 class="h2">美股</h2></div>
+    <div class="sec-meta" id="us-meta">—</div>
+  </div>
+  <div class="wrap" style="padding-bottom:70px">
+    <div class="panel">
+      <div class="cycle-chips" id="us-chips"></div>
+      <div class="chart" id="us-chart" style="height:460px"></div>
+      <div class="note" id="us-note"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 日股 ================= -->
+<section id="view-jp" hidden>
+  <div class="wrap page-head">
+    <div><div class="kicker">Japan Equities</div><h2 class="h2">日股</h2></div>
+    <div class="sec-meta" id="jp-meta">—</div>
+  </div>
+  <div class="wrap" style="padding-bottom:70px">
+    <div class="panel">
+      <div class="chart" id="jp-chart" style="height:460px"></div>
+      <div class="note" id="jp-note"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 黄金 ================= -->
+<section id="view-gold" hidden>
+  <div class="wrap page-head">
+    <div><div class="kicker">Commodity</div><h2 class="h2">黄金</h2></div>
+    <div class="sec-meta" id="gold-meta">—</div>
+  </div>
+  <div class="wrap" style="padding-bottom:70px">
+    <div class="panel">
+      <div class="chart" id="gold-chart" style="height:460px"></div>
+      <div class="note" id="gold-note"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 原油 ================= -->
+<section id="view-oil" hidden>
+  <div class="wrap page-head">
+    <div><div class="kicker">Commodity</div><h2 class="h2">原油</h2></div>
+    <div class="sec-meta">布伦特 · 数据建设中</div>
+  </div>
+  <div class="wrap" style="padding-bottom:70px">
+    <div class="placeholder">原油的周期与指标正在整理，先展示价格走势。</div>
+  </div>
+</section>
+
+<!-- ================= 比特币 ================= -->
+<section id="view-btc" hidden>
+  <div class="wrap page-head">
+    <div><div class="kicker">Commodity</div><h2 class="h2">比特币</h2></div>
+    <div class="sec-meta" id="btc-meta">—</div>
+  </div>
+  <div class="wrap" style="padding-bottom:70px">
+    <div class="panel">
+      <div class="chart" id="btc-chart" style="height:460px"></div>
+      <div class="thermo-stats">
+        <div class="tstat"><div class="k">最新价</div><div class="v" id="btc-last">—</div><div class="s">BTC/USDT · 日线</div></div>
+        <div class="tstat"><div class="k">年初至今</div><div class="v" id="btc-ytd">—</div><div class="s" id="btc-ytd-s">按年初首个交易日收盘</div></div>
+        <div class="tstat"><div class="k">历史最高</div><div class="v" id="btc-ath">—</div><div class="s" id="btc-ath-s">2017 年以来</div></div>
+        <div class="tstat"><div class="k">距历史最高</div><div class="v" id="btc-dd">—</div><div class="s">当前回撤幅度</div></div>
+      </div>
+      <div class="note">日线收盘价，数据来自币安公开行情镜像（BTC/USDT），覆盖 2017 年 8 月至今。纵轴为对数刻度：同样幅度的涨跌在图上高度相同，便于跨周期比较。</div>
+    </div>
+  </div>
+</section>
+
+
+
+</main>
 
 <script src="echarts.min.js"></script>
-<script src="data.js?v=20261122c"></script>
-<script src="trend_scenario.js?v=20261122c"></script>
-<script src="app.js?v=20261122ac"></script>
-<script src="analytics.js?v=20261122a"></script>
+<script src="data-overlay.js?v=2026120402"></script>
+<script src="home.js?v=2026120402"></script>
+<script src="btc.js?v=202612041627"></script>
+<script src="regime_ic.js?v=2026120301"></script>
+<script src="factorlab.js?v=2026120304"></script>
+<script src="sixdim.js?v=2026120402"></script>
+<script src="alloc.js?v=2026120402"></script>
+<script src="ptl.js?v=2026120303"></script>
+<script src="phase.js?v=2026120402"></script>
+<script src="global.js?v=2026120301"></script>
+<script src="astate.js?v=2026120101"></script>
+<script src="app.js?v=2026120418"></script>
 </body>
 </html>

@@ -18,6 +18,8 @@ INDEX_CSV = os.path.join(APP_DATA, "index_daily.csv")    # 八大指数收盘价
 EVENTS_CSV = os.path.join(APP_DATA, "policy_events.csv")  # 人工整理的政策事件
 OVERSEAS_DIR = os.path.join(DATA_DIR, "指数")
 GOLD_BRENT_CSV = os.path.join(APP_DATA, "gold_brent.csv")   # 黄金 / 布伦特原油             # 标普/道指/纳指/恒生 长历史日线
+BTC_CSV = os.path.join(APP_DATA, "btc_daily.csv")           # 比特币日线（币安公共镜像）
+SILVER_CSV = os.path.join(APP_DATA, "silver_daily.csv")  # 伦敦银现货日线（新浪公开接口）
 
 # ADV 中国宏观数据（external，与 financial-charts 共用）
 ADV_MACRO_PATH = "/Users/kunrongcai/Desktop/LLM-AI Agent/Deepseek/Skill研究/financial-charts/js/china-macro.js"

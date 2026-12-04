@@ -61,6 +61,7 @@ PANEL_COLS = ["date", "ticker", "open", "high", "low", "close", "close_raw",
 INDEX_CODES = {
     "上证指数": "000001.SH",
     "深证成指": "399001.SZ",
+    "上证50": "000016.SH",
     "创业板指": "399006.SZ",
     "科创50": "000688.SH",
     "中证500": "000905.SH",

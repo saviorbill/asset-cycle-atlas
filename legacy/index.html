@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Where are we? · 金融资产周期研究</title>
+<link rel="preload" href="fonts/noto-serif-sc.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="stylesheet" href="style.css?v=20261122h" />
+<link rel="stylesheet" href="research.css?v=20261122aa" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3Crect width='34' height='34' rx='7' fill='%230E1F35'/%3E%3Cpath d='M8 24 L14 15 L19 19 L27 9' stroke='%23C2A878' stroke-width='2.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='27' cy='9' r='2.2' fill='%23C2A878'/%3E%3C/svg%3E" />
+</head>
+<body data-view="intro">
+
+<!-- 顶部品牌栏 + 功能栏 -->
+<header class="brand">
+  <svg class="logo" viewBox="0 0 30 30">
+    <rect x="0.5" y="0.5" width="29" height="29" rx="6" fill="#0E1F35"/>
+    <path d="M7 20 L12 13 L16 16.5 L23 8" stroke="#C2A878" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="23" cy="8" r="2.2" fill="#C2A878"/>
+  </svg>
+  <div class="name">Where are we?</div>
+  <div class="divider"></div>
+  <div class="tag">金融资产周期研究</div>
+
+  <nav class="topnav">
+    <a class="tn-item active" data-view="intro">首页介绍</a>
+    <div class="tn-item has-menu" id="nav-current">
+      当前观察 <span class="caret">▾</span>
+      <div class="menu">
+        <div class="menu-label">当前观察</div>
+        <a class="menu-item" data-view="trends">资产走势</a>
+        <a class="menu-item" data-view="current">综合建议</a>
+      </div>
+    </div>
+    <div class="tn-item has-menu" id="nav-assets">
+      资产周期 <span class="caret">▾</span>
+      <div class="menu">
+        <div class="menu-label">资产类别</div>
+        <div class="menu-item has-sub">
+          股票 <span class="sub-arr">›</span>
+          <div class="menu sub">
+            <div class="menu-label">股票市场</div>
+            <a class="menu-item" data-view="history">A股</a>
+            <div class="menu-item disabled">美股 <em>未上线</em></div>
+            <div class="menu-item disabled">日股 <em>未上线</em></div>
+          </div>
+        </div>
+        <div class="menu-item disabled">债券 <em>未上线</em></div>
+        <div class="menu-item disabled">商品 <em>未上线</em></div>
+        <div class="menu-item disabled">其他 <em>未上线</em></div>
+        <div class="menu-sep"></div>
+        <a class="menu-item" data-view="macro">宏观环境</a>
+      </div>
+    </div>
+    <a class="tn-item" data-view="academy">金融学院</a>
+  </nav>
+
+</header>
+
+<div class="main">
+
+  <!-- 全局研究口径：当前观察/宏观保留基准指数；A 股复盘页只保留牛熊周期 -->
+  <div class="scope-bar" id="scope-bar">
+    <div class="scope-group scope-group-index">
+      <span class="scope-label">基准指数</span>
+      <div class="scope-chips" id="scope-index"></div>
+    </div>
+    <div class="scope-group scope-cycles">
+      <span class="scope-label" id="cycle-scope-label">牛熊周期</span>
+      <div class="cycle-tabs" id="cycle-tabs"></div>
+    </div>
+  </div>
+
+  <!-- ========== 1. 首页介绍 ========== -->
+  <section class="view active" id="view-intro">
+    <div class="hero">
+      <div class="hero-copy">
+        <div class="overline">金融资产周期研究</div>
+        <h1>History rhymes.<br>Read it.</h1>
+        <div class="cn-title">从历史中探寻当下及未来</div>
+        <div class="sub">从资产每轮牛熊的<b>宏观-中观-微观</b>视角全方位切入，还原周期形成与反转的完整机制。</div>
+        <div class="hero-actions">
+          <a class="btn solid" href="#trends">资产走势 <span class="arr">→</span></a>
+          <a class="btn ghost" href="#current">综合建议 <span class="arr">→</span></a>
+        </div>
+      </div>
+      <div class="hero-figure">
+        <div class="hero-fig-head"><span class="t" id="hero-name">沪深300</span><span class="r" id="hero-range"></span></div>
+        <div class="scope-chips hero-chips" id="hero-chips"></div>
+        <div id="hero-chart"></div>
+        <div class="hero-fig-foot"><span class="v" id="hero-val">—</span><span class="chg" id="hero-chg">—</span><span class="note">牛市金 · 熊市青</span></div>
+      </div>
+    </div>
+
+    <div class="sec-head">
+      <div>
+        <div class="overline">Asset Selection</div>
+        <h2 class="section-title">资产类别</h2>
+      </div>
+      <div class="sec-meta">4 类资产 · 已上线 1</div>
+    </div>
+    <div class="asset-grid">
+      <a class="asset-card active" href="#history">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V9M9 21V4M15 21v-7M21 21v-9"/></svg>
+        <span class="a-name">股票</span><span class="a-sub">A 股 · 已上线</span>
+      </a>
+      <div class="asset-card disabled">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8l4 4 4-4 4 4 4-4"/><path d="M4 20h16"/></svg>
+        <span class="a-name">债券</span><span class="a-sub">未上线</span>
+      </div>
+      <div class="asset-card disabled">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 5v8l-8 5-8-5V8z"/><path d="M12 8v8M8 12h8"/></svg>
+        <span class="a-name">商品</span><span class="a-sub">未上线</span>
+      </div>
+      <div class="asset-card disabled">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M7 12h10"/></svg>
+        <span class="a-name">其他</span><span class="a-sub">未上线</span>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- ========== 2. 历史复盘（A股） ========== -->
+  <section class="view" id="view-history">
+    <div class="page-head">
+      <div>
+        <div class="overline">A-Share · Cycle Review</div>
+        <h1 class="page-title">A股五轮牛熊复盘</h1>
+      </div>
+      <div class="page-meta">2005 — 2026 · 5 轮周期</div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart" id="chart-history"></div>
+    </div>
+
+    <div id="cycle-overview"></div>
+  </section>
+
+  <!-- ========== 2b. 单轮牛熊完整叙事 ========== -->
+  <section class="view" id="view-cycle">
+    <div id="cycle-page"></div>
+  </section>
+
+  <!-- ========== 3. 当前观察 ========== -->
+  <!-- ===== 当前观察 · 资产走势 ===== -->
+  <section class="view" id="view-trends">
+    <div class="page-head">
+      <div>
+        <div class="overline">Asset Cycles</div>
+        <h1 class="page-title">资产走势</h1>
+      </div>
+      <div class="page-meta" id="trends-asof"></div>
+    </div>
+
+    <div class="sec-head">
+      <div>
+        <div class="overline">Cycle Overlay</div>
+        <h2 class="section-title">各轮周期走势</h2>
+      </div>
+      <div class="sec-meta">每轮从 0 起算 · 横轴为该轮第 N 个交易日</div>
+    </div>
+    <div class="asset-flow">
+      <div class="af-list" id="af-list"></div>
+      <div class="af-main chart-card">
+        <div class="card-head"><h2 id="af-title"></h2><span class="asof" id="af-cycle-count"></span></div>
+        <div class="scope-chips af-items" id="af-items"></div>
+        <div class="chart" id="chart-cycle-overlay" style="height:400px"></div>
+        <div class="af-note" id="af-note"></div>
+        <div class="af-stats" id="af-stats"></div>
+      </div>
+    </div>
+
+    <div class="sec-head trend-scenario-head">
+      <div>
+        <div class="overline">Historical Analogues · Forward Path</div>
+        <h2 class="section-title">历史走势与未来 20 日路径</h2>
+        <p class="trend-scenario-intro">左侧为当前指数最近 20 个交易日，右侧从最新实际终点接续历史相似走势的后续分布。</p>
+      </div>
+      <div class="sec-meta" id="forward-scenario-meta">跟随上方 A 股指数选择</div>
+    </div>
+    <div id="forward-scenario"></div>
+  </section>
+
+  <!-- ===== 当前观察 · 综合建议 ===== -->
+  <section class="view" id="view-current">
+    <div class="page-head">
+      <div>
+        <div class="overline">Recommendation</div>
+        <h1 class="page-title">综合建议</h1>
+      </div>
+      <div class="page-meta" id="dash-asof"></div>
+    </div>
+
+    <div class="af-list af-list-cur" id="af-list-cur"></div>
+    <span id="conclusion-anchor"></span>
+    <div class="rec" id="conclusion"></div>
+
+    <div id="a-only">
+      <!-- 两套原评价系统：左历史统计 / 右机器学习 -->
+      <div class="rec-grid">
+        <section class="rec-panel">
+          <div class="rec-panel-h">
+            <div class="rph-t"><span class="rph-n">A</span>历史统计</div>
+            <div class="rph-r">
+              <button type="button" class="guide-btn" data-guide="A" aria-expanded="false">指标说明<i>▾</i></button>
+              <div class="rph-s" id="hist-asof"></div>
+            </div>
+          </div>
+          <div class="panel-guide" id="guide-A" hidden>
+            <dl>
+              <dt>阶段</dt><dd>该指数当前处于牛市还是熊市（按牛熊周期划分）。</dd>
+              <dt>技术</dt><dd>趋势 / 位置 / 量价 / 动量九项打分。分数越高代表<b>越超跌、越极端</b>，不是越强。</dd>
+              <dt>基本面</dt><dd>估值（PE / PB）与财务（营收增速、毛利率、负债率、每股现金流、股息率）。分数越高越便宜。</dd>
+              <dt>情绪</dt><dd>换手率、成交占比、两融等情绪分位。分数越高代表市场越冷清。</dd>
+              <dt>10日 / 20日</dt><dd>历史上与当前状态最相似的交易日，其后 10 / 20 个交易日的上涨概率；下方小字是独立片段数（样本不重叠的段数），段数越多越可信。</dd>
+              <dt>模型20</dt><dd>机器学习给出的「20 日上行估计」百分比，与右侧 B 面板同一来源。</dd>
+              <dt>综合</dt><dd>综合分 = 65% × 规则分（10/20 日收缩胜率加权）+ 35% × 模型 20 日上行估计，用于排序。</dd>
+              <dt>倾向</dt><dd>综合以上维度得出的操作倾向：偏买入 / 观察 / 偏减仓。</dd>
+            </dl>
+            <p class="pg-note">分数区间 0–100，均为「历史分位」而非绝对好坏：技术、估值、情绪三类都是分数越高越极端。</p>
+          </div>
+          <div class="ml-tabs">
+            <button class="ml-tab on" data-htab="idx">指数 <em>8</em></button>
+            <button class="ml-tab" data-htab="sec">板块 <em>31</em></button>
+          </div>
+          <div class="ml-pane" id="hist-pane-idx" data-hpane="idx"></div>
+          <div class="ml-pane" id="hist-pane-sec" data-hpane="sec" hidden></div>
+          <div class="ml-note" id="hist-note"></div>
+        </section>
+        <section class="rec-panel">
+          <div class="rec-panel-h">
+            <div class="rph-t"><span class="rph-n">B</span>机器学习机制</div>
+            <div class="rph-r">
+              <button type="button" class="guide-btn" data-guide="B" aria-expanded="false">模型说明<i>▾</i></button>
+              <div class="rph-s" id="ml-asof"></div>
+            </div>
+          </div>
+          <div class="panel-guide" id="guide-B" hidden>
+            <dl>
+              <dt>未来 20 日上行估计</dt><dd>模型估计未来 20 个交易日收盘价高于今天的概率。<b>不是实际胜率</b>，只适合横向比较不同指数的相对强弱。</dd>
+              <dt>20 日中位</dt><dd>相似历史样本在后 20 个交易日收益的中位数，代表「典型情况」。</dd>
+              <dt>下行 P10</dt><dd>相似样本的第 10 百分位收益，代表偏悲观情况（约 10% 的样本比它更差）。</dd>
+              <dt>上行 P90</dt><dd>相似样本的第 90 百分位收益，代表偏乐观情况（约 10% 的样本比它更好）。</dd>
+              <dt>扇形图</dt><dd>中间深色线是<b>中位路径</b>，浅色区间是 <b>P10–P90 分位带</b>；越往右越宽，说明时间越远、不确定性越大。</dd>
+              <dt>下方表格</dt><dd>按综合分排序的指数（或板块），给出「10 日中位 / 20 日上行 / 20 日中位」，用于同一时点的横向对比。</dd>
+            </dl>
+            <p class="pg-note">模型基于历史相似样本的统计分布，不预测单一路径；样本重叠时独立性会下降，仅供参考。</p>
+          </div>
+          <div id="ml-body"></div>
+        </section>
+      </div>
+
+      <!-- 可观察的资金面代理 -->
+      <div class="sec-head research-head">
+        <div>
+          <div class="overline">ETF Flow Proxy</div>
+          <h2 class="section-title">宽基 ETF 净申购 · 资金面确认</h2>
+          <p class="section-intro">以份额变化 × 收盘价估算 20 日净申购，作为资金面代理，不等同于国家队全部交易。</p>
+        </div>
+        <div class="sec-meta" id="nsf-asof"></div>
+      </div>
+      <div class="chart-card research-chart-card" id="nsf-card">
+        <div class="scope-chips nsf-scope" id="nsf-scope"></div>
+        <div class="chart" id="chart-nsf" style="height:380px"></div>
+        <div class="ss-note" id="nsf-note"></div>
+      </div>
+
+      <!-- 原模型面板 -->
+      <div class="sec-head">
+        <div>
+          <div class="overline">Model Panel</div>
+          <h2 class="section-title">模型面板</h2>
+        </div>
+        <div class="rph-r">
+          <button type="button" class="guide-btn" data-guide="MP" aria-expanded="false">指标说明<i>▾</i></button>
+          <div class="sec-meta" id="mp-asof"></div>
+        </div>
+      </div>
+      <div class="panel-guide" id="guide-MP" hidden>
+        <dl>
+          <dt>集成分</dt><dd>把下面四项等权平均成 0–100 的分。分数越高 ≈ 越接近底部、越值得分批建仓。</dd>
+          <dt>20 日转牛概率</dt><dd>历史上处在<b>相同熊市进度</b>时，未来 20 个交易日内熊市结束的频率。</dd>
+          <dt>中位剩余</dt><dd>在「已经走了这么多天」的前提下，熊市<b>还要再走多久</b>（中位数，单位交易日）。</dd>
+          <dt>20 日 VaR95</dt><dd>尾部风险：未来 20 个交易日、95% 置信度下的最大跌幅（当前取样为创业板指）。</dd>
+          <dt>贝叶斯后验</dt><dd>以海外市场同阶段收益为先验、A 股历史为数据，融合后的阶段期望收益。</dd>
+        </dl>
+        <p class="pg-note">口径提示：集成分的「横截面排名」目前用板块均值近似、「模型中位」取 60 日预测，而面板其余指标是 20 日口径；转牛概率的历史进度按「该市场最长熊市」归一化，高进度段样本较少。这些均已标注，解读时请结合三项一起看，不要单看一个数字。</p>
+      </div>
+      <div class="mp-tiles" id="mp-tiles"></div>
+      <div class="mp-grid">
+        <div class="mp-card">
+          <div class="mp-h"><b>横截面排名</b><span>未来 20 日相对强弱</span></div>
+          <div class="chart" id="mp-rank" style="height:250px"></div>
+        </div>
+        <div class="mp-card">
+          <div class="mp-h"><b>熊市生存曲线</b><span>已经走了多久，还剩多久</span></div>
+          <div class="chart" id="mp-surv" style="height:250px"></div>
+        </div>
+        <div class="mp-card">
+          <div class="mp-h"><b>转牛概率</b><span>按已走时间分档，未来 20 日</span></div>
+          <div class="chart" id="mp-trans" style="height:230px"></div>
+        </div>
+        <div class="mp-card">
+          <div class="mp-h"><b>变点强度</b><span>近 250 个交易日</span></div>
+          <div class="chart" id="mp-cp" style="height:230px"></div>
+        </div>
+      </div>
+
+      <div class="sec-head research-head">
+        <div>
+          <div class="overline">Key Indicators · Historical Position</div>
+          <h2 class="section-title">关键指标 · 历史位置</h2>
+        </div>
+        <div class="sec-meta">14 项全A</div>
+      </div>
+      <div class="ind-sub"><b>全A 结构指标</b><span>2005 起 · 周频</span></div>
+      <div class="ind-grid" id="ind-grid"></div>
+    </div>
+  </section>
+
+  <!-- ========== 4. 宏观环境 ========== -->
+  <section class="view" id="view-macro">
+    <div class="page-head">
+      <div>
+        <div class="overline">Macro Environment</div>
+        <h1 class="page-title">宏观环境</h1>
+      </div>
+      <div class="page-meta" id="macro-meta">ADV 中国宏观</div>
+    </div>
+    <div class="chart-card" id="macro-corr-card">
+      <div class="card-head"><h2>宏观指标与牛熊的相关性</h2><span class="asof" id="macro-corr-asof"></span></div>
+      <div id="macro-corr-body"></div>
+    </div>
+    <div class="ind-grid" id="macro-grid"></div>
+  </section>
+
+  <!-- ========== 5. 金融学院 ========== -->
+  <section class="view" id="view-academy">
+    <div class="page-head">
+      <div>
+        <div class="overline">Academy</div>
+        <h1 class="page-title">金融学院</h1>
+      </div>
+      <div class="page-meta">即将上线</div>
+    </div>
+  </section>
+
+  <div class="foot">
+    历史规律不代表未来，仅供复盘研究，不构成投资建议。
+  </div>
+</div>
+
+<script src="echarts.min.js"></script>
+<script src="data.js?v=20261122c"></script>
+<script src="trend_scenario.js?v=20261122c"></script>
+<script src="app.js?v=20261122ac"></script>
+<script src="analytics.js?v=20261122a"></script>
+</body>
+</html>
