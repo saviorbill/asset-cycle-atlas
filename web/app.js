@@ -280,11 +280,11 @@
     { key: 'uk', flag: 'gb', anchor: [30, 63] },
     { key: 'de', flag: 'de', anchor: [30, 50.1] },
     { key: 'fr', flag: 'fr', anchor: [30, 37] },
-    { key: 'kr', flag: 'kr', anchor: [145, 56] },
-    { key: 'jp', flag: 'jp', anchor: [148, 44] },
-    { key: 'cn300', flag: 'cn', anchor: [148, 31.2] },
-    { key: 'tw', flag: 'tw', icon: 'icons/tw.svg', anchor: [134, 12] },
-    { key: 'hk', flag: 'hk', anchor: [125, 0] },
+    { key: 'kr', flag: 'kr', anchor: [150, 61] },
+    { key: 'jp', flag: 'jp', anchor: [153, 47.5] },
+    { key: 'cn300', flag: 'cn', anchor: [153, 34] },
+    { key: 'tw', flag: 'tw', icon: 'icons/tw.svg', anchor: [137, 20] },
+    { key: 'hk', flag: 'hk', anchor: [122, 6] },
     { key: 'sg', flag: 'sg', anchor: [85, 1.35], align: 'left' },
     { key: 'in', flag: 'in', anchor: [58, 19.1], align: 'left' },
     { key: 'au', flag: 'au', anchor: [140, -33.9], align: 'left' },
@@ -415,43 +415,31 @@
   /* ---------------- A股 ---------------- */
   const DIM_NAMES = { POL: '政策面', CAP: '资金面', BAS: '基本面', TEC: '技术面', SEN: '情绪面', GLB: '海外面' };
   const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // 一行三个页签：当前定位 / 指数策略 / 历史牛熊（原来「当前观察 + 市场定位」两级已合并）
   let aTab = 'current';
-  let aSub = 'view';
   let lastItem = null;
-
-  function showASub() {
-    const pos = $('#a-view-pos'), al = $('#a-view-alloc');
-    if (pos) pos.hidden = aSub !== 'view';
-    if (al) al.hidden = aSub !== 'alloc';
-    $$('#a-sub-chips .chip-btn').forEach(x => x.classList.toggle('on', x.dataset.asub === aSub));
-  }
-  $$('#a-sub-chips .chip-btn').forEach(b => b.addEventListener('click', () => {
-    if (b.disabled || !b.dataset.asub) return;
-    aSub = b.dataset.asub;
-    showASub();
-    if (aSub === 'alloc' && lastItem) renderAlloc(lastItem);   // 隐藏容器中的图表需在可见时初始化
-  }));
 
   function renderA() {
     showATab();
     if (aTab === 'current') renderAState();
+    else if (aTab === 'alloc') { if (lastItem) renderAlloc(lastItem); }
     else if (aTab === 'cycle') renderCycleChart();
   }
 
   function showATab() {
-    $('#a-current').hidden = aTab !== 'current';
-    $('#a-cycle').hidden = aTab !== 'cycle';
-    $$('.seg-btn').forEach(x => x.classList.toggle('on', x.dataset.atab === aTab));
-    const sub = $('#a-sub-chips');
-    if (sub) sub.style.display = aTab === 'current' ? '' : 'none';
-    showASub();
+    const isCycle = aTab === 'cycle';
+    $('#a-current').hidden = isCycle;
+    $('#a-cycle').hidden = !isCycle;
+    const pos = $('#a-view-pos'), al = $('#a-view-alloc');
+    if (pos) pos.hidden = aTab !== 'current';
+    if (al) al.hidden = aTab !== 'alloc';
+    // 只作用于 A股 的页签，避免误清掉「1周/1个月/3个月」等其它 seg 的选中态
+    $$('#a-tabs .seg-btn').forEach(x => x.classList.toggle('on', x.dataset.atab === aTab));
   }
-  $$('.seg-btn').forEach(b => b.addEventListener('click', () => {
+  $$('#a-tabs .seg-btn').forEach(b => b.addEventListener('click', () => {
     if (b.disabled || !b.dataset.atab) return;
     aTab = b.dataset.atab;
-    showATab();
-    if (aTab === 'current') renderAState();
-    else if (aTab === 'cycle') renderCycleChart();
+    renderA();
   }));
 
   function signed(el, v, digits, dur) {
