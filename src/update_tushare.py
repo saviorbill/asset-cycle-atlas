@@ -11,6 +11,8 @@
     python3 src/update_tushare.py margin   # 补两融余额 应用数据/cache/margin_full.csv
     python3 src/update_tushare.py limit    # 补涨跌停家数 应用数据/cache/limit_daily.csv
     python3 src/update_tushare.py valuation # 补指数估值/换手 应用数据/cache/index_dailybasic.csv（全历史）
+    python3 src/update_tushare.py global   # 补海外指数日线 ml_data/index_global（增量分片）
+    python3 src/update_tushare.py etf      # 补组合 ETF 日线（黄金/国债/纳指/短融）
     python3 src/update_tushare.py all      # 依次执行 index → valuation → margin → limit → basic → panel
     python3 src/update_tushare.py downstream  # 重建行业/市场/周期/回调/网页数据
 
@@ -488,10 +490,65 @@ def downstream():
                        check=True, env=env)
 
 
+GLOBAL_DIR = os.path.join(DATA_DIR, "ml_data", "index_global")
+
+
+def update_global(pro):
+    """海外指数日线增量（Tushare index_global），写增量分片 parquet。"""
+    import glob as _g
+    fs = sorted(_g.glob(os.path.join(GLOBAL_DIR, "*.parquet")))
+    last = "20000101"
+    if fs:
+        d = pd.concat([pd.read_parquet(f, columns=["trade_date"]) for f in fs], ignore_index=True)
+        last = str(d["trade_date"].max())
+    start = (pd.Timestamp(last) + pd.Timedelta(days=1)).strftime("%Y%m%d")
+    end = datetime.now().strftime("%Y%m%d")
+    if start > end:
+        print("海外指数已是最新:", last)
+        return
+    df = call(pro, "index_global", start_date=start, end_date=end)
+    if df is None or not len(df):
+        print("海外指数无新数据")
+        return
+    fp = os.path.join(GLOBAL_DIR, "index_global_incr_%s.parquet" % end)
+    df.to_parquet(fp, index=False)
+    print("海外指数补 %d 行 → %s（%d 个指数）" % (len(df), df["trade_date"].max(), df["ts_code"].nunique()), flush=True)
+
+
+PORTFOLIO_ETFS = ["518880.SH", "511260.SH", "513100.SH", "511360.SH"]
+
+
+def update_etf(pro):
+    """组合用 ETF 日线增量（黄金/10年国债/纳指/短融）。"""
+    fp = os.path.join(DATA_DIR, "alt_etf_daily.csv")
+    old = pd.read_csv(fp, dtype={"trade_date": str})
+    end = datetime.now().strftime("%Y%m%d")
+    frames = []
+    for code in PORTFOLIO_ETFS:
+        last = old.loc[old.ts_code == code, "trade_date"].max()
+        start = (pd.Timestamp(last) + pd.Timedelta(days=1)).strftime("%Y%m%d")
+        if start > end:
+            continue
+        df = call(pro, "fund_daily", ts_code=code, start_date=start, end_date=end)
+        if df is not None and len(df):
+            frames.append(df)
+    if not frames:
+        print("ETF 已是最新")
+        return
+    new = pd.concat(frames, ignore_index=True)
+    new["trade_date"] = new["trade_date"].astype(str)
+    for c in old.columns:
+        if c not in new.columns:
+            new[c] = None
+    out = pd.concat([old, new[old.columns]], ignore_index=True).drop_duplicates(["ts_code", "trade_date"], keep="last")
+    out.to_csv(fp, index=False)
+    print("ETF 更新至 %s（%d 行新增）" % (out["trade_date"].max(), len(new)), flush=True)
+
+
 def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else "all"
     if mode not in ("panel", "index", "basic", "margin", "limit",
-                    "valuation", "downstream", "all"):
+                    "valuation", "global", "etf", "downstream", "all"):
         print(__doc__)
         sys.exit(1)
     if mode == "downstream":
@@ -506,6 +563,10 @@ def main():
         update_margin(pro)
     if mode in ("limit", "all"):
         update_limit(pro)
+    if mode in ("global", "all"):
+        update_global(pro)
+    if mode in ("etf", "all"):
+        update_etf(pro)
     if mode in ("basic", "all"):
         update_basic(pro)
     if mode in ("panel", "all"):

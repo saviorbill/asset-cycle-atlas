@@ -153,18 +153,13 @@
         formatter: p => {
           const m = p.data;
           if (!m || m.ytd == null) return '';
-          if (m.unit != null || m.key) {
-            if (m.price == null) return '<b>' + m.name + '</b><br>未上线';
+          if (m.unit != null) {   // 商品点（有价格与单位）
+            if (m.price == null) return '';
             return '<b>' + m.name + '</b><br>价格 <b>' + fmt(m.price, m.price >= 1000 ? 0 : 1) +
               '</b> ' + (m.unit || '') + '<br>今年涨跌 <b style="color:' +
               (m.ytd >= 0 ? UP : DOWN) + '">' + fmtSigned(m.ytd, 1, '%') + '</b>';
           }
-          if (m.group) {
-            return '<b>' + m.name + '</b><br>' + m.group.map(g =>
-              g.name + ' <b>' + fmt(g.last, g.last >= 10000 ? 0 : 1) + '</b> · ' +
-              '<b style="color:' + (g.ytd >= 0 ? UP : DOWN) + '">' + fmtSigned(g.ytd, 1, '%') + '</b>'
-            ).join('<br>');
-          }
+          if (m.key !== 'cn300') return '';   // 股指点不标注（中国点除外）
           return '<b>' + m.name + '</b><br>' +
             '当前点位 <b>' + fmt(m.last, m.last >= 10000 ? 0 : 1) + '</b><br>' +
             '今年涨跌 <b style="color:' + (m.ytd >= 0 ? UP : DOWN) + '">' +
@@ -262,7 +257,7 @@
     c.on('click', p => {
       const m = p.data;
       if (!m) return;
-      if (m.href) { location.hash = '#' + m.href; return; }
+      if (m.key === 'cn300') { location.hash = '#a-share'; return; }   // 仅中国点可点击
       if (m.key === 'gold') location.hash = '#gold';
       else if (m.key === 'btc') location.hash = '#btc';
       else if (m.key === 'brent') location.hash = '#oil';

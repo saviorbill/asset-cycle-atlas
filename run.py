@@ -35,6 +35,8 @@ if __name__ == "__main__":
     run("build_ptimeline.py")
     run("build_phase.py")
     run("build_global.py")
+    run("build_weekly_report.py")
+    run("build_mp_report.py")
     run("build_factor_factory.py")
     run("build_regime_ic.py")
     run("build_astate.py")
