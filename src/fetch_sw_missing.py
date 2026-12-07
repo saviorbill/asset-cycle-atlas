@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from update_tushare import call, get_pro  # noqa: E402
 
-OUT = os.path.join("/Users/kunrongcai/Desktop/A股数据", "ml_data", "sw_daily")
+OUT = os.path.join("/Users/kunrongcai/Desktop/资产数据/A股数据", "ml_data", "sw_daily")
 CODES = ["801950.SI", "801960.SI", "801970.SI", "801980.SI"]   # 煤炭/石油石化/环保/美容护理
 START_Y = 2008
 END = datetime.now().strftime("%Y%m%d")

@@ -13,13 +13,15 @@
     python3 src/update_tushare.py valuation # 补指数估值/换手 应用数据/cache/index_dailybasic.csv（全历史）
     python3 src/update_tushare.py global   # 补海外指数日线 ml_data/index_global（增量分片）
     python3 src/update_tushare.py etf      # 补组合 ETF 日线（黄金/国债/纳指/短融）
+    python3 src/update_tushare.py opt      # 补金融期权日线 ml_data/opt_daily（期权 PCR 因子用）
+    python3 src/update_tushare.py hk       # 补北向持股 alt_hk_hold_tushare.csv
     python3 src/update_tushare.py all      # 依次执行 index → valuation → margin → limit → basic → panel
     python3 src/update_tushare.py downstream  # 重建行业/市场/周期/回调/网页数据
 
 说明：
   - 面板是「前复权、锚定最新 adj_factor」的口径。新增除权除息后，
     历史价格必须整体重算，不能直接把未复权收盘价接到尾部。
-  - 分片写入 /Users/kunrongcai/Desktop/A股数据/_fetch_csi_full/。
+  - 分片写入 /Users/kunrongcai/Desktop/资产数据/A股数据/_fetch_csi_full/。
   - 重建前自动备份 panel_csi_all_full.parquet。
 """
 import os
@@ -31,7 +33,7 @@ from datetime import datetime
 import numpy as np
 import pandas as pd
 
-DATA_DIR = os.environ.get("ASHARE_DATA_DIR", "/Users/kunrongcai/Desktop/A股数据")
+DATA_DIR = os.environ.get("ASHARE_DATA_DIR", "/Users/kunrongcai/Desktop/资产数据/A股数据")
 PROJ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # 允许用环境变量指向测试目录，便于小样本验证重建逻辑
 WORK = os.environ.get("ASHARE_SHARD_DIR", os.path.join(DATA_DIR, "_fetch_csi_full"))
@@ -515,7 +517,10 @@ def update_global(pro):
     print("海外指数补 %d 行 → %s（%d 个指数）" % (len(df), df["trade_date"].max(), df["ts_code"].nunique()), flush=True)
 
 
-PORTFOLIO_ETFS = ["518880.SH", "511260.SH", "513100.SH", "511360.SH"]
+PORTFOLIO_ETFS = ["518880.SH", "511260.SH", "513100.SH", "511360.SH",
+                  # 实盘模拟：股指→可交易 ETF 映射（build_paper.py 用）
+                  "510300.SH", "510050.SH", "159915.SZ", "588000.SH",
+                  "510500.SH", "512100.SH", "563300.SH", "161226.SZ"]
 
 
 def update_etf(pro):
@@ -545,10 +550,110 @@ def update_etf(pro):
     print("ETF 更新至 %s（%d 行新增）" % (out["trade_date"].max(), len(new)), flush=True)
 
 
+OPT_DIR = os.path.join(DATA_DIR, "ml_data", "opt_daily")
+HK_HOLD_CSV = os.path.join(DATA_DIR, "alt_hk_hold_tushare.csv")
+OPT_EXCH = {"SSE", "SZSE", "CFFEX"}   # 与存量口径一致：仅金融期权，不含商品期权
+
+
+def update_opt(pro):
+    """金融期权日线增量（ml_data/opt_daily 分年 parquet，用于期权 PCR 因子）。"""
+    year = datetime.now().year
+    fp = os.path.join(OPT_DIR, "opt_daily_%d.parquet" % year)
+    old = pd.read_parquet(fp) if os.path.exists(fp) else None
+    last = pd.Timestamp(str(old["trade_date"].max())) if old is not None else \
+        pd.Timestamp("%d0101" % year) - pd.Timedelta(days=1)
+    dates = missing_dates(pro, last)
+    if not dates:
+        print("期权日线已是最新")
+        return
+    frames = []
+    for d in dates:
+        df = call(pro, "opt_daily", trade_date=d)
+        if df is not None and len(df):
+            df = df[df["exchange"].isin(OPT_EXCH)]
+            if len(df):
+                frames.append(df)
+    if not frames:
+        print("期权日线：接口无新数据（可能当日未发布）")
+        return
+    new = pd.concat(frames, ignore_index=True)
+    new["trade_date"] = new["trade_date"].astype(str)
+    for c in (old.columns if old is not None else new.columns):
+        if c not in new.columns:
+            new[c] = None
+    out = new if old is None else pd.concat([old, new[old.columns]], ignore_index=True)
+    out = out.drop_duplicates(["ts_code", "trade_date"], keep="last")
+    out.to_parquet(fp, index=False)
+    print("期权日线更新至 %s（%d 行新增）" % (out["trade_date"].max(), len(new)), flush=True)
+
+
+def update_hk(pro):
+    """北向持股（陆股通个股持股量/占比）增量 → alt_hk_hold_tushare.csv。
+    注意：当前镜像网关不支持 hk_hold（2024-08 起交易所也已收窄披露），
+    这里先单次探测，接口不可用就直接跳过，不逐日重试。"""
+    try:
+        probe = pro.hk_hold(trade_date=datetime.now().strftime("%Y%m%d"))
+    except Exception as e:  # noqa: BLE001
+        print("北向持股：网关不支持 hk_hold（%s），跳过。存量数据截至 2026-11-13，仅供历史研究。"
+              % str(e)[:50], flush=True)
+        return
+    old = pd.read_csv(HK_HOLD_CSV, dtype={"trade_date": str})
+    last = pd.Timestamp(str(old["trade_date"].dropna().max()).split(".")[0])
+    dates = missing_dates(pro, last)
+    if not dates:
+        print("北向持股已是最新")
+        return
+    frames = []
+    for d in dates:
+        df = call(pro, "hk_hold", trade_date=d)
+        if df is not None and len(df):
+            frames.append(df)
+    if not frames:
+        print("北向持股：接口无新数据（披露可能滞后）")
+        return
+    new = pd.concat(frames, ignore_index=True)
+    new["trade_date"] = new["trade_date"].astype(str)
+    for c in old.columns:
+        if c not in new.columns:
+            new[c] = None
+    old["trade_date"] = old["trade_date"].astype(str).str.replace(".0", "", regex=False)
+    out = pd.concat([old, new[old.columns]], ignore_index=True).drop_duplicates(["ts_code", "trade_date"], keep="last")
+    out.to_csv(HK_HOLD_CSV, index=False)
+    print("北向持股更新至 %s（%d 行新增）" % (out["trade_date"].max(), len(new)), flush=True)
+
+
+MF_CSV = os.path.join(DATA_DIR, "alt_moneyflow_tushare.csv")
+
+
+def update_mf(pro):
+    """个股资金流向（大单/超大单，主力净流入因子用）增量 → alt_moneyflow_tushare.csv。
+    文件近千万行，用追加模式（新日期 > 存量最大日期，天然无重复），不全量重写。"""
+    cols = pd.read_csv(MF_CSV, nrows=0).columns.tolist()
+    last = pd.Timestamp(str(pd.read_csv(MF_CSV, usecols=["trade_date"])["trade_date"].max()))
+    dates = missing_dates(pro, last)
+    if not dates:
+        print("资金流向已是最新")
+        return
+    frames = []
+    for d in dates:
+        df = call(pro, "moneyflow", trade_date=d)
+        if df is not None and len(df):
+            frames.append(df)
+    if not frames:
+        print("资金流向：接口无新数据（可能当日未发布）")
+        return
+    new = pd.concat(frames, ignore_index=True)
+    for c in cols:
+        if c not in new.columns:
+            new[c] = None
+    new[cols].to_csv(MF_CSV, mode="a", header=False, index=False)
+    print("资金流向更新至 %s（%d 行新增）" % (new["trade_date"].max(), len(new)), flush=True)
+
+
 def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else "all"
     if mode not in ("panel", "index", "basic", "margin", "limit",
-                    "valuation", "global", "etf", "downstream", "all"):
+                    "valuation", "global", "etf", "opt", "hk", "mf", "downstream", "all"):
         print(__doc__)
         sys.exit(1)
     if mode == "downstream":
@@ -567,6 +672,12 @@ def main():
         update_global(pro)
     if mode in ("etf", "all"):
         update_etf(pro)
+    if mode in ("opt", "all"):
+        update_opt(pro)
+    if mode in ("hk", "all"):
+        update_hk(pro)
+    if mode in ("mf", "all"):
+        update_mf(pro)
     if mode in ("basic", "all"):
         update_basic(pro)
     if mode in ("panel", "all"):

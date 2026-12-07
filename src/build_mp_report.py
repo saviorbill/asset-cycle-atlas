@@ -227,7 +227,7 @@ var q = new URLSearchParams(location.search).get('c');
 
     # 三
     out.append(h2("三、策略表现与配置"))
-    out.append(h2sub("10 资产池 · Top2 各半仓轮动 + A股六维评分闸门 · 双边万五已扣"))
+    out.append(h2sub("11 资产池 · Top2 各半仓轮动 + A股六维评分闸门 · 双边万五已扣"))
     out.append(h3("3.1 业绩：近 10 年净值（对数轴）与今年以来"))
     out.append(img("perf", 350))
     out.append(note("10年国债ETF 2017-08 上市，此前用 5年期国债ETF（511010）拼接。"))

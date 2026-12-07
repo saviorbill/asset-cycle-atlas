@@ -63,6 +63,91 @@ def load_etf():
     return shares, amount
 
 
+def load_pcr(wd):
+    """金融期权 PCR 系列（周频）。数据 ml_data/opt_daily（update_tushare.py opt 增量维护）。
+    返回 dict：
+      pcr_vol / pcr_oi    全市场合计（SSE/SZSE/CFFEX）成交量、持仓量 PCR（认沽/认购）
+      pcr_amt50           50ETF 期权成交额 PCR（天风口径：认购/认沽成交额的倒数）
+      pcr_oi50            50ETF 期权持仓量 PCR 5 日均（华泰口径）
+    """
+    try:
+        b = pd.read_parquet(os.path.join(DATA_DIR, "ml_data", "opt_basic", "opt_basic_all.parquet"),
+                            columns=["ts_code", "call_put", "opt_code"])
+        frames = []
+        for f in sorted(glob.glob(os.path.join(DATA_DIR, "ml_data", "opt_daily", "*.parquet"))):
+            frames.append(pd.read_parquet(f, columns=["ts_code", "trade_date", "vol", "amount", "oi"]))
+        d = pd.concat(frames, ignore_index=True).merge(b, on="ts_code", how="inner")
+        d["trade_date"] = pd.to_datetime(d["trade_date"].astype(str))
+        g = d.groupby(["trade_date", "call_put"])[["vol", "oi"]].sum().unstack("call_put")
+        pv = (g[("vol", "P")] / g[("vol", "C")]).replace([np.inf, -np.inf], np.nan)
+        po = (g[("oi", "P")] / g[("oi", "C")]).replace([np.inf, -np.inf], np.nan)
+        d50 = d[d.opt_code == "OP510050.SH"]
+        g5 = d50.groupby(["trade_date", "call_put"])[["amount", "oi"]].sum().unstack("call_put")
+        amt50 = (g5[("amount", "P")] / g5[("amount", "C")]).replace([np.inf, -np.inf], np.nan)
+        oi50 = (g5[("oi", "P")] / g5[("oi", "C")]).replace([np.inf, -np.inf], np.nan).rolling(5).mean()
+        return {"pcr_vol": to_weekly(pv, wd), "pcr_oi": to_weekly(po, wd),
+                "pcr_amt50": to_weekly(amt50, wd), "pcr_oi50": to_weekly(oi50, wd)}
+    except Exception as e:  # noqa: BLE001
+        print("[warn] 期权 PCR 构建失败：", e)
+        return None
+
+
+def load_gp_candidates(wd, s300):
+    """GP 候选（src/gp_factors.json，exp_gp_factors.py 产出）：
+    表达式树求值后加入候选池，每周随工厂做完整三重检验（与人工因子同标准）。"""
+    spec_path = os.path.join(ROOT, "src", "gp_factors.json")
+    panel_path = os.path.join(APP_DATA, "cache", "factor_panel.parquet")
+    if not (os.path.exists(spec_path) and os.path.exists(panel_path)):
+        return []
+    try:
+        spec = json.load(open(spec_path, encoding="utf-8"))
+        fpdf = pd.read_parquet(panel_path)
+        ret = s300.pct_change()
+        L = {}
+        for c in fpdf.columns:
+            v = pd.to_numeric(fpdf[c], errors="coerce")
+            if v.notna().sum() > 300:
+                L["fp_" + c] = v
+        L.update({
+            "mom4": s300 / s300.shift(4) - 1, "mom13": s300 / s300.shift(13) - 1,
+            "mom26": s300 / s300.shift(26) - 1, "mom52": s300 / s300.shift(52) - 1,
+            "dd52": s300 / s300.rolling(52).max() - 1,
+            "dd156": s300 / s300.rolling(156, min_periods=52).max() - 1,
+            "vol13": ret.rolling(13).std(), "ma52dev": s300 / s300.rolling(52).mean() - 1,
+            "up20": (ret > 0).rolling(20).mean() - 0.5, "rev5": -(s300 / s300.shift(5) - 1),
+            "range_pos13": (s300 - s300.rolling(13).min())
+                           / (s300.rolling(13).max() - s300.rolling(13).min()).replace(0, np.nan) - 0.5,
+        })
+
+        def ev(n):
+            if n[0] == "leaf":
+                return L[n[1]]
+            if n[0] == "bin":
+                a, b = ev(n[2]), ev(n[3])
+                return {"add": a + b, "sub": a - b, "mul": a * b,
+                        "div": a / b.where(b.abs() > 1e-12)}[n[1]]
+            c, w = ev(n[2]), n[3]
+            if n[1] == "ts_mean":
+                return c.rolling(w, min_periods=max(2, w // 2)).mean()
+            if n[1] == "ts_std":
+                return c.rolling(w, min_periods=max(2, w // 2)).std()
+            if n[1] == "ts_delta":
+                return c - c.shift(w)
+            return c.rolling(w, min_periods=max(2, w // 2)).rank(pct=True)
+
+        out = []
+        for f in spec.get("factors", []):
+            try:
+                x = ev(f["tree"]) * f.get("sign", 1)
+                out.append((f["id"], "GP", x))
+            except Exception as e:  # noqa: BLE001
+                print("[warn] GP 候选 %s 求值失败：%s" % (f.get("id"), e))
+        return out
+    except Exception as e:  # noqa: BLE001
+        print("[warn] GP 候选加载失败：", e)
+        return []
+
+
 def main():
     m = pd.read_parquet(os.path.join(APP_DATA, "cache", "market_daily.parquet"),
                         columns=["date", "total_mv", "amount", "concentration_top5"])
@@ -90,11 +175,56 @@ def main():
         mkt += [("mkt_margin", "CAP", margin_mv),
                 ("mkt_margin_chg", "CAP", margin_mv / margin_mv.shift(4) - 1)]
     amount_mv = mw["amount"] / (mw["total_mv"] * 1e4)
+    # 拼接 pre2016 面板：换手类因子历史拉长到 2005（与 build_indexsix 口径一致）
+    _mp16 = os.path.join(APP_DATA, "cache", "market_daily_pre2016.parquet")
+    if os.path.exists(_mp16):
+        try:
+            m05 = pd.read_parquet(_mp16, columns=["date", "total_mv", "amount"])
+            m05["date"] = pd.to_datetime(m05["date"])
+            mall = pd.concat([m05, m]).drop_duplicates("date").sort_values("date")
+            amount_mv = to_weekly(mall.set_index("date")["amount"]
+                                  / (mall.set_index("date")["total_mv"] * 1e4), wd)
+        except Exception as e:  # noqa: BLE001
+            print("[warn] pre2016 换手拼接失败：", e)
     conc = mw["concentration_top5"]
     mkt += [("mkt_amount", "SEN", -amount_mv),
             ("mkt_amount_chg", "SEN", amount_mv / amount_mv.shift(4) - 1),
             ("mkt_conc", "SEN", -conc),
             ("mkt_conc_chg", "SEN", conc - conc.shift(4))]
+    # 期权 PCR（2026-12-06 接入）：方向不预设，由检验定
+    pcr = load_pcr(wd)
+    if pcr:
+        mkt += [("pcr_vol", "SEN", pcr["pcr_vol"]),
+                ("pcr_oi", "SEN", pcr["pcr_oi"]),
+                ("pcr_vol_chg", "SEN", pcr["pcr_vol"] - pcr["pcr_vol"].shift(4)),
+                ("pcr_amt50", "SEN", pcr["pcr_amt50"]),
+                ("pcr_oi50", "SEN", pcr["pcr_oi50"])]
+    # 主力资金净流入（天风口径：20 日日均 − 120 日日均，市值标准化）+ 两融短长增量差
+    try:
+        mf = pd.read_csv(os.path.join(DATA_DIR, "alt_moneyflow_tushare.csv"),
+                         usecols=["trade_date", "buy_lg_amount", "sell_lg_amount",
+                                  "buy_elg_amount", "sell_elg_amount"])
+        mf["trade_date"] = pd.to_datetime(mf["trade_date"].astype(str))
+        mf["main"] = (mf["buy_lg_amount"] + mf["buy_elg_amount"]
+                      - mf["sell_lg_amount"] - mf["sell_elg_amount"])
+        main_d = mf.groupby("trade_date")["main"].sum() * 1e4   # 万元 → 元
+        mv_d = m.set_index("date")["total_mv"] * 1e4            # 万元 → 元
+        main_d = (main_d / mv_d.reindex(main_d.index).ffill()).dropna()
+        mkt += [("mf_main", "CAP", to_weekly(main_d.rolling(20).mean() - main_d.rolling(120).mean(), wd)),
+                ("mf_main4", "CAP", to_weekly(main_d.rolling(20).mean(), wd))]
+    except Exception as e:  # noqa: BLE001
+        print("[warn] 主力资金因子构建失败：", e)
+    if os.path.exists(_mp):
+        rzye = mg.groupby("trade_date")["rzye"].sum().sort_index()
+        drz = rzye.diff()
+        mv_d2 = m.set_index("date")["total_mv"] * 1e4
+        drz = (drz / mv_d2.reindex(drz.index).ffill()).dropna()
+        mkt += [("margin_mom", "CAP", to_weekly(drz.rolling(20).mean() - drz.rolling(120).mean(), wd)),
+                ("margin_mom_r", "CAP", to_weekly(-(drz.rolling(20).mean() - drz.rolling(120).mean()), wd))]
+    # GP 挖掘候选（exp_gp_factors.py 产出；与人工因子同标准三重检验，dim=GP）
+    if "沪深300" in px.columns:
+        s300 = px["沪深300"].astype(float).resample("W-FRI").last().reindex(wd).ffill()
+        mkt += load_gp_candidates(wd, s300)
     # 牛熊复盘常用指标：破净率、股息率、低价股占比、股债性价比（LPR 代理）
     try:
         pnl = pd.read_parquet(os.path.join(DATA_DIR, "panel_csi_all_full.parquet"),

@@ -19,7 +19,7 @@ import pandas as pd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
-from config import INDEX_CSV, CACHE_DIR, DATA_DIR  # noqa: E402
+from config import INDEX_CSV, CACHE_DIR, DATA_DIR, APP_DATA  # noqa: E402
 
 PANEL = os.path.join(CACHE_DIR, "factor_panel.parquet")
 OUT = os.path.join(ROOT, "web", "alloc.js")
@@ -72,11 +72,19 @@ def main():
     px = pd.read_csv(INDEX_CSV, parse_dates=["date"]).set_index("date")
     px = px[px > 0]
     cols = {c: px[c].resample("W-FRI").last().reindex(wd).ffill() for c in EQ}
-    etf = pd.read_csv(os.path.join(DATA_DIR, "alt_etf_daily.csv"), usecols=["ts_code", "trade_date", "close"])
+    etf = pd.read_csv(os.path.join(DATA_DIR, "alt_etf_daily.csv"), usecols=["ts_code", "trade_date", "close", "pct_chg"])
     etf["trade_date"] = pd.to_datetime(etf["trade_date"].astype(str))
     for n, code in ALT.items():
-        s = etf[etf.ts_code == code].drop_duplicates("trade_date").set_index("trade_date")["close"].sort_index()
-        cols[n] = s.resample("W-FRI").last().reindex(wd).ffill()
+        g = etf[etf.ts_code == code].drop_duplicates("trade_date").sort_values("trade_date")
+        r = g.set_index("trade_date")["pct_chg"].astype(float) / 100
+        nav = (1 + r.fillna(0)).cumprod()   # 复权净值：close 在份额拆分日有假跳空（513100 2022-01 一拆五）
+        cols[n] = nav.resample("W-FRI").last().reindex(wd).ffill()
+    UNIVERSE = EQ + list(ALT)
+    # 白银（伦敦银现货，2006 起）：2026-12-06 对比回测后正式入池（年化 +2.6、夏普 +0.11，
+    # 持仓仅 6/520 周、集中于主升浪——截面动量的机会主义持有；可交易工具为 161226 LOF/期货，存在跟踪误差）
+    sv = pd.read_csv(os.path.join(APP_DATA, "silver_daily.csv"), parse_dates=["date"]).set_index("date")["close"]
+    cols["白银"] = pd.to_numeric(sv, errors="coerce").resample("W-FRI").last().reindex(wd).ffill()
+    UNIVERSE = UNIVERSE + ["白银"]
     pw = pd.DataFrame(cols)
     ret = pw.pct_change()
 
@@ -100,14 +108,24 @@ def main():
     score[cnt < 3] = np.nan
     score = score.where(score.notna().sum(axis=1) >= 5)
 
-    # 组合：Top2 等权 + 排名缓冲（持有的指数跌出前 BUFFER 名才换出），滞后 1 周
+    # 组合：TopN 等权 + 排名缓冲（持有的指数跌出前 BUFFER 名才换出），滞后 1 周
+    # WAW_ALLOC_TOPN>2（实验）：只选得分 > 0 的资产、每个固定 1/N 权重、空位配短融（现金）
+    TOP_N = int(os.environ.get("WAW_ALLOC_TOPN", "2"))
+    POS_CASH = TOP_N > 2
     rank = score.rank(axis=1, ascending=False)
-    BUFFER = 4
+    BUFFER = TOP_N + 2
+    cash_ret_w = None
+    if POS_CASH:
+        _cg = etf[etf.ts_code == CASH_CODE].drop_duplicates("trade_date").sort_values("trade_date")
+        cash_ret_w = (1 + _cg.set_index("trade_date")["pct_chg"].astype(float).fillna(0) / 100).cumprod() \
+            .resample("W-FRI").last().reindex(wd).ffill().pct_change().fillna(0)
     holds_list = []
     cur_holds = []
     for d in score.index:
         avail = rank.loc[d].dropna()
-        if len(avail) >= TOP_N:
+        if POS_CASH:
+            avail = avail[score.loc[d, avail.index] > 0]
+        if len(avail) >= 1:
             cur_holds = [c for c in cur_holds if c in avail.index and avail[c] <= BUFFER]
             for c in avail.sort_values().index:
                 if len(cur_holds) >= TOP_N:
@@ -119,9 +137,14 @@ def main():
     for d, hs in zip(score.index, holds_list):
         for c in hs:
             hold.loc[d, c] = 1.0
-    w = hold.div(hold.sum(axis=1).replace(0, np.nan), axis=0)
+    if POS_CASH:
+        w = hold / TOP_N                                  # 每个 1/N，空位为现金
+    else:
+        w = hold.div(hold.sum(axis=1).replace(0, np.nan), axis=0)
     w_l = w.shift(1)
     port = (w_l * ret).sum(axis=1)
+    if POS_CASH:
+        port = port + (1 - w_l.sum(axis=1)).fillna(0) * cash_ret_w
     turnover = (w_l - w_l.shift(1)).abs().sum(axis=1) / 2
     port_net = port - turnover * COST * 2
     bench_eq = ret[EQ].mean(axis=1)                   # 7 股指等权（股市基准）
@@ -141,13 +164,39 @@ def main():
     if os.path.exists(gate_path):
         gate = pd.read_parquet(gate_path)["fast"].reindex(wd)
         gpos = (gate >= 0).astype(float).shift(1)
-        cash_ret = etf[etf.ts_code == CASH_CODE].drop_duplicates("trade_date").set_index("trade_date")["close"] \
-            .sort_index().resample("W-FRI").last().reindex(wd).ffill().pct_change().fillna(0)
+        _cg2 = etf[etf.ts_code == CASH_CODE].drop_duplicates("trade_date").sort_values("trade_date")
+        cash_ret = (1 + _cg2.set_index("trade_date")["pct_chg"].astype(float).fillna(0) / 100).cumprod() \
+            .resample("W-FRI").last().reindex(wd).ffill().pct_change().fillna(0)
         alt_cols = [c for c in UNIVERSE if c not in EQ]
         weq = w_l[EQ].mul(gpos, axis=0)
         blocked = w_l[EQ].mul(1 - gpos, axis=0).sum(axis=1)   # 被清出的权益权重 → 短融
-        port_gated = ((weq * ret[EQ]).sum(axis=1) + (w_l[alt_cols] * ret[alt_cols]).sum(axis=1)
-                      + blocked * cash_ret - turnover * COST * 2).dropna()
+        # 黄金闸门（实验，WAW_GOLD_GATE=1 开启）：黄金六维综合分 < 0 时黄金仓位也换短融
+        w_alt = w_l[alt_cols]
+        extra_cost = 0.0
+        if os.environ.get("WAW_GOLD_GATE") == "1":
+            try:
+                import re as _re
+                gj = _re.search(r"window\.WAW\.gold=(\{.*\});",
+                                open(os.path.join(ROOT, "web", "gold.js"), encoding="utf-8").read(), _re.S)
+                G = json.loads(gj.group(1))
+                gs = pd.Series(G["chart"]["score"], index=pd.to_datetime(G["chart"]["dates"]))
+                gpos_gold = (gs.reindex(wd).ffill() >= 0).astype(float).shift(1)
+                gold_w = w_l["黄金ETF"] * gpos_gold.reindex(w_l.index).fillna(1.0)
+                blocked = blocked + (w_l["黄金ETF"] - gold_w)
+                w_alt = w_l[alt_cols].copy()
+                w_alt["黄金ETF"] = gold_w
+                extra_cost = (w_l["黄金ETF"] - gold_w).diff().abs().fillna(0)   # 黄金↔短融切换的额外换手
+            except Exception as e:  # noqa: BLE001
+                print("[warn] 黄金闸门读取失败：%s" % e)
+        base_cash = (1 - w_l.sum(axis=1)).clip(lower=0).fillna(0) if POS_CASH else 0
+        port_gated = ((weq * ret[EQ]).sum(axis=1) + (w_alt * ret[alt_cols]).sum(axis=1)
+                      + (blocked + base_cash) * cash_ret - turnover * COST * 2 - extra_cost * COST * 2).dropna()
+        # 杠杆实验（WAW_ALLOC_LEV，默认 1）：借款部分按 FIN 年化计息，交易成本随名义本金放大
+        LEV = float(os.environ.get("WAW_ALLOC_LEV", "1"))
+        if LEV != 1:
+            FIN = float(os.environ.get("WAW_ALLOC_FIN", "0.05"))
+            port_gated = (LEV * port_gated - (LEV - 1) * FIN / 52
+                          - (LEV - 1) * turnover.reindex(port_gated.index).fillna(0) * COST * 2)
         port_gated = port_gated[port_gated.index >= start]
 
         # 信号质量：切换点后 4/13 周沪深300 走向 + 空仓期累计避开涨跌
@@ -275,7 +324,7 @@ def main():
                     / (1 + port_gated).cumprod().reindex(tail).iloc[0] - 1)]
                    if port_gated is not None else None),
             yearly=yearly),
-        method="10 资产（7 股指 + 黄金 + 10年国债 + 纳指）· 52 周相对强度 + PE 分位（仅股指）+ 距高点 + 低波 · Top2 各半仓 · 跌出前 4 才换仓 · 周度评分 <0 时股票换短融 · 双边万五已扣。",
+        method="11 资产（7 股指 + 黄金 + 10年国债 + 纳指 + 白银现货）· 52 周相对强度 + PE 分位（仅股指）+ 距高点 + 低波 · Top2 各半仓 · 跌出前 4 才换仓 · 周度评分 <0 时股票换短融 · 双边万五已扣。",
     )
 
     def clean(o):

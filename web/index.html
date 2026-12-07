@@ -8,7 +8,7 @@
 <meta http-equiv="Expires" content="0" />
 <title>Where are we? · 金融资产周期复盘</title>
 <link rel="preload" href="fonts/noto-serif-sc.woff2" as="font" type="font/woff2" crossorigin />
-<link rel="stylesheet" href="style.css?v=2026120411" />
+<link rel="stylesheet" href="style.css?v=2026120705" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%230E2A47'/%3E%3Cpath d='M9 27 L16 18 L22 22 L31 11' stroke='%23B08D57' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='31' cy='11' r='2.4' fill='%23B08D57'/%3E%3C/svg%3E" />
 </head>
 <body>
@@ -34,16 +34,23 @@
     </a>
     <nav class="nav-links" id="nav-links">
       <a class="nav-link" data-nav="home" href="#home">首页介绍</a>
-      <div class="nav-drop" data-drop="stock">
-        <button type="button">股票 <span class="caret">▾</span></button>
+      <div class="nav-drop" data-drop="asset">
+        <button type="button">当前观察 <span class="caret">▾</span></button>
         <div class="menu">
-          <a href="#a-share">A股</a>
-          <span class="menu-off">美股 <em>未上线</em></span>
-          <span class="menu-off">日股 <em>未上线</em></span>
+          <a href="#a-share">股票</a>
+          <a href="#goods">商品</a>
+          <span class="menu-off">债券 <em>未上线</em></span>
         </div>
       </div>
-      <span class="nav-off">商品 <em>未上线</em></span>
-      <span class="nav-off">债券 <em>未上线</em></span>
+      <div class="nav-drop" data-drop="inv">
+        <button type="button">投资策略 <span class="caret">▾</span></button>
+        <div class="menu">
+          <a href="#a-share/alloc">指数策略</a>
+          <span class="menu-off">板块策略 <em>未上线</em></span>
+          <span class="menu-off">个股策略 <em>未上线</em></span>
+          <span class="menu-off">CTA策略 <em>未上线</em></span>
+        </div>
+      </div>
     </nav>
     <div class="nav-asof"><span class="dot"></span>数据截至 <b id="asof">—</b></div>
   </div>
@@ -280,19 +287,16 @@
 
 <!-- ================= A股 ================= -->
 <section id="view-a" hidden>
-  <div class="wrap page-head">
+  <!-- 定位视图页头：当前定位 + 市场切换功能栏 -->
+  <div class="wrap page-head" id="ahead-pos">
     <div>
-      <div class="kicker">A-Share</div>
-      <h2 class="h2">A股</h2>
+      <div class="kicker">Position</div>
+      <h2 class="h2">当前定位</h2>
     </div>
-  </div>
-
-  <div class="wrap tabs-float">
-    <div class="funcbar">
-      <div class="seg" id="a-tabs">
-        <button class="seg-btn on" data-atab="current">当前定位</button>
-        <button class="seg-btn" data-atab="alloc">指数策略</button>
-      </div>
+    <div class="seg" id="mkt-tabs" style="align-self:flex-end">
+      <button class="seg-btn on" type="button">A股</button>
+      <button class="seg-btn" type="button" disabled title="暂未上线">美股</button>
+      <button class="seg-btn" type="button" disabled title="暂未上线">日股</button>
     </div>
   </div>
 
@@ -307,7 +311,7 @@
           <div class="eds-hero-l">
             <div class="kicker" id="ph-kicker">市场定位 · 周度</div>
             <div class="ph-main" id="ph-main">—</div>
-            <div class="eds-verdict flat" id="ph-sub" style="font-size:40px">—</div>
+            <div class="eds-verdict flat" id="ph-sub" style="font-size:56px">—</div>
             <div class="eds-hold" id="ph-dur">—</div>
             <div class="ph-concl" id="ph-concl"></div>
             <div class="ph-prog" id="ph-prog"></div>
@@ -368,51 +372,39 @@
 
         <!-- ===== 子页二：资产配置（量化策略布局） ===== -->
         <div id="a-view-alloc" hidden>
-          <section class="eds-hero">
+          <section class="eds-hero" id="s-top" style="padding:38px 0 22px">
             <div class="eds-hero-l">
-              <div class="kicker">指数策略 · 大类资产周频轮动</div>
-              <div class="eds-verdict" id="av-act" style="font-size:72px">—</div>
+              <div class="kicker">Strategy · 大类资产周频轮动</div>
+              <div class="eds-verdict" id="av-act" style="font-size:56px">—</div>
               <div class="eds-hold" id="av-hold">—</div>
-              <div class="eds-hero-sub" id="av-signal">—</div>
               <div class="wbar" id="av-wbar"></div>
-              <div class="eds-hero-sub" id="av-risk"></div>
-              <div class="eds-hero-sub">9 资产池：7 股指 + 黄金ETF + 10年国债ETF · 空仓信号时股票换短融ETF</div>
             </div>
-            <div class="eds-hero-r">
-              <div class="mgrid" id="av-metrics"></div>
+            <div class="eds-hero-r" style="display:flex;flex-direction:column;justify-content:center;gap:14px">
+              <div id="av-signal" style="font-size:17px;font-weight:600;color:var(--ink);line-height:1.5">—</div>
+              <div class="eds-hero-sub" id="av-risk"></div>
+              <div class="eds-hero-sub">11 资产池：7 股指 + 黄金ETF + 10年国债ETF + 纳指ETF + 白银 · 空仓信号时股票换短融ETF</div>
             </div>
           </section>
+          <div id="av-metrics"></div>
 
-          <section class="eds-sec">
-            <div class="eds-head"><h3>净值与回撤</h3><span class="meta">近 10 年 · 双边万五已扣 · 图例可开关指数对照</span></div>
-            <div id="alloc-nav" class="chart" style="height:300px"></div>
+          <section class="eds-sec" id="s-perf">
+            <div class="eds-head"><h3>业绩：回测与实盘</h3><span class="meta">近 10 年回测 · 双边万五已扣 · 实盘模拟自 2026-12 起（粗线）· 图例可开关对照</span></div>
+            <div id="pp-strip" style="margin:2px 0 10px"></div>
+            <div id="alloc-nav" class="chart" style="height:320px"></div>
             <div id="av-dd" class="chart" style="height:110px"></div>
             <div class="bt-split" style="margin-top:18px">
               <div id="alloc-stats"></div>
               <div class="eds-foot" id="alloc-note" style="margin-top:4px"></div>
             </div>
-          </section>
-
-          <section class="eds-sec">
-            <div class="eds-head"><h3>持仓与调仓</h3><span class="meta">Top2 等权 · 跌出前 4 名才换仓</span></div>
-            <div class="eds-sub" style="border-top:0;padding-top:0;margin-top:0">当前资产评分与选择</div>
-            <div class="arank" id="alloc-rank"></div>
-            <div class="eds-sub">回测中每周实际持有的两只（近 2 年）</div>
-            <div class="hold-strip" id="hold-strip"></div>
-            <div class="hold-legend" id="hold-legend"></div>
-            <div class="eds-foot" id="hold-note"></div>
-            <div class="seg ph-win" id="av-tabs" style="margin-top:24px">
-              <button class="seg-btn on" data-avtab="contrib">收益贡献</button>
-              <button class="seg-btn" data-avtab="switches">调仓记录</button>
-              <button class="seg-btn" data-avtab="yearly">分年度收益</button>
+            <button class="doc-btn" id="av-ppbtn" type="button" style="margin-top:12px">实盘成交记录 ＋</button>
+            <div id="av-ppdoc" hidden style="margin-top:12px">
+              <div id="pp-trades"></div>
+              <div class="eds-foot" id="pp-note"></div>
             </div>
-            <div id="avt-contrib" style="margin-top:16px"><div id="av-contrib"></div></div>
-            <div id="avt-switches" hidden style="margin-top:16px"><div id="av-switches"></div></div>
-            <div id="avt-yearly" hidden style="margin-top:16px"><div id="av-yearly"></div></div>
           </section>
 
-          <section class="eds-sec">
-            <div class="eds-head"><h3>策略构建 · 择时信号（六维评分）</h3><span class="meta">周度评分 ≥ 0 持有股票 · &lt; 0 换短融</span></div>
+          <section class="eds-sec" id="s-how">
+            <div class="eds-head"><h3>策略怎么工作 · 六维评分与择时</h3><span class="meta">六维评分定择时（≥ 0 持有 / &lt; 0 换短融），11 资产选 2 轮动</span></div>
             <div class="vwarn" id="v-warn" hidden></div>
             <div class="bt-split" style="grid-template-columns:300px minmax(0,1fr)">
               <div>
@@ -437,7 +429,25 @@
             <div class="doc-dims" id="doc-dims"></div>
           </div>
 
-          <section class="eds-sec">
+          <section class="eds-sec" id="s-hold">
+            <div class="eds-head"><h3>持仓与调仓</h3><span class="meta">Top2 等权 · 跌出前 4 名才换仓</span></div>
+            <div class="eds-sub" style="border-top:0;padding-top:0;margin-top:0">当前资产评分与选择</div>
+            <div class="arank" id="alloc-rank"></div>
+            <div class="eds-sub">回测中每周实际持有的两只（近 2 年）</div>
+            <div class="hold-strip" id="hold-strip"></div>
+            <div class="hold-legend" id="hold-legend"></div>
+            <div class="eds-foot" id="hold-note"></div>
+            <div class="seg ph-win" id="av-tabs" style="margin-top:24px">
+              <button class="seg-btn on" data-avtab="contrib">收益贡献</button>
+              <button class="seg-btn" data-avtab="switches">调仓记录</button>
+              <button class="seg-btn" data-avtab="yearly">分年度收益</button>
+            </div>
+            <div id="avt-contrib" style="margin-top:16px"><div id="av-contrib"></div></div>
+            <div id="avt-switches" hidden style="margin-top:16px"><div id="av-switches"></div></div>
+            <div id="avt-yearly" hidden style="margin-top:16px"><div id="av-yearly"></div></div>
+          </section>
+
+          <section class="eds-sec" id="s-res">
             <div class="eds-head"><h3>研究支撑</h3><span class="meta">择时信号 · 政策事件 · 指标检验</span></div>
             <div class="rs-btns">
               <button class="doc-btn" id="av-fanbtn" type="button">择时信号的历史分布 ＋</button>
@@ -468,7 +478,7 @@
             <div id="av-fcdoc" hidden style="margin-top:16px"><div id="factor-table"></div><div class="eds-foot" id="factor-note"></div></div>
           </section>
 
-          <section class="eds-sec">
+          <section class="eds-sec" id="s-doc">
             <div class="eds-head"><h3>策略说明与局限</h3></div>
             <button class="doc-btn" id="av-mbtn" type="button">规则、成本与已知局限 ＋</button>
             <div id="av-mdoc" hidden style="margin-top:16px"><div class="eds-foot" id="av-method" style="margin-top:0"></div></div>
@@ -520,16 +530,38 @@
   </div>
 </section>
 
-<!-- ================= 黄金 ================= -->
-<section id="view-gold" hidden>
+<!-- ================= 商品 ================= -->
+<section id="view-goods" hidden>
   <div class="wrap page-head">
-    <div><div class="kicker">Commodity</div><h2 class="h2">黄金</h2></div>
-    <div class="sec-meta" id="gold-meta">—</div>
+    <div><div class="kicker">Commodity · 商品</div><h2 class="h2" id="goods-title">黄金</h2></div>
+    <div class="seg" id="goods-tabs" style="align-self:flex-end">
+      <button class="seg-btn on" type="button" data-gmetal="gold">黄金</button>
+      <button class="seg-btn" type="button" data-gmetal="silver">白银</button>
+      <button class="seg-btn" type="button" disabled title="暂未上线">原油</button>
+    </div>
   </div>
   <div class="wrap" style="padding-bottom:70px">
-    <div class="panel">
-      <div class="chart" id="gold-chart" style="height:460px"></div>
-      <div class="note" id="gold-note"></div>
+    <div id="goods-gold">
+      <div id="gold-hero" style="margin-bottom:18px"></div>
+      <div id="gold-stats"></div>
+      <div class="bt-split" style="grid-template-columns:minmax(0,1fr) 380px;margin-top:14px">
+        <div id="gold-chart" class="chart" style="height:330px"></div>
+        <div id="gold-radar" class="chart" style="height:330px"></div>
+      </div>
+      <div id="gold-dims"></div>
+      <div id="gold-quad"></div>
+      <div class="eds-foot" id="gold-note" style="margin-top:12px"></div>
+    </div>
+    <div id="goods-silver" hidden>
+      <div id="silver-hero" style="margin-bottom:18px"></div>
+      <div id="silver-stats"></div>
+      <div class="bt-split" style="grid-template-columns:minmax(0,1fr) 380px;margin-top:14px">
+        <div id="silver-chart" class="chart" style="height:330px"></div>
+        <div id="silver-radar" class="chart" style="height:330px"></div>
+      </div>
+      <div id="silver-dims"></div>
+      <div id="silver-quad"></div>
+      <div class="eds-foot" id="silver-note" style="margin-top:12px"></div>
     </div>
   </div>
 </section>
@@ -571,16 +603,19 @@
 
 <script src="echarts.min.js"></script>
 <script src="data-overlay.js?v=2026120402"></script>
-<script src="home.js?v=202612052151"></script>
-<script src="btc.js?v=202612052151"></script>
+<script src="home.js?v=202612061850"></script>
+<script src="btc.js?v=202612061850"></script>
 <script src="regime_ic.js?v=2026120301"></script>
 <script src="factorlab.js?v=2026120304"></script>
 <script src="sixdim.js?v=2026120402"></script>
-<script src="alloc.js?v=2026120402"></script>
+<script src="alloc.js?v=2026120701"></script>
 <script src="ptl.js?v=2026120303"></script>
 <script src="phase.js?v=2026120402"></script>
 <script src="global.js?v=2026120301"></script>
+<script src="gold.js?v=2026120701"></script>
+<script src="silver.js?v=2026120701"></script>
+<script src="paper.js?v=2026120702"></script>
 <script src="astate.js?v=2026120101"></script>
-<script src="app.js?v=2026120501"></script>
+<script src="app.js?v=2026120710"></script>
 </body>
 </html>

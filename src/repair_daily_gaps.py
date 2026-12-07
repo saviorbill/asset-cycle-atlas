@@ -22,7 +22,7 @@ PROJ = os.path.dirname(SRC)
 sys.path.insert(0, SRC)
 from fetch_api_data import BASE, HEAD  # noqa: E402
 
-DATA = "/Users/kunrongcai/Desktop/A股数据"
+DATA = "/Users/kunrongcai/Desktop/资产数据/A股数据"
 WORK = os.path.join(DATA, "_fetch_csi_full")
 BACKUP = os.path.join(WORK, "_backup_gapfix_20261114")
 STAMP = "20261114"

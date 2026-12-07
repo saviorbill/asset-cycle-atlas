@@ -430,7 +430,7 @@ TEMPLATE = """<!DOCTYPE html>
   __GAUGE_TBL__</table>
 
   <h2>三、策略表现与配置</h2>
-  <div class="h2sub">10 资产池 · Top2 各半仓轮动 + A股六维评分闸门 · 双边万五已扣</div>
+  <div class="h2sub">11 资产池 · Top2 各半仓轮动 + A股六维评分闸门 · 双边万五已扣</div>
 
   <h3>3.1 业绩：近 10 年净值（对数轴）与今年以来</h3>
   <div id="c-perf" class="chart" style="height:340px"></div>

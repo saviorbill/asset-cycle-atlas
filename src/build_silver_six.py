@@ -1,0 +1,244 @@
+# -*- coding: utf-8 -*-
+"""白银六维评分体系（黄金框架迁移 + 贵金属差异调整）→ web/silver.js
+
+与黄金六维（build_gold.py）同构：CRD/RAT/FX 三维直接复用（贵金属共同的货币与金融属性），
+差异在两维：
+- IND 工业·避险（替代黄金的纯避险维）：铜价 13 周变化(+) 刻画工业需求（白银工业占比 50%+）、
+  金融压力(+)、VIX(+) —— 白银避险属性弱于黄金、顺周期性强于黄金
+- REL 相对价值（替代黄金的资金维，白银无 ETF 份额公开数据）：金银比滚动分位(高=白银相对便宜,+)、
+  金银比 13 周变化(下行=白银跑赢，动量确认,+)
+
+TEC 技术维同黄金。方法论完全一致：156 周滚动分位标准化 → 白银自身四态状态自适应权重
+（分状态 expanding IC、每 4 周重估、IC≤0.02 归零、样本<30 回退等权）→ 维度内加权 → 六维等权。
+信号：综合分 ≥ 0 看多，< 0 空仓；滞后 1 周、单边万五已扣。
+回测标的：伦敦银现货（2006 起）；实际可交易工具为白银 LOF（161226）/ 白银期货，存在跟踪误差。
+"""
+import json
+import os
+import sys
+
+import numpy as np
+import pandas as pd
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "src"))
+from config import DATA_DIR, APP_DATA  # noqa: E402
+import fred  # noqa: E402
+
+OUT = os.path.join(ROOT, "web", "silver.js")
+COST = 0.0005
+DIM_LABEL = {"CRD": "信用 · 美元信用/财政", "RAT": "利率 · 机会成本", "FX": "美元 · 汇率",
+             "IND": "工业 · 需求/避险", "REL": "相对价值 · 金银比", "TEC": "技术 · 趋势"}
+
+
+def to_weekly(x, wd):
+    s = x[~x.index.duplicated()].sort_index()
+    return s.reindex(s.index.union(wd)).ffill().reindex(wd)
+
+
+def zp(s, win=156):
+    return (s.rolling(win, min_periods=52).rank(pct=True) - 0.5) * 2
+
+
+def fred_weekly(sid, wd, shift_w=0):
+    d = fred.series(sid)
+    if not d:
+        return None
+    s = pd.Series({pd.Timestamp(k): float(v) for k, v in d.items() if v not in (".", "")})
+    s = to_weekly(pd.to_numeric(s, errors="coerce"), wd)
+    return s.shift(shift_w) if shift_w else s
+
+
+def perf(r):
+    nav = (1 + r).cumprod()
+    yrs = len(r) / 52.0
+    return dict(cagr=round(float(nav.iloc[-1] ** (1 / yrs) - 1) * 100, 1),
+                sharpe=round(float(r.mean() * 52 / (r.std() * np.sqrt(52))), 2),
+                mdd=round(float((nav / nav.cummax() - 1).min()) * 100, 1),
+                vol=round(float(r.std() * np.sqrt(52)) * 100, 1))
+
+
+def state_weights(zdf, fwd, state):
+    W = pd.DataFrame(np.nan, index=zdf.index, columns=zdf.columns)
+    last = None
+    n = len(zdf.index)
+    for k in range(n):
+        if k >= 156 and (k - 156) % 4 == 0:
+            st = state.iloc[k]
+            row = {}
+            for c in zdf.columns:
+                z = zdf[c].iloc[:k]
+                f = fwd.iloc[:k]
+                m = (state.iloc[:k] == st)
+                df = pd.concat([z[m], f[m]], axis=1).dropna()
+                if len(df) >= 30:
+                    ic = df.iloc[:, 0].corr(df.iloc[:, 1], method="spearman")
+                    row[c] = 0.0 if (np.isnan(ic) or ic <= 0.02) else float(ic - 0.02)
+                else:
+                    row[c] = np.nan
+            last = row
+        if last is not None:
+            W.iloc[k] = [last.get(c, np.nan) for c in zdf.columns]
+    for k in range(n):
+        row = W.iloc[k]
+        if row.isna().all() or row.sum(skipna=True) <= 0:
+            W.iloc[k] = [1.0 if pd.notna(zdf[c].iloc[k]) else 0.0 for c in zdf.columns]
+    return W
+
+
+def main():
+    sv = pd.read_csv(os.path.join(APP_DATA, "silver_daily.csv"), parse_dates=["date"]).set_index("date")["close"]
+    sv = pd.to_numeric(sv, errors="coerce").dropna()
+    # 长历史拼接：World Bank 月频白银（1960 起）→ 2006-12 前按重叠月比例对齐本地日频
+    wb = pd.read_csv(os.path.join(APP_DATA, "wb_metals_monthly.csv"), parse_dates=["date"]).set_index("date")["silver_wb"].dropna()
+    first_m = sv.index[0].replace(day=1)
+    scale = float(sv.iloc[0]) / float(wb.asof(first_m))
+    pre = wb[wb.index < first_m] * scale
+    sv_long = pd.concat([pre, sv]).sort_index()
+    wd = pd.Series(1, index=sv_long.index).resample("W-FRI").last().index
+    wd = wd[wd >= "1975-01-01"]
+    wd = wd[wd <= sv_long.index.max()]   # 只保留完整周
+    sw = to_weekly(sv_long, wd)
+    ret = sw.pct_change()
+    fwd13 = sw.shift(-13) / sw - 1
+
+    gold = pd.read_csv(os.path.join(APP_DATA, "gold_brent.csv"), parse_dates=["date"]).set_index("date")["gold"]
+    gold = pd.to_numeric(gold, errors="coerce").dropna()
+    ratio = to_weekly(gold, wd) / sw                                # 金银比（滞后 ~2 周，慢变量可接受）
+
+    deficit = fred_weekly("MTSDS133FMS", wd, shift_w=4)
+    int_exp = fred_weekly("A091RC1Q027SBEA", wd, shift_w=13)
+    revenue = fred_weekly("FGRECPT", wd, shift_w=13)
+    dfii = fred_weekly("DFII10", wd)
+    dgs2 = fred_weekly("DGS2", wd)
+    ff = fred_weekly("FEDFUNDS", wd)
+    t10yie = fred_weekly("T10YIE", wd)
+    usd = fred_weekly("DTWEXBGS", wd)
+    jpy = fred_weekly("DEXJPUS", wd)
+    chf = fred_weekly("DEXSZUS", wd)
+    stl = fred_weekly("STLFSI4", wd)
+    vix = fred_weekly("VIXCLS", wd)
+    copper = fred_weekly("PCOPPUSDM", wd)
+
+    feats = [
+        ("deficit_yoy", "CRD", +1, "财政赤字 MA12 同比", deficit.rolling(52, min_periods=40).mean().pct_change(52)),
+        ("int_exp_yoy", "CRD", +1, "利息支出占比同比", (int_exp / revenue).pct_change(52)),
+        ("real_rate", "RAT", -1, "10Y 实际利率 13 周变化", dfii.diff(13)),
+        ("ff_gap", "RAT", +1, "市场隐含宽松（2Y−联邦基金利率）", -(dgs2 - ff)),
+        ("be_infl", "RAT", +1, "盈亏平衡通胀 13 周变化", t10yie.diff(13)),
+        ("usd_yoy", "FX", -1, "广义美元指数同比", usd.pct_change(52)),
+        ("haven_fx", "FX", +1, "避险货币（日元/瑞郎）走强", -((jpy.pct_change(52) + chf.pct_change(52)) / 2)),
+        ("copper_mom", "IND", +1, "铜价 13 周变化（工业需求）", copper.pct_change(13)),
+        ("fin_stress", "IND", +1, "金融压力指数", stl),
+        ("vix_lvl", "IND", +1, "VIX 水平", vix),
+        ("gs_ratio", "REL", +1, "金银比（分位，高=白银便宜）", ratio),
+        ("gs_ratio_chg", "REL", -1, "金银比 13 周变化（下行=白银跑赢）", ratio.diff(13)),
+        ("mom13", "TEC", +1, "13 周动量", sw / sw.shift(13) - 1),
+        ("ma52", "TEC", +1, "价格/52 周均线", sw / sw.rolling(52).mean() - 1),
+        ("dd156", "TEC", +1, "距 3 年高点", sw / sw.rolling(156, min_periods=52).max() - 1),
+        ("vol13", "TEC", -1, "13 周波动", -(ret.rolling(13).std() * np.sqrt(52))),
+    ]
+    labels = {f[0]: f[3] for f in feats}
+    dim_of = {f[0]: f[1] for f in feats}
+    zdf = pd.DataFrame({f[0]: zp(f[4]) * f[2] for f in feats if f[4] is not None})
+
+    r13 = sw / sw.shift(13) - 1
+    vol13 = ret.rolling(13).std() * np.sqrt(52)
+    volp = vol13.rolling(156, min_periods=52).rank(pct=True)
+    state = pd.Series("震荡", index=wd)
+    state[volp > 0.8] = "高波动"
+    state[(volp <= 0.8) & (r13 > 0.03)] = "上涨"
+    state[(volp <= 0.8) & (r13 < -0.03)] = "下跌"
+
+    W = state_weights(zdf, fwd13, state)
+
+    dims = {}
+    for dm in DIM_LABEL:
+        cols = [c for c in zdf.columns if dim_of[c] == dm]
+        if not cols:
+            continue
+        wsum = W[cols].sum(axis=1)
+        num = (zdf[cols] * W[cols]).sum(axis=1)
+        dims[dm] = (num / wsum.replace(0, np.nan)).fillna(zdf[cols].mean(axis=1))
+    dims = pd.DataFrame(dims)
+    score = dims.mean(axis=1)
+
+    sig = (score >= 0).astype(float)
+    pos = sig.shift(1)
+    strat = pos * ret
+    turn = pos.diff().abs().fillna(0)
+    strat = strat - turn * COST
+    valid = strat.dropna().index
+    valid = valid[valid >= "1980-01-01"]   # 1975 起数据 + 预热，回测自 1980（覆盖 1980 亨特顶与 2011 顶）
+    strat, bench, posv = strat.reindex(valid), ret.reindex(valid), pos.reindex(valid)
+
+    dfq = pd.concat([score, fwd13], axis=1).dropna()
+    dfq.columns = ["s", "f"]
+    dfq = dfq[dfq.index >= dfq.index[-1] - pd.Timedelta(days=365 * 10)]
+    ic13 = round(float(dfq["s"].corr(dfq["f"], method="spearman")), 3)
+    bands = []
+    if len(dfq) > 104:
+        q = pd.qcut(dfq["s"], 5, labels=False, duplicates="drop")
+        for b in range(5):
+            sel = dfq[q == b]["f"]
+            if len(sel) >= 10:
+                bands.append(dict(label=["极弱", "偏弱", "中性", "偏强", "极强"][b], n=int(len(sel)),
+                                  mean=round(float(sel.mean()) * 100, 1),
+                                  win=round(float((sel > 0).mean()) * 100, 1)))
+
+    i_last, i_prev = -1, -5
+    radar_cur = {dm: round(float(dims[dm].iloc[i_last]), 2) for dm in dims.columns}
+    radar_prev = {dm: round(float(dims[dm].iloc[i_prev]), 2) for dm in dims.columns}
+    det = []
+    for c in zdf.columns:
+        det.append(dict(id=c, name=labels[c], dim=dim_of[c],
+                        z=round(float(zdf[c].iloc[i_last]), 2) if pd.notna(zdf[c].iloc[i_last]) else None,
+                        w=round(float(W[c].iloc[i_last]), 2) if pd.notna(W[c].iloc[i_last]) else 0.0,
+                        chal=False))
+    cur = dict(score=round(float(score.iloc[i_last]), 2),
+               state=str(state.iloc[i_last]),
+               hold=bool(sig.iloc[i_last] > 0),
+               ratio=round(float(ratio.dropna().iloc[-1]), 1),
+               asof=str(wd[-1].date()))
+
+    nav_s = (1 + strat.fillna(0)).cumprod()
+    nav_b = (1 + bench.fillna(0)).cumprod()
+    dates = [d.strftime("%Y-%m-%d") for d in valid]
+    out = dict(
+        asof=dates[-1], current=cur,
+        radar=dict(cur=radar_cur, prev=radar_prev, labels=DIM_LABEL),
+        detail=det,
+        stats=dict(strategy=perf(strat), hold=perf(bench)),
+        ic13=ic13, bands=bands,
+        exposure=round(float(posv.mean()) * 100, 1),
+        switches=int(turn.reindex(valid).sum()),
+        chart=dict(dates=dates,
+                   nav_s=[round(float(x), 3) for x in nav_s],
+                   nav_b=[round(float(x), 3) for x in nav_b],
+                   score=[round(float(x), 2) for x in score.reindex(valid)]),
+        method="白银六维评分（信用/利率/美元/工业/金银比/技术，框架迁移自黄金六维，FRED 与本地公开数据）："
+               "CRD/RAT/FX 与黄金同源（国泰君安：实际利率定价黄金、美元指数定价金银比）；"
+               "IND 用铜价刻画工业需求（国信：工业占白银需求 40%+、光伏用银高增；中信：铜价与金银比负相关；"
+               "美工业产出指标经测试与铜价信息重叠、月度滞后边际价值低，未纳入），"
+               "金融压力/VIX 补充避险脉冲；REL 用金银比刻画相对价值（2010 年来均值约 72，衰退扩张/复苏缩窄，"
+               "白银无 ETF 份额公开数据）。156 周滚动分位标准化 + 白银自身四态状态自适应权重（与 A 股/黄金同规则）；"
+               "综合分 ≥ 0 看多，< 0 空仓；信号滞后 1 周、单边万五已扣。"
+               "回测标的为伦敦银现货（1975 起：2006-12 前为 World Bank 月均价按重叠月比例对齐拼接，之后为日频）；实际可交易工具为白银 LOF（161226）/ 白银期货，存在跟踪误差；"
+               "金银比分子（伦敦金）滞后约 2 周，属慢变量影响有限。供给端（矿产银伴生为主、库存需求比高）为慢变量，"
+               "未纳入周频评分（华安/中信）。",
+    )
+    js = "window.WAW = window.WAW || {};\nwindow.WAW.silver=%s;" % json.dumps(out, ensure_ascii=False, separators=(",", ":"))
+    open(OUT, "w", encoding="utf-8").write(js)
+    print("白银六维评分 → %s（%.1f KB）" % (OUT, len(js) / 1024))
+    print("综合分 %+.2f ｜ 状态 %s ｜ 金银比 %.1f ｜ %s ｜ IC13 %s" % (
+        cur["score"], cur["state"], cur["ratio"], "看多" if cur["hold"] else "空仓", ic13))
+    for dm in radar_cur:
+        print("  %s %-16s 本周 %+.2f（上周 %+.2f）" % (dm, DIM_LABEL[dm], radar_cur[dm], radar_prev[dm]))
+    print("策略 %s ｜ 持有 %s ｜ 持仓 %.0f%% ｜ 调仓 %d 次"
+          % (perf(strat), perf(bench), posv.mean() * 100, turn.reindex(valid).sum()))
+    for b in bands:
+        print("  分档 %s：n=%d 未来13周均值 %+.1f%% 胜率 %.0f%%" % (b["label"], b["n"], b["mean"], b["win"]))
+
+
+if __name__ == "__main__":
+    main()

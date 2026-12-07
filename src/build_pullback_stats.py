@@ -2,8 +2,8 @@
 """构建「回调 / 反弹」期间的板块与个股 Top10。
 
 数据源（全部本地，不访问网络）：
-  - /Users/kunrongcai/Desktop/A股数据/panel_csi_all_full.parquet  个股复权日线，2016-01-04 → 2026-08-28
-  - /Users/kunrongcai/Desktop/A股数据/stock_basic_all.csv          当前股票名称/行业/上市日
+  - /Users/kunrongcai/Desktop/资产数据/A股数据/panel_csi_all_full.parquet  个股复权日线，2016-01-04 → 2026-08-28
+  - /Users/kunrongcai/Desktop/资产数据/A股数据/stock_basic_all.csv          当前股票名称/行业/上市日
   - cache/cycle_analysis.json                                      中证500 的 ≥10% 回调/反弹窗口
 
 输出 web/pullback_stats.js（window.WAW.pullback_stats）。
@@ -23,7 +23,7 @@ from datetime import datetime
 import pandas as pd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DATA = '/Users/kunrongcai/Desktop/A股数据'
+DATA = '/Users/kunrongcai/Desktop/资产数据/A股数据'
 PANEL = os.path.join(DATA, 'panel_csi_all_full.parquet')
 BASIC = os.path.join(DATA, 'stock_basic_all.csv')
 ANALYSIS = os.path.join(ROOT, 'cache', 'cycle_analysis.json')

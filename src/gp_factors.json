@@ -1,0 +1,290 @@
+{
+ "asof": "2026-12-04",
+ "tested": 1898,
+ "factors": [
+  {
+   "id": "gp_1",
+   "expr": "ts_mean(ts_std((fp_dd156_中证500 * fp_pe_pct_创业板指),52),52)",
+   "sign": 1,
+   "ic_train": 0.28,
+   "ic_val": 0.329,
+   "inc4": 0.37,
+   "tree": [
+    "un",
+    "ts_mean",
+    [
+     "un",
+     "ts_std",
+     [
+      "bin",
+      "mul",
+      [
+       "leaf",
+       "fp_dd156_中证500"
+      ],
+      [
+       "leaf",
+       "fp_pe_pct_创业板指"
+      ]
+     ],
+     52
+    ],
+    52
+   ]
+  },
+  {
+   "id": "gp_2",
+   "expr": "(ts_delta(ts_delta(fp_amt_mv4,13),52) * (rev5 + ts_delta(fp_dd156_沪深300,26)))",
+   "sign": -1,
+   "ic_train": -0.199,
+   "ic_val": -0.257,
+   "inc4": 0.238,
+   "tree": [
+    "bin",
+    "mul",
+    [
+     "un",
+     "ts_delta",
+     [
+      "un",
+      "ts_delta",
+      [
+       "leaf",
+       "fp_amt_mv4"
+      ],
+      13
+     ],
+     52
+    ],
+    [
+     "bin",
+     "add",
+     [
+      "leaf",
+      "rev5"
+     ],
+     [
+      "un",
+      "ts_delta",
+      [
+       "leaf",
+       "fp_dd156_沪深300"
+      ],
+      26
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "gp_3",
+   "expr": "ts_std(fp_rs13_中证1000,52)",
+   "sign": -1,
+   "ic_train": -0.227,
+   "ic_val": -0.215,
+   "inc4": 0.243,
+   "tree": [
+    "un",
+    "ts_std",
+    [
+     "leaf",
+     "fp_rs13_中证1000"
+    ],
+    52
+   ]
+  },
+  {
+   "id": "gp_4",
+   "expr": "((fp_rs13_中证1000 / fp_dd156_沪深300) / (fp_vol13_中证2000 / ts_delta(fp_dd156_中证500,26)))",
+   "sign": 1,
+   "ic_train": 0.334,
+   "ic_val": 0.099,
+   "inc4": 0.161,
+   "tree": [
+    "bin",
+    "div",
+    [
+     "bin",
+     "div",
+     [
+      "leaf",
+      "fp_rs13_中证1000"
+     ],
+     [
+      "leaf",
+      "fp_dd156_沪深300"
+     ]
+    ],
+    [
+     "bin",
+     "div",
+     [
+      "leaf",
+      "fp_vol13_中证2000"
+     ],
+     [
+      "un",
+      "ts_delta",
+      [
+       "leaf",
+       "fp_dd156_中证500"
+      ],
+      26
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "gp_5",
+   "expr": "((fp_mom13_沪深300 - fp_dd156_沪深300) + (fp_vol13_中证2000 / ts_delta(fp_dd156_中证500,26)))",
+   "sign": 1,
+   "ic_train": 0.18,
+   "ic_val": 0.251,
+   "inc4": 0.255,
+   "tree": [
+    "bin",
+    "add",
+    [
+     "bin",
+     "sub",
+     [
+      "leaf",
+      "fp_mom13_沪深300"
+     ],
+     [
+      "leaf",
+      "fp_dd156_沪深300"
+     ]
+    ],
+    [
+     "bin",
+     "div",
+     [
+      "leaf",
+      "fp_vol13_中证2000"
+     ],
+     [
+      "un",
+      "ts_delta",
+      [
+       "leaf",
+       "fp_dd156_中证500"
+      ],
+      26
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "gp_6",
+   "expr": "(((fp_rs13_上证50 / mom52) - (fp_dd156_创业板指 - fp_vol13_上证50)) - fp_dd156_中证500)",
+   "sign": 1,
+   "ic_train": 0.304,
+   "ic_val": 0.107,
+   "inc4": 0.151,
+   "tree": [
+    "bin",
+    "sub",
+    [
+     "bin",
+     "sub",
+     [
+      "bin",
+      "div",
+      [
+       "leaf",
+       "fp_rs13_上证50"
+      ],
+      [
+       "leaf",
+       "mom52"
+      ]
+     ],
+     [
+      "bin",
+      "sub",
+      [
+       "leaf",
+       "fp_dd156_创业板指"
+      ],
+      [
+       "leaf",
+       "fp_vol13_上证50"
+      ]
+     ]
+    ],
+    [
+     "leaf",
+     "fp_dd156_中证500"
+    ]
+   ]
+  },
+  {
+   "id": "gp_7",
+   "expr": "(ts_mean((fp_mom13_沪深300 / fp_rs13_创业板指),52) * ts_std((fp_rs13_中证1000 * fp_marg_buy_ratio4),13))",
+   "sign": -1,
+   "ic_train": -0.079,
+   "ic_val": -0.326,
+   "inc4": 0.251,
+   "tree": [
+    "bin",
+    "mul",
+    [
+     "un",
+     "ts_mean",
+     [
+      "bin",
+      "div",
+      [
+       "leaf",
+       "fp_mom13_沪深300"
+      ],
+      [
+       "leaf",
+       "fp_rs13_创业板指"
+      ]
+     ],
+     52
+    ],
+    [
+     "un",
+     "ts_std",
+     [
+      "bin",
+      "mul",
+      [
+       "leaf",
+       "fp_rs13_中证1000"
+      ],
+      [
+       "leaf",
+       "fp_marg_buy_ratio4"
+      ]
+     ],
+     13
+    ]
+   ]
+  },
+  {
+   "id": "gp_8",
+   "expr": "ts_mean(ts_mean(fp_share4_300,52),26)",
+   "sign": 1,
+   "ic_train": 0.174,
+   "ic_val": 0.202,
+   "inc4": 0.164,
+   "tree": [
+    "un",
+    "ts_mean",
+    [
+     "un",
+     "ts_mean",
+     [
+      "leaf",
+      "fp_share4_300"
+     ],
+     52
+    ],
+    26
+   ]
+  }
+ ]
+}

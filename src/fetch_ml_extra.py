@@ -16,7 +16,7 @@
     python3 src/fetch_ml_extra.py corporate  # 停复牌 / 改名 / 解禁 / 质押 / 回购 / 增减持
     python3 src/fetch_ml_extra.py all        # 按价值顺序全部补齐
 
-落盘位置：/Users/kunrongcai/Desktop/A股数据/ml_data/<数据集>/<数据集>_<年份>.parquet
+落盘位置：/Users/kunrongcai/Desktop/资产数据/A股数据/ml_data/<数据集>/<数据集>_<年份>.parquet
 断点续传：已存在的年份文件直接跳过；删掉对应文件即可重抓该年。
 
 口径提示：

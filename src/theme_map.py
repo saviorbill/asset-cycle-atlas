@@ -42,7 +42,7 @@ def industry_to_theme(ind):
 if __name__ == "__main__":
     # 校验覆盖
     import pandas as pd
-    s = pd.read_csv("/Users/kunrongcai/Desktop/A股数据/stock_basic_all.csv", usecols=["industry"])
+    s = pd.read_csv("/Users/kunrongcai/Desktop/资产数据/A股数据/stock_basic_all.csv", usecols=["industry"])
     inds = set(s["industry"].dropna().unique())
     covered = set(INDUSTRY_TO_THEME)
     missing = inds - covered

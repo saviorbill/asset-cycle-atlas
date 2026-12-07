@@ -42,6 +42,7 @@ FACTOR_META = {
     "marg_buy_ratio4": dict(cn="融资买入/全A成交额（4 周均）", src="margin_full.rzmre / market_daily.amount", lag="T+1", prior="+"),
     "pcr_vol4":       dict(cn="期权成交量 PCR（4 周均）", src="opt_daily+opt_basic", lag="T+1", prior="-"),
     "pcr_oi":         dict(cn="期权持仓量 PCR", src="opt_daily+opt_basic", lag="T+1", prior="-"),
+    "mf_main":        dict(cn="主力资金净流入（20 日日均−120 日日均，市值标准化）", src="alt_moneyflow_tushare", lag="T+1", prior="+"),
     "if_basis4":      dict(cn="IF 主力基差率（4 周均）", src="fut_daily IF.CFX settle / 沪深300", lag="T+1", prior="+"),
     "limit_ratio4":   dict(cn="涨停家数占比（4 周均）", src="limit_daily", lag="T+1", prior="+"),
     "limit_net4":     dict(cn="净涨停家数（4 周均）", src="limit_daily", lag="T+1", prior="+"),
@@ -144,6 +145,21 @@ def main():
     pv, po = load_opt_pcr(wd)
     if pv is not None:
         cols["pcr_vol4"], cols["pcr_oi"] = pv, po
+
+    # 主力资金净流入（T+1，天风口径：大单+超大单净额的 20 日/120 日日均差，市值标准化）
+    try:
+        mf = pd.read_csv(os.path.join(DATA_DIR, "alt_moneyflow_tushare.csv"),
+                         usecols=["trade_date", "buy_lg_amount", "sell_lg_amount",
+                                  "buy_elg_amount", "sell_elg_amount"])
+        mf["trade_date"] = pd.to_datetime(mf["trade_date"].astype(str))
+        mf["main"] = (mf["buy_lg_amount"] + mf["buy_elg_amount"]
+                      - mf["sell_lg_amount"] - mf["sell_elg_amount"])
+        main_d = mf.groupby("trade_date")["main"].sum() * 1e4   # 万元 → 元
+        mv_d = m.set_index("date")["total_mv"] * 1e4
+        main_n = (main_d / mv_d.reindex(main_d.index).ffill()).dropna()
+        cols["mf_main"] = wk_last(main_n.rolling(20).mean() - main_n.rolling(120).mean(), wd)
+    except Exception as e:  # noqa: BLE001
+        print("[warn] 主力资金因子失败：%s" % e)
 
     # 期指基差（T+1）
     ifb = load_if_basis(wd, px["沪深300"])

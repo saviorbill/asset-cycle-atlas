@@ -45,24 +45,26 @@
   });
 
   /* ---------------- 路由 ---------------- */
-  const ROUTES = { home: 'view-home', intro: 'view-home', 'a-share': 'view-a', us: 'view-us', jp: 'view-jp', gold: 'view-gold', oil: 'view-oil', btc: 'view-btc' };
-  // 除 A 股外的资产暂未上线：直接访问旧链接一律回到首页
-  const OFFLINE_ROUTES = { us: 1, jp: 1, gold: 1, oil: 1, btc: 1 };
+  const ROUTES = { home: 'view-home', intro: 'view-home', 'a-share': 'view-a', goods: 'view-goods', us: 'view-us', jp: 'view-jp', gold: 'view-goods', oil: 'view-oil', btc: 'view-btc' };
+  // 美股/日股/原油/比特币暂未上线：直接访问旧链接一律回到首页；旧 #gold 链接并入商品页
+  const OFFLINE_ROUTES = { us: 1, jp: 1, oil: 1, btc: 1 };
   function route() {
     let key = (location.hash || '#home').slice(1).split('/')[0];
     if (OFFLINE_ROUTES[key]) { location.replace('#home'); return; }
+    const sub = (location.hash || '').split('/')[1];
     const view = ROUTES[key] || 'view-home';
     $$('main > section').forEach(s => { s.hidden = (s.id !== view); });
-    $$('.nav-link').forEach(a => a.classList.toggle('on', a.dataset.nav === (key === 'intro' ? 'home' : key === 'a-share' ? null : key)));
+    const isAlloc = key === 'a-share' && (sub === 'alloc' || sub === 'strategy');
+    $$('.nav-link').forEach(a => a.classList.toggle('on',
+      a.dataset.nav === 'home' && (key === 'home' || key === 'intro')));
     $$('.nav-drop').forEach(d => d.classList.remove('on'));
-    if (key === 'a-share') $$('.nav-drop[data-drop="stock"]').forEach(d => d.classList.add('on'));
-    if (key === 'us' || key === 'jp') $$('.nav-drop[data-drop="stock"]').forEach(d => d.classList.add('on'));
-    if (key === 'gold' || key === 'oil' || key === 'btc') $$('.nav-drop[data-drop="cmdty"]').forEach(d => d.classList.add('on'));
+    if (key === 'goods' || (key === 'a-share' && !isAlloc)) $$('.nav-drop[data-drop="asset"]').forEach(d => d.classList.add('on'));
+    if (isAlloc) $$('.nav-drop[data-drop="inv"]').forEach(d => d.classList.add('on'));
 
     if (view === 'view-a') renderA(key);
+    if (view === 'view-goods') renderGoods(sub);
     if (view === 'view-us') renderMarket('us');
     if (view === 'view-jp') renderMarket('jp');
-    if (view === 'view-gold') renderMarket('cmdty', 'gold');
     if (view === 'view-btc') renderBtc();
     // 从其他页面进入首页时补画地图（首次可能是在隐藏容器里加载完数据的）
     if (view === 'view-home') {
@@ -408,16 +410,24 @@
   }
 
   /* ---------------- A股 ---------------- */
-  const DIM_NAMES = { POL: '政策面', CAP: '资金面', BAS: '基本面', TEC: '技术面', SEN: '情绪面', GLB: '海外面' };
+  const DIM_NAMES = { POL: '政策面', CAP: '资金面', BAS: '基本面', TEC: '技术面', SEN: '情绪面', GLB: '海外面', GP: 'GP 挖掘' };
   const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   // 一行三个页签：当前定位 / 指数策略 / 历史牛熊（原来「当前观察 + 市场定位」两级已合并）
   let aTab = 'current';
   let lastItem = null;
 
   function renderA() {
+    // 支持深链：#a-share/current | #a-share/alloc | #a-share/cycle
+    const sub = (location.hash || '').split('/')[1];
+    if (sub === 'alloc' || sub === 'strategy') aTab = 'alloc';
+    else if (sub === 'cycle') aTab = 'cycle';
+    else aTab = 'current';   // 裸 #a-share 一律回定位视图
     showATab();
     if (aTab === 'current') renderAState();
-    else if (aTab === 'alloc') { if (lastItem) renderAlloc(lastItem); }
+    else if (aTab === 'alloc') {
+      if (!lastItem) renderAState();   // 深链直达时补一次基准渲染（v-fast / v-line 等共享元素在 renderAState 里赋值）
+      if (lastItem) renderAlloc(lastItem);
+    }
     else if (aTab === 'cycle') renderCycleChart();
   }
 
@@ -428,8 +438,10 @@
     const pos = $('#a-view-pos'), al = $('#a-view-alloc');
     if (pos) pos.hidden = aTab !== 'current';
     if (al) al.hidden = aTab !== 'alloc';
-    // 只作用于 A股 的页签，避免误清掉「1周/1个月/3个月」等其它 seg 的选中态
-    $$('#a-tabs .seg-btn').forEach(x => x.classList.toggle('on', x.dataset.atab === aTab));
+    // 页头随视图切换：定位视图（市场功能栏）vs 策略视图（策略类型功能栏）
+    const hp = $('#ahead-pos'), ha = $('#ahead-alloc');
+    if (hp) hp.hidden = aTab !== 'current';
+    if (ha) ha.hidden = aTab !== 'alloc';
   }
   $$('#a-tabs .seg-btn').forEach(b => b.addEventListener('click', () => {
     if (b.disabled || !b.dataset.atab) return;
@@ -544,6 +556,7 @@
   bindDocToggle('av-rgbtn', 'av-rgdoc', '指标什么时候有效');
   bindDocToggle('av-fcbtn', 'av-fcdoc', '在测的新因子');
   bindDocToggle('av-mbtn', 'av-mdoc', '规则、成本与已知局限');
+  bindDocToggle('av-ppbtn', 'av-ppdoc', '实盘成交记录');
   $$('#av-tabs .seg-btn').forEach(b => b.addEventListener('click', () => {
     $$('#av-tabs .seg-btn').forEach(x => x.classList.toggle('on', x === b));
     ['contrib', 'switches', 'yearly'].forEach(k => {
@@ -551,6 +564,159 @@
       if (el) el.hidden = k !== b.dataset.avtab;
     });
   }));
+  function renderMetalDoc(G, P, extraRow) {
+    if (!G || !G.chart) return;
+    const c = G.current || {};
+    const sgn = v => (v > 0 ? '+' : '') + fmt(v, 2);
+    const hero = $('#' + P + '-hero');
+    if (hero) {
+      hero.innerHTML = '<div class="kicker" style="margin-bottom:8px">' + (P === 'gold' ? '黄金' : '白银') +
+        ' · 六维评分 · 周度</div>' +
+        '<div style="font-size:56px;font-weight:800;letter-spacing:-.01em;color:' + (c.hold ? UP : DOWN) + '">' +
+        (c.hold ? '看多' : '空仓') + '</div>' +
+        '<div class="eds-foot" style="margin-top:8px">综合分 ' + sgn(c.score) + ' · 市场状态「' + c.state +
+        '」 · 评分对未来 13 周收益 IC ' + fmt(G.ic13, 2) + '（10 年）</div>';
+    }
+    const st = $('#' + P + '-stats');
+    if (st) {
+      const row = (k, v, cls) => '<tr><td class="l">' + k + '</td><td' + (cls ? ' class="' + cls + '"' : '') + '>' + v + '</td></tr>';
+      st.innerHTML = '<table class="ind-table" style="max-width:680px"><tr><th class="l">' + (P === 'gold' ? '黄金' : '白银') + '六维评分（截至 ' + G.asof + '）</th><th>当前</th></tr>' +
+        row('综合分（−1 ~ +1）', sgn(c.score), c.score >= 0 ? 'up' : 'dn') +
+        row('市场状态 / 信号', c.state + ' · ' + (c.hold ? '看多' : '空仓')) +
+        (extraRow ? extraRow(c) : '') +
+        row('评分对未来 13 周收益 IC（10 年）', fmt(G.ic13, 3)) +
+        row('六维策略（' + G.chart.dates[0].slice(0,4) + ' 起）：年化 / 夏普 / 回撤', fmtSigned(G.stats.strategy.cagr, 1, '%') + ' / ' +
+          fmt(G.stats.strategy.sharpe, 2) + ' / ' + fmtSigned(G.stats.strategy.mdd, 1, '%')) +
+        row('买入持有（同期）：年化 / 夏普 / 回撤', fmtSigned(G.stats.hold.cagr, 1, '%') + ' / ' +
+          fmt(G.stats.hold.sharpe, 2) + ' / ' + fmtSigned(G.stats.hold.mdd, 1, '%')) +
+        row('持仓时间占比 / 调仓次数', fmt(G.exposure, 0) + '% / ' + G.switches + ' 次') + '</table>';
+    }
+    const rc = chart(P + '-radar');
+    if (rc && G.radar) {
+      const L = G.radar.labels, order = Object.keys(L);
+      const vals = src => order.map(k => G.radar[src][k] == null ? 0 : G.radar[src][k]);
+      rc.setOption({
+        animation: false,
+        legend: { top: 0, right: 8, itemWidth: 12, itemHeight: 2, textStyle: { color: MUTED, fontSize: 10.5 } },
+        radar: {
+          indicator: order.map(k => ({ name: L[k].split(' · ')[0], max: 1, min: -1 })),
+          radius: '64%', center: ['50%', '54%'], splitNumber: 4,
+          axisName: { color: INK, fontSize: 11.5 },
+          splitArea: { areaStyle: { color: ['#fff', '#FAFBFD'] } },
+          splitLine: { lineStyle: { color: '#E8EDF4' } }, axisLine: { lineStyle: { color: '#E8EDF4' } },
+        },
+        series: [{ type: 'radar', symbolSize: 4, data: [
+          { value: vals('cur'), name: '本周', lineStyle: { width: 2.2, color: NAVY },
+            itemStyle: { color: NAVY }, areaStyle: { opacity: .10 } },
+          { value: vals('prev'), name: '上周', lineStyle: { width: 1.2, color: GOLD, type: 'dashed' },
+            itemStyle: { color: GOLD } }] }],
+      });
+    }
+    const ch = chart(P + '-chart');
+    if (ch) {
+      const D = G.chart;
+      const ln = (name, data, color, w, y2, dash) => ({
+        name: name, type: 'line', data: data, showSymbol: false, smooth: true, yAxisIndex: y2 ? 1 : 0,
+        lineStyle: { width: w, color: color, type: dash || 'solid' }, itemStyle: { color: color },
+        emphasis: { disabled: true }, connectNulls: true,
+      });
+      ch.setOption({
+        animation: false,
+        grid: { left: 52, right: 44, top: 34, bottom: 26 },
+        legend: { top: 0, left: 0, itemWidth: 10, itemHeight: 2, textStyle: { color: MUTED, fontSize: 10.5 } },
+        tooltip: { trigger: 'axis' },
+        xAxis: { type: 'category', data: D.dates, axisLabel: { color: FAINT, fontSize: 10, hideOverlap: true },
+          axisTick: { show: false }, axisLine: { lineStyle: { color: GRID } } },
+        yAxis: [
+          { type: 'log', logBase: 10, min: 'dataMin', axisLabel: { color: FAINT, fontSize: 10, formatter: '{value}×' },
+            splitLine: { lineStyle: { color: GRID } }, axisLine: { show: false } },
+          { type: 'value', min: -1, max: 1, axisLabel: { color: FAINT, fontSize: 10 },
+            splitLine: { show: false }, axisLine: { show: false } },
+        ],
+        series: [
+          ln('六维评分策略', D.nav_s, NAVY, 2.2, false),
+          ln('买入持有', D.nav_b, 'rgba(10,24,48,.35)', 1.1, false),
+          ln('综合分（右轴）', D.score, GOLD, 1.0, true, 'dashed'),
+        ],
+      });
+    }
+    const dm = $('#' + P + '-dims');
+    if (dm && G.detail) {
+      const L = G.radar.labels;
+      dm.innerHTML = '<table class="ind-table" style="max-width:680px;margin-top:12px"><tr><th class="l">指标</th><th class="l">维度</th><th>标准分（方向已调整）</th><th>当前权重</th></tr>' +
+        G.detail.map(r => '<tr><td class="l">' + r.name + '</td><td class="l">' + L[r.dim].split(' · ')[0] + '</td><td>' +
+          (r.z == null ? '—' : sgn(r.z)) + '</td><td>' + (r.w > 0 ? fmt(r.w, 2) : '<span style="color:#B7C2CF">0（本状态失效）</span>') + '</td></tr>').join('') + '</table>';
+    }
+    const q = $('#' + P + '-quad');
+    if (q && G.bands && G.bands.length) {
+      q.innerHTML = '<table class="ind-table" style="max-width:680px;margin-top:10px"><tr><th class="l">评分分档（10 年）</th><th>周数</th><th>未来 13 周均值</th><th>上涨概率</th></tr>' +
+        G.bands.map(b => '<tr><td class="l">' + b.label + '</td><td>' + b.n + '</td><td>' + fmtSigned(b.mean, 1, '%') + '</td><td>' + fmt(b.win, 0) + '%</td></tr>').join('') + '</table>';
+    }
+    const note = $('#' + P + '-note');
+    if (note) note.textContent = G.method;
+  }
+  /* ---------------- 实盘模拟（信息条 + 成交记录） ---------------- */
+  function renderPaper() {
+    const P = W.paper;
+    const strip = $('#pp-strip');
+    if (!strip) return;
+    if (!P) { strip.innerHTML = ''; return; }
+    const nv = P.nav || 1;
+    const ret = (nv - 1) * 100;
+    let h = '<div style="display:flex;flex-wrap:wrap;gap:8px 26px;align-items:baseline">' +
+      '<span style="font-size:12px;color:var(--faint);letter-spacing:.12em">实盘模拟</span>' +
+      '<span style="font-size:15px;font-weight:700">净值 ' + fmt(nv, 4) +
+      '（<span style="color:' + (ret >= 0 ? UP : DOWN) + '">' + (ret >= 0 ? '+' : '') + ret.toFixed(2) + '%</span>）</span>' +
+      (P.inception ? '<span class="eds-foot" style="margin:0">起建 ' + P.inception + ' · 本金 100 万</span>' : '') +
+      ((P.positions || []).length
+        ? '<span class="eds-foot" style="margin:0">持仓：' + P.positions.map(p => p.name + ' ' + p.w + '%').join(' + ') + '</span>'
+        : '<span class="eds-foot" style="margin:0">当前空仓（全部现金）</span>');
+    if (P.pending) {
+      h += '<span style="font-size:12.5px;background:#FFF7E8;color:#8A5A00;border-radius:6px;padding:3px 10px">待执行：' +
+        P.pending.exec_date + ' 开盘调仓：' + P.pending.note + '</span>';
+    }
+    h += '</div>';
+    strip.innerHTML = h;
+    const tr = $('#pp-trades');
+    if (tr) {
+      tr.innerHTML = (P.trades || []).length
+        ? '<table class="ind-table"><tr><th class="l">日期</th><th class="l">方向</th><th class="l">标的</th><th>成交价</th><th>份额</th></tr>' +
+          P.trades.slice().reverse().map(x => '<tr><td class="l">' + x.d + '</td><td class="l">' + x.side +
+            '</td><td class="l">' + x.name + '</td><td>' + x.px + '</td><td>' + fmt(x.shares, 0) + '</td></tr>').join('') + '</table>'
+        : '<div class="eds-foot">尚无成交记录</div>';
+    }
+    const nt = $('#pp-note');
+    if (nt) nt.textContent = P.method;
+  }
+
+  function renderGoldDoc() {
+    renderMetalDoc(W.gold, 'gold', c =>
+      '<tr><td class="l">双因子对照（浙商/国盛口径）</td><td>配置 ' + ((c.alloc > 0 ? '+' : '') + fmt(c.alloc, 2)) +
+      ' · 交易 ' + ((c.trade > 0 ? '+' : '') + fmt(c.trade, 2)) + ' · 边际' + (c.mom_up ? '上行' : '下行') +
+      (c.overheat ? ' · <b>过热</b>' : '') + '</td></tr>');
+  }
+  function renderSilverDoc() {
+    renderMetalDoc(W.silver, 'silver', c =>
+      '<tr><td class="l">金银比（高=白银相对便宜）</td><td>' + fmt(c.ratio, 1) + '</td></tr>');
+  }
+
+  /* ---------------- 商品页（黄金/白银六维评分） ---------------- */
+  let gMetal = 'gold';
+  function renderGoods(sub) {
+    if (sub === 'silver' || sub === 'gold') gMetal = sub;
+    $$('#goods-tabs .seg-btn').forEach(b => b.classList.toggle('on', b.dataset.gmetal === gMetal));
+    const gg = $('#goods-gold'), gs = $('#goods-silver');
+    if (gg) gg.hidden = gMetal !== 'gold';
+    if (gs) gs.hidden = gMetal !== 'silver';
+    const ttl = $('#goods-title');
+    if (ttl) ttl.textContent = gMetal === 'gold' ? '黄金' : '白银';
+    if (gMetal === 'gold') renderGoldDoc(); else renderSilverDoc();
+  }
+  $$('#goods-tabs .seg-btn').forEach(b => b.addEventListener('click', () => {
+    if (b.disabled || !b.dataset.gmetal) return;
+    location.hash = '#goods/' + b.dataset.gmetal;
+  }));
+
   function renderPhase() {
     const P = W.phase;
     if (!P || !P.indices) return;
@@ -956,7 +1122,7 @@
         const n = w.h[slot];
         if (!n) return { c: '#EEF2F8', t: '' };
         const isEq = ['黄金ETF', '国债ETF'].indexOf(n) < 0;
-        if (w.g === 0 && isEq) return { c: COLORS['短融ETF'], t: n + '→信号空仓换短融' };
+        if (w.g === 0 && isEq) return { c: COLORS['短融ETF'], t: n + '（信号空仓，已换短融）' };
         return { c: COLORS[n] || '#999', t: n };
       };
       $('#hold-strip').innerHTML = [0, 1].map(slot =>
@@ -974,7 +1140,7 @@
     // —— 策略子页：信号行 + 权重条 + 风险敞口 + 指标条 ——
     const avs = $('#av-signal');
     if (avs && item) {
-      avs.innerHTML = '信号：周度评分 <b>' + (item.scores.fast > 0 ? '+' : '') + fmt(item.scores.fast, 2) + '</b> → ' +
+      avs.innerHTML = '信号：周度评分 <b>' + (item.scores.fast > 0 ? '+' : '') + fmt(item.scores.fast, 2) + '</b> · ' +
         (hold ? '持有股票' : '股票仓位换短融') + ' · 每周五收盘后更新';
     }
     // 当前组合权重（Top2 各半仓；信号 <0 时股票部分换短融）
@@ -1007,13 +1173,14 @@
     if (mg && st && st.gated) {
       const g = st.gated;
       const calmar = g.mdd ? (g.cagr / Math.abs(g.mdd)).toFixed(2) : '—';
-      const cell = (k, v) => '<div class="mcell"><div class="mk">' + k + '</div><div class="mv">' + v + '</div></div>';
-      mg.innerHTML = cell('年化收益', fmtSigned(g.cagr, 1, '%')) + cell('夏普', fmt(g.sharpe, 2)) +
-        cell('卡玛', calmar) + cell('最大回撤', fmtSigned(g.mdd, 1, '%')) +
-        cell('年化波动', g.vol == null ? '—' : fmt(g.vol, 1) + '%') +
+      const cell = (k, v) => '<div><div class="mk">' + k + '</div><div class="mv">' + v + '</div></div>';
+      mg.innerHTML = '<div class="mrow">' +
+        cell('年化收益', fmtSigned(g.cagr, 1, '%')) + cell('夏普比率', fmt(g.sharpe, 2)) +
+        cell('最大回撤', fmtSigned(g.mdd, 1, '%')) + cell('卡玛', calmar) +
         cell('Sortino', g.sortino == null ? '—' : fmt(g.sortino, 2)) +
+        cell('年化波动', g.vol == null ? '—' : fmt(g.vol, 1) + '%') +
         cell('最长水下', g.max_uw == null ? '—' : g.max_uw + ' 周') +
-        cell('月度胜率', (A.month_win == null ? '—' : A.month_win + '%'));
+        cell('月度胜率', (A.month_win == null ? '—' : A.month_win + '%')) + '</div>';
     }
 
     // —— 配置子页：调仓记录 + 分年度 ——
@@ -1029,7 +1196,7 @@
     if (yr && A.backtest.yearly) {
       const yc = v => v == null ? '<td>—</td>' : '<td style="color:' + (v >= 0 ? UP : DOWN) + '">' + fmtSigned(v, 1, '%') + '</td>';
       yr.innerHTML = '<table class="ind-table" style="max-width:820px"><tr><th class="l">年份</th><th>本建议</th>' +
-        '<th>超额 vs 等权</th><th>年内最大回撤</th><th>9 资产满仓</th><th>7 股指等权</th></tr>' +
+        '<th>超额 vs 等权</th><th>年内最大回撤</th><th>满仓轮动</th><th>7 股指等权</th></tr>' +
         A.backtest.yearly.map(r => '<tr><td class="l">' + r.year + '</td>' + yc(r.gated) + yc(r.ex) +
           (r.mdd == null ? '<td>—</td>' : '<td>' + fmtSigned(r.mdd, 1, '%') + '</td>') +
           yc(r.ret) + yc(r.bench) + '</tr>').join('') + '</table>';
@@ -1050,12 +1217,13 @@
         '收益部分依赖 2016–2026 黄金与债券牛市，黄金转熊时回报会回落；短融ETF 2020-09 上市前按零收益现金处理；' +
         '原油（南方原油 501018）经评估入池变差（展期损耗+高波动），未纳入；信号切换不计成本。历史业绩不代表未来。';
     }
+    renderPaper();
 
     if ($('#alloc-stats') && st) {
       const row = (n, d) => !d ? '' : '<tr><td class="l">' + n + '</td><td>' + fmtSigned(d.cagr, 1, '%') +
         '</td><td>' + fmt(d.sharpe, 2) + '</td><td>' + fmtSigned(d.mdd, 1, '%') + '</td></tr>';
       $('#alloc-stats').innerHTML = '<table class="ind-table"><tr><th class="l"></th><th>年化</th><th>夏普</th><th>最大回撤</th></tr>' +
-        row('本建议（股票换短融）', st.gated) + row('9 资产满仓', st.strategy) +
+        row('本建议（股票换短融）', st.gated) + row('满仓轮动', st.strategy) +
         row('7 指数等权', st.equal_weight) + row('沪深300', st.hs300) + '</table>' +
         '<div class="bench">排序有效性 rank IC ' + A.rank_ic + '（近 2 年 ' + A.rank_ic_recent + '）· 年化换手 ' + A.turnover +
         ' 倍 · 年化成本拖累 ≈ ' + (A.turnover * 0.1).toFixed(2) + '%（双边万五）</div>' +
@@ -1086,9 +1254,9 @@
       });
       const series = [];
       if (A.backtest.gated) series.push(mk('本建议', A.backtest.gated, NAVY, 2.2));
-      series.push(mk('9 资产满仓', A.backtest.strategy, '#2F6BFF', 1.2));
+      series.push(mk('满仓轮动', A.backtest.strategy, '#2F6BFF', 1.2));
       series.push(mk('7 指数等权', A.backtest.benchmark, 'rgba(10,24,48,.35)', 1));
-      const sel = { '本建议': true, '9 资产满仓': true, '7 指数等权': true };
+      const sel = { '本建议': true, '满仓轮动': true, '7 指数等权': true };
       if (A.backtest.gated && A.backtest.benchmark) {
         const ex = A.backtest.gated.map((v, i) =>
           (v == null || A.backtest.benchmark[i] == null) ? null :
@@ -1099,8 +1267,32 @@
       if (A.backtest.indices) {
         Object.keys(A.backtest.indices).forEach(n => {
           series.push(mk(n, A.backtest.indices[n], COLORS[n] || '#999', 0.9));
-          sel[n] = (n === '创业板指' || n === '科创50' || n === '黄金ETF');
+          sel[n] = false;   // 对照线默认全部收起，图例可开
         });
+      }
+      // 实盘模拟叠加：按周取最后净值，衔接到回测末值，粗线 + 起点竖线
+      let xdates = A.backtest.dates;
+      const P = W.paper;
+      if (P && (P.nav_history || []).length && A.backtest.gated) {
+        const wk = {};
+        P.nav_history.forEach(r => {
+          const d = new Date(r.d);
+          const k = d.getFullYear() + 'w' + Math.ceil(((d - new Date(d.getFullYear(), 0, 1)) / 864e5 + 1) / 7);
+          wk[k] = r;
+        });
+        const pts = Object.keys(wk).sort().map(k => wk[k]);
+        const base = 1 + A.backtest.gated[A.backtest.gated.length - 1];
+        const paperData = new Array(xdates.length - 1).fill(null)
+          .concat([A.backtest.gated[A.backtest.gated.length - 1]])
+          .concat(pts.map(r => +(base * r.nav - 1).toFixed(4)));
+        xdates = xdates.concat(pts.map(r => r.d));
+        series.push({ name: '实盘模拟', type: 'line', data: paperData, showSymbol: true, symbolSize: 4,
+          lineStyle: { width: 3.2, color: '#D23B3B' }, itemStyle: { color: '#D23B3B' },
+          emphasis: { disabled: true },
+          markLine: { silent: true, symbol: 'none', label: { show: true, formatter: '实盘起点', position: 'insideEndTop', color: '#D23B3B', fontSize: 10 },
+            lineStyle: { color: '#D23B3B', type: 'dashed', width: 1 },
+            data: [{ xAxis: xdates.length - pts.length - 1 }] } });
+        sel['实盘模拟'] = true;
       }
       c.setOption({
         animation: false,
@@ -1108,7 +1300,7 @@
         legend: { top: 0, left: 0, itemWidth: 10, itemHeight: 2, textStyle: { color: MUTED, fontSize: 10 },
           selected: sel },
         tooltip: { trigger: 'axis', valueFormatter: v => fmtSigned(v * 100, 1, '%') },
-        xAxis: { type: 'category', data: A.backtest.dates, axisLabel: { show: false }, axisTick: { show: false },
+        xAxis: { type: 'category', data: xdates, axisLabel: { show: false }, axisTick: { show: false },
           axisLine: { lineStyle: { color: GRID } } },
         yAxis: { type: 'value', axisLabel: { color: FAINT, fontSize: 10, formatter: v => (v * 100).toFixed(0) + '%' },
           splitLine: { lineStyle: { color: GRID } }, axisLine: { show: false } },
@@ -1325,10 +1517,9 @@
         line(pts(q90), 'rgba(10,24,48,.22)', 1, 3),
         Object.assign(line(pts(q50), '#0A1830', 2.2, 6), {
           markLine: {
-            silent: true, symbol: 'none',
-            lineStyle: { color: 'rgba(10,24,48,.20)', width: 1, type: 'dashed' },
-            label: { color: FAINT, fontSize: 10, fontFamily: mono, formatter: '{b}', position: 'insideEndTop' },
-            data: [{ xAxis: 20, name: '20D' }, { xAxis: 60, name: '60D' }, { xAxis: 120, name: '120D' }],
+            silent: true, symbol: 'none', label: { show: false },
+            lineStyle: { color: 'rgba(10,24,48,.16)', width: 1, type: 'dashed' },
+            data: [{ xAxis: 20 }, { xAxis: 60 }, { xAxis: 120 }],
           },
         }),
       ],

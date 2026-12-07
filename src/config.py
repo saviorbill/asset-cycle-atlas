@@ -4,7 +4,7 @@ import os
 
 # ---- 路径 ----
 PROJ = "/Users/kunrongcai/Desktop/LLM-AI Agent/Deepseek/Skill研究/ashare-fupan"
-DATA_DIR = "/Users/kunrongcai/Desktop/A股数据"
+DATA_DIR = "/Users/kunrongcai/Desktop/资产数据/A股数据"
 SRC_DIR = os.path.join(PROJ, "src")
 DASHBOARD_DIR = os.path.join(PROJ, "dashboard")
 

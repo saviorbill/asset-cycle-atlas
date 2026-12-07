@@ -38,7 +38,7 @@ ETF_PAT = {
 VAL_CODE = {"沪深300": "000300.SH", "中证500": "000905.SH", "中证1000": "000852.SH",
             "中证2000": "932000.CSI", "创业板指": "399006.SZ", "科创50": "000688.SH"}
 CHALLENGERS = {"mkt_lowprice", "mkt_conc_chg", "mkt_amount_chg",
-               "if_basis4", "limit_net4", "pcr_oi", "marg_bal_chg4"}
+               "if_basis4", "limit_net4", "pcr_oi", "marg_bal_chg4", "mf_main"}
 LABELS = {
     "mkt_lowprice": "低价股占比（<5 元，挑战者）",
     "mkt_conc_chg": "成交集中度 4 周变化（挑战者）",
@@ -54,6 +54,7 @@ LABELS = {
     "glb_f": "全球风险因子 × 指数敏感度", "glb_s": "海外中期因子 × 指数敏感度",
     "if_basis4": "IF 主力基差率（挑战者）", "limit_net4": "净涨停家数（挑战者）",
     "pcr_oi": "期权持仓 PCR（挑战者）", "marg_bal_chg4": "融资余额 4 周变化（挑战者）",
+    "mf_main": "主力资金净流入增量（挑战者）",
 }
 
 
@@ -182,7 +183,20 @@ def main():
 
     # 挑战者：成交集中度变化、成交额/市值变化、低价股占比
     conc_chg = conc - conc.shift(4)
-    amount_chg = am_ratio / am_ratio.shift(4) - 1
+    # 成交额/市值拼接 pre2016 面板（2005 起）：把状态 IC 历史库拉长，
+    # 覆盖 2008/2011/2015 极端行情（诊断：高波动态样本 74 → 227 周）；env 展示口径不变
+    am_ratio_long = am_ratio
+    _mp16 = os.path.join(CACHE_DIR, "market_daily_pre2016.parquet")
+    if os.path.exists(_mp16):
+        try:
+            m05 = pd.read_parquet(_mp16, columns=["date", "total_mv", "amount"])
+            m05["date"] = pd.to_datetime(m05["date"])
+            mall = pd.concat([m05, m]).drop_duplicates("date").sort_values("date")
+            am_ratio_long = to_weekly(mall.set_index("date")["amount"]
+                                      / (mall.set_index("date")["total_mv"] * 1e4), wd)
+        except Exception as e:  # noqa: BLE001
+            print("[warn] pre2016 换手拼接失败：%s" % e)
+    amount_chg = am_ratio_long / am_ratio_long.shift(4) - 1
     lowp = None
     try:
         _lp = os.path.join(CACHE_DIR, "market_lowprice.csv")
@@ -200,19 +214,23 @@ def main():
         print("[warn] 低价股占比计算失败：%s" % e)
         lowp = None
 
+    ROLL_WIN = int(os.environ.get("WAW_ROLL_WIN", "0"))  # 0=expanding（默认，线上口径）；>0=滚动窗口周数（实验用）
+
     def state_weights(zdf, fwd, state):
-        """按市场状态给指标加权：只用该状态下的历史 IC，每 4 周重估，权重非负。"""
+        """按市场状态给指标加权：只用该状态下的历史 IC，每 4 周重估，权重非负。
+        WAW_ROLL_WIN>0 时只用最近 ROLL_WIN 周样本（rolling），否则用全部历史（expanding）。"""
         W = pd.DataFrame(np.nan, index=zdf.index, columns=zdf.columns)
         last = None
         n = len(zdf.index)
         for k in range(n):
             if k >= 156 and (k - 156) % 4 == 0:
                 st = state.iloc[k]
+                lo = max(0, k - ROLL_WIN) if ROLL_WIN else 0
                 row = {}
                 for c in zdf.columns:
-                    z = zdf[c].iloc[:k]
-                    f = fwd.iloc[:k]
-                    m = (state.iloc[:k] == st)
+                    z = zdf[c].iloc[lo:k]
+                    f = fwd.iloc[lo:k]
+                    m = (state.iloc[lo:k] == st)
                     df = pd.concat([z[m], f[m]], axis=1).dropna()
                     if len(df) >= 30:
                         ic = df.iloc[:, 0].corr(df.iloc[:, 1], method="spearman")
@@ -273,7 +291,8 @@ def main():
         # 预期类挑战者（P1 因子面板，方向为先验反向/正向，权重 ×0.5）
         if fp is not None:
             for cid, dim, sgn in [("if_basis4", "CAP", -1), ("limit_net4", "SEN", -1),
-                                  ("pcr_oi", "SEN", +1), ("marg_bal_chg4", "CAP", -1)]:
+                                  ("pcr_oi", "SEN", +1), ("marg_bal_chg4", "CAP", -1),
+                                  ("mf_main", "CAP", +1)]:
                 if cid in fp.columns:
                     fast += [(cid, dim, sgn, fp[cid].reindex(wd))]
 

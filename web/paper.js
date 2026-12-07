@@ -1,0 +1,2 @@
+window.WAW = window.WAW || {};
+window.WAW.paper={"inception":null,"cash":1000000,"nav":1.0,"nav_history":[],"positions":[],"pending":{"signal_date":"2026-12-04","exec_date":"2026-12-07","target":{"511260.SH":0.5,"513100.SH":0.5},"sell":[],"note":"评分 2026-12-04，调仓至 国债ETF + 纳指ETF"},"trades":[],"gate_on":true,"signal_asof":"2026-12-04","picks":["国债ETF","纳指ETF"],"init_cap":1000000.0,"method":"实盘模拟：每周五收盘评分（信号与策略页一致），下周一开盘价成交，双边万五已扣；股指腿用对应 ETF（510300/510050/159915/588000/510500/512100/563300）、白银用 161226；虚拟本金 100 万、模拟盘允许碎股；净值按收盘价逐日估值。"};

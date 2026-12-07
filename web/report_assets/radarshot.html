@@ -1,0 +1,18 @@
+<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
+body{margin:0;background:#fff;}iframe{border:0;width:1280px;height:900px;display:block;}
+</style></head><body>
+<iframe id="f" src="../index.html#a-share/alloc"></iframe>
+<script>
+var f = document.getElementById('f');
+f.addEventListener('load', function () {
+  setTimeout(function () {
+    var doc = f.contentDocument;
+    var radar = doc.getElementById('radar-fast');
+    var sec = radar ? radar.closest('section') : null;
+    if (sec) {
+      var top = sec.getBoundingClientRect().top + f.contentWindow.scrollY;
+      doc.body.style.transform = 'translateY(' + (-(top - 6)) + 'px)';
+    }
+  }, 2500);
+});
+</script></body></html>

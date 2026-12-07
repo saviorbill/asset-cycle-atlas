@@ -1,0 +1,181 @@
+# -*- coding: utf-8 -*-
+"""实盘模拟盘（paper trading）→ web/paper.js
+
+规则（与策略页口径一致、可审计）：
+- 每周五收盘后评分（复用 alloc.js 的 Top2 持仓信号 + 沪深300 六维闸门）
+- 下周一以**开盘价**成交（信号到执行间隔 1 个交易日，模拟真实操作）
+- 双边万五成本；ETF 按份额记账（模拟盘允许碎股）；虚拟本金 100 万
+- 状态持久化：应用数据/paper_state.json（持仓/现金/挂起订单/净值/成交记录）
+- 每次运行为幂等：先结算已到执行日且开盘价入库的挂起订单 → 逐日估值 → 再按最新信号挂单
+- 估值用收盘价；净值曲线与同窗口"回测口径"（周五收盘调仓）对照，展示执行时点差异
+"""
+import json
+import os
+import re
+import sys
+from datetime import timedelta
+
+import pandas as pd
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "src"))
+from config import DATA_DIR, APP_DATA  # noqa: E402
+
+WEB = os.path.join(ROOT, "web")
+STATE = os.path.join(APP_DATA, "paper_state.json")
+OUT = os.path.join(WEB, "paper.js")
+INIT_CAP = 1_000_000.0
+COST = 0.0005
+CASH_CODE = "511360.SH"
+NAME2CODE = {
+    "沪深300": "510300.SH", "上证50": "510050.SH", "创业板指": "159915.SZ", "科创50": "588000.SH",
+    "中证500": "510500.SH", "中证1000": "512100.SH", "中证2000": "563300.SH",
+    "黄金ETF": "518880.SH", "国债ETF": "511260.SH", "纳指ETF": "513100.SH", "白银": "161226.SZ",
+}
+EQ_NAMES = {"沪深300", "上证50", "创业板指", "科创50", "中证500", "中证1000", "中证2000"}
+CODE2NAME = {v: k for k, v in NAME2CODE.items()}
+CODE2NAME[CASH_CODE] = "短融ETF"
+
+
+def load_js(name, var):
+    s = open(os.path.join(WEB, name), encoding="utf-8").read()
+    return json.loads(re.search(r"window\.WAW\.%s=(\{.*\});" % var, s, re.S).group(1))
+
+
+def load_px():
+    d = pd.read_csv(os.path.join(DATA_DIR, "alt_etf_daily.csv"),
+                    usecols=["ts_code", "trade_date", "open", "close"])
+    d["trade_date"] = pd.to_datetime(d["trade_date"].astype(str))
+    px = {}
+    for c, g in d.groupby("ts_code"):
+        px[c] = g.drop_duplicates("trade_date").set_index("trade_date").sort_index()
+    return px
+
+
+def next_monday(d):
+    d = pd.Timestamp(d)
+    return d + timedelta(days=(7 - d.weekday()) % 7 or 7)
+
+
+def target_weights():
+    """从 alloc/sixdim 读最新目标权重（Top2 各半；股指腿在闸门关闭时换短融）。"""
+    A = load_js("alloc.js", "alloc")
+    S = load_js("sixdim.js", "sixdim")
+    i300 = next(x for x in S["indices"] if x["key"] == "沪深300")
+    gate_on = (i300["scores"]["fast"] or 0) >= 0
+    picks = [r["name"] for r in A["ranking"] if r["pick"]]
+    tw = {}
+    for p in picks:
+        code = NAME2CODE[p] if (p not in EQ_NAMES or gate_on) else CASH_CODE
+        tw[code] = tw.get(code, 0) + 0.5
+    return tw, A["asof"], gate_on, picks
+
+
+def main():
+    px = load_px()
+    data_max = max(df.index.max() for df in px.values())
+
+    if os.path.exists(STATE):
+        st = json.load(open(STATE, encoding="utf-8"))
+    else:
+        st = dict(inception=None, cash=INIT_CAP, positions={}, pending=None,
+                  nav=[], trades=[], last_signal_asof=None)
+
+    # ---------- 1. 结算挂起订单（执行日开盘价已入库） ----------
+    pdg = st.get("pending")
+    if pdg:
+        ed = pd.Timestamp(pdg["exec_date"])
+        ok = all(ed in px[c].index for c in list(pdg["target"].keys()) + [p["code"] for p in pdg.get("sell", [])])
+        if ok and ed <= data_max:
+            # 先卖
+            for leg in pdg.get("sell", []):
+                p = float(px[leg["code"]].loc[ed, "open"])
+                st["cash"] += leg["shares"] * p * (1 - COST)
+                st["positions"].pop(leg["code"], None)
+                st["trades"].append(dict(d=str(ed.date()), side="卖出", code=leg["code"],
+                                         name=CODE2NAME.get(leg["code"], leg["code"]),
+                                         px=round(p, 3), shares=round(leg["shares"], 1)))
+            nav_now = st["cash"] + sum(sh * float(px[c].loc[ed, "open"])
+                                       for c, sh in st["positions"].items() if ed in px[c].index)
+            # 后买（按目标权重 × 当前净值）
+            for code, wgt in pdg["target"].items():
+                p = float(px[code].loc[ed, "open"])
+                cur_val = st["positions"].get(code, 0) * p
+                buy_val = wgt * nav_now - cur_val
+                if buy_val > 1:
+                    sh = buy_val / (p * (1 + COST))
+                    st["cash"] -= sh * p * (1 + COST)
+                    st["positions"][code] = st["positions"].get(code, 0) + sh
+                    st["trades"].append(dict(d=str(ed.date()), side="买入", code=code,
+                                             name=CODE2NAME.get(code, code),
+                                             px=round(p, 3), shares=round(sh, 1)))
+            if st["inception"] is None:
+                st["inception"] = str(ed.date())
+            st["pending"] = None
+
+    # ---------- 2. 逐日估值 ----------
+    if st["positions"] or st["inception"]:
+        start = pd.Timestamp(st["inception"]) if st["inception"] else data_max
+        held = list(st["positions"].keys())
+        if held:
+            idx = px[held[0]].index
+            for c in held[1:]:
+                idx = idx.union(px[c].index)
+            idx = idx[(idx >= start) & (idx <= data_max)]
+            done = {r["d"] for r in st["nav"]}
+            for d in idx:
+                ds = str(d.date())
+                if ds in done:
+                    continue
+                v = st["cash"]
+                for c, sh in st["positions"].items():
+                    s = px[c]["close"]
+                    v += sh * float(s.asof(d))
+                st["nav"].append(dict(d=ds, nav=round(v / INIT_CAP, 4)))
+
+    # ---------- 3. 最新信号 → 挂单 ----------
+    tw, asof, gate_on, picks = target_weights()
+    if asof != st.get("last_signal_asof"):
+        exec_date = str(next_monday(asof).date())
+        cur_codes = set(st["positions"].keys())
+        tgt_codes = set(tw.keys())
+        # 与当前持仓（按代码集合）不同才挂单；权重漂移不折腾
+        need = cur_codes != tgt_codes or (not cur_codes and tw)
+        if need:
+            sell = [dict(code=c, shares=sh) for c, sh in st["positions"].items() if c not in tgt_codes]
+            st["pending"] = dict(signal_date=asof, exec_date=exec_date, target=tw, sell=sell,
+                                 note="评分 %s，调仓至 %s" % (asof, " + ".join(picks)))
+        st["last_signal_asof"] = asof
+
+    json.dump(st, open(STATE, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+
+    # ---------- 4. 输出 ----------
+    nav = st["nav"]
+    cur_nav = nav[-1]["nav"] if nav else 1.0
+    pos_view = []
+    if nav and st["positions"]:
+        last_d = pd.Timestamp(nav[-1]["d"])
+        tot = cur_nav * INIT_CAP
+        for c, sh in st["positions"].items():
+            v = sh * float(px[c]["close"].asof(last_d))
+            pos_view.append(dict(name=CODE2NAME.get(c, c), code=c, w=round(v / tot * 100, 1),
+                                 val=round(v)))
+    out = dict(
+        inception=st["inception"], cash=round(st["cash"]), nav=cur_nav,
+        nav_history=nav[-520:], positions=pos_view, pending=st.get("pending"),
+        trades=st["trades"][-40:], gate_on=gate_on, signal_asof=asof,
+        picks=picks, init_cap=INIT_CAP,
+        method="实盘模拟：每周五收盘评分（信号与策略页一致），下周一开盘价成交，双边万五已扣；"
+               "股指腿用对应 ETF（510300/510050/159915/588000/510500/512100/563300）、白银用 161226；"
+               "虚拟本金 100 万、模拟盘允许碎股；净值按收盘价逐日估值。",
+    )
+    js = "window.WAW = window.WAW || {};\nwindow.WAW.paper=%s;" % json.dumps(out, ensure_ascii=False, separators=(",", ":"))
+    open(OUT, "w", encoding="utf-8").write(js)
+    print("实盘模拟 → %s（净值 %d 条，持仓 %d，挂单 %s）"
+          % (OUT, len(nav), len(st["positions"]), "有" if st.get("pending") else "无"))
+    if st.get("pending"):
+        print("  待执行：%s 开盘 %s" % (st["pending"]["exec_date"], st["pending"]["note"]))
+
+
+if __name__ == "__main__":
+    main()
