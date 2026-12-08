@@ -4,7 +4,7 @@
 规则（与策略页口径一致、可审计）：
 - 每周五收盘后评分（复用 alloc.js 的 Top2 持仓信号 + 沪深300 六维闸门）
 - 下周一以**开盘价**成交（信号到执行间隔 1 个交易日，模拟真实操作）
-- 双边万五成本；ETF 按份额记账（模拟盘允许碎股）；虚拟本金 100 万
+- 双边万五成本；ETF 按整数份额记账（不允许碎股），买入余款留在现金并按短融ETF日收益计息（逆回购/货基近似）；虚拟本金 100 万
 - 状态持久化：应用数据/paper_state.json（持仓/现金/挂起订单/净值/成交记录）
 - 每次运行为幂等：先结算已到执行日且开盘价入库的挂起订单 → 逐日估值 → 再按最新信号挂单
 - 估值用收盘价；净值曲线与同窗口"回测口径"（周五收盘调仓）对照，展示执行时点差异
@@ -94,7 +94,7 @@ def main():
                 st["positions"].pop(leg["code"], None)
                 st["trades"].append(dict(d=str(ed.date()), side="卖出", code=leg["code"],
                                          name=CODE2NAME.get(leg["code"], leg["code"]),
-                                         px=round(p, 3), shares=round(leg["shares"], 1)))
+                                         px=round(p, 3), shares=int(leg["shares"])))
             nav_now = st["cash"] + sum(sh * float(px[c].loc[ed, "open"])
                                        for c, sh in st["positions"].items() if ed in px[c].index)
             # 后买（按目标权重 × 当前净值）
@@ -103,17 +103,23 @@ def main():
                 cur_val = st["positions"].get(code, 0) * p
                 buy_val = wgt * nav_now - cur_val
                 if buy_val > 1:
-                    sh = buy_val / (p * (1 + COST))
-                    st["cash"] -= sh * p * (1 + COST)
-                    st["positions"][code] = st["positions"].get(code, 0) + sh
-                    st["trades"].append(dict(d=str(ed.date()), side="买入", code=code,
-                                             name=CODE2NAME.get(code, code),
-                                             px=round(p, 3), shares=round(sh, 1)))
+                    # 整数份额：不足 1 份的余款留在现金（按短融计息，不再碎股）
+                    sh = int(buy_val / (p * (1 + COST)))
+                    if sh > 0:
+                        st["cash"] -= sh * p * (1 + COST)
+                        st["positions"][code] = st["positions"].get(code, 0) + sh
+                        st["trades"].append(dict(d=str(ed.date()), side="买入", code=code,
+                                                 name=CODE2NAME.get(code, code),
+                                                 px=round(p, 3), shares=int(sh)))
             if st["inception"] is None:
                 st["inception"] = str(ed.date())
             st["pending"] = None
 
     # ---------- 2. 逐日估值 ----------
+    # 现金利息：余款按短融 ETF 日收益计息（逆回购/货币基金近似）
+    cash_ser = px[CASH_CODE]["close"] if CASH_CODE in px else None
+    cash_ret = cash_ser.pct_change() if cash_ser is not None else None
+
     if st["positions"] or st["inception"]:
         start = pd.Timestamp(st["inception"]) if st["inception"] else data_max
         held = list(st["positions"].keys())
@@ -127,6 +133,8 @@ def main():
                 ds = str(d.date())
                 if ds in done:
                     continue
+                if cash_ret is not None:
+                    st["cash"] *= (1 + float(cash_ret.get(d, 0.0) or 0.0))
                 v = st["cash"]
                 for c, sh in st["positions"].items():
                     s = px[c]["close"]
