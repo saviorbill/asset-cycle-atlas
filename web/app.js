@@ -580,7 +580,7 @@
     const st = $('#' + P + '-stats');
     if (st) {
       const row = (k, v, cls) => '<tr><td class="l">' + k + '</td><td' + (cls ? ' class="' + cls + '"' : '') + '>' + v + '</td></tr>';
-      st.innerHTML = '<table class="ind-table" style="max-width:680px"><tr><th class="l">' + (P === 'gold' ? '黄金' : '白银') + '六维评分（截至 ' + G.asof + '）</th><th>当前</th></tr>' +
+      st.innerHTML = '<table class="ind-table" style="max-width:680px"><tr><th class="l">' + (P === 'gold' ? '黄金' : '白银') + '六维评分</th><th>当前</th></tr>' +
         row('综合分（−1 ~ +1）', sgn(c.score), c.score >= 0 ? 'up' : 'dn') +
         row('市场状态 / 信号', c.state + ' · ' + (c.hold ? '看多' : '空仓')) +
         (extraRow ? extraRow(c) : '') +
@@ -1662,7 +1662,7 @@
       if (tone) el.style.color = tone > 0 ? 'var(--up)' : tone < 0 ? 'var(--down)' : '';
     };
 
-    if (meta) meta.textContent = '最新 ' + money(last) + ' · 截至 ' + lastDate;
+    if (meta) meta.textContent = '最新 ' + money(last);
     set('btc-last', money(last), 0);
     set('btc-ytd', fmtSigned(ytd * 100, 1, '%'), ytd);
     set('btc-ath', money(ath), 0);

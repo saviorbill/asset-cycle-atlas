@@ -122,33 +122,33 @@ var q = new URLSearchParams(location.search).get('c');
     # ---------- 内联组件（复刻研报样式） ----------
     def h2(t, first=False):
         bt = "" if first else "border-top:1px solid %s;padding-top:22px;" % LINE
-        return ("<h2 style='margin:%s 0 4px;font-size:18px;font-weight:700;color:%s;letter-spacing:-.01em;"
-                "line-height:1.4;%s%s'>%s</h2>" % ("0" if first else "34px", INK, bt, FF, t))
+        return ("<section style='margin:%s 0 4px;font-size:15px;font-weight:700;color:%s;letter-spacing:-.01em;"
+                "line-height:1.4;%s%s'>%s</section>" % ("0" if first else "34px", INK, bt, FF, t))
 
     def h2sub(t):
-        return "<p style='margin:0 0 12px;font-size:12px;color:%s;%s'>%s</p>" % (FAINT, FF, t)
+        return "<section style='margin:0 0 12px;font-size:12px;color:%s;%s'>%s</section>" % (FAINT, FF, t)
 
     def h3(t):
-        return "<h3 style='margin:20px 0 6px;font-size:15px;font-weight:700;color:%s;%s'>%s</h3>" % (INK, FF, t)
+        return "<section style='margin:20px 0 6px;font-size:15px;font-weight:700;color:%s;%s'>%s</section>" % (INK, FF, t)
 
-    def para(t, size=14):
-        return ("<p style='margin:8px 0;font-size:%dpx;color:%s;line-height:1.8;%s'>%s</p>"
+    def para(t, size=15):
+        return ("<section style='margin:8px 0;font-size:%dpx;color:%s;line-height:1.8;%s'>%s</section>"
                 % (size, INK2, FF, t))
 
     def note(t):
-        return "<p style='margin:8px 0;font-size:12px;color:%s;line-height:1.7;%s'>%s</p>" % (FAINT, FF, t)
+        return "<section style='margin:8px 0;font-size:12px;color:%s;line-height:1.7;%s'>%s</section>" % (FAINT, FF, t)
 
     def img(cid, h):
         return ("<img src='report_assets/%s.png' style='width:100%%;display:block;margin:6px 0;'/>" % cid)
 
     def table(headers, rows):
-        ths = "".join("<th style='padding:7px 6px;font-size:12px;font-weight:500;color:%s;"
+        ths = "".join("<th style='padding:7px 6px;font-size:14px;font-weight:500;color:%s;"
                       "border-bottom:1px solid %s;text-align:%s;%s'>%s</th>"
                       % (FAINT, LINE2, "left" if i == 0 else "right", FF, h)
                       for i, h in enumerate(headers))
         trs = []
         for row in rows:
-            tds = "".join("<td style='padding:7px 6px;font-size:13px;color:%s;border-bottom:1px dashed %s;"
+            tds = "".join("<td style='padding:7px 6px;font-size:14px;color:%s;border-bottom:1px dashed %s;"
                           "text-align:%s;font-variant-numeric:tabular-nums;%s'>%s</td>"
                           % (c[1] or INK2, LINE, "left" if ci == 0 else "right", FF, c[0])
                           for ci, c in enumerate(row))
@@ -166,11 +166,11 @@ var q = new URLSearchParams(location.search).get('c');
     pos_color = {"牛市": UP, "熊市": DN, "震荡市": "#8A97A8"}
 
     out = []
-    out.append("<p style='margin:0;font-size:11px;letter-spacing:.18em;color:%s;font-weight:700;%s'>"
-               "WHERE ARE WE? · WEEKLY</p>" % (BLUE, FF))
-    out.append("<h1 style='margin:6px 0 2px;font-size:26px;font-weight:700;color:%s;letter-spacing:-.02em;%s'>"
-               "每周观察</h1>" % (INK, FF))
-    out.append("<p style='margin:0 0 20px;font-size:12px;color:%s;%s'>数据截至 %s（周五收盘）</p>"
+    out.append("<section style='margin:0;font-size:11px;letter-spacing:.18em;color:%s;font-weight:700;%s'>"
+               "WHERE ARE WE? · WEEKLY</section>" % (BLUE, FF))
+    out.append("<section style='margin:6px 0 2px;font-size:16px;font-weight:700;color:%s;letter-spacing:-.02em;%s'>"
+               "每周观察</section>" % (INK, FF))
+    out.append("<section style='margin:0 0 20px;font-size:12px;color:%s;%s'>数据截至 %s（周五收盘）</section>"
                % (MUTED, FF, asof))
 
     # 一（只保留股指与商品；债券类不展示）
@@ -197,7 +197,7 @@ var q = new URLSearchParams(location.search).get('c');
                 t = "处于近一年周跌幅前 20%"
         out.append(para("<span style='color:%s;font-weight:700;'>%s %+.1f%%</span>%s" % (
             UP if a["wk"] >= 0 else DN, a["name"], a["wk"],
-            ("：" + t) if t else ""), size=13))
+            ("：" + t) if t else "")))
     out.append(h3("年初至今收益对比"))
     out.append(img("ytd", 470))
     out.append(note("海外指数与布伦特为公开行情，部分截至日早于周五。"))
@@ -316,13 +316,13 @@ var q = new URLSearchParams(location.search).get('c');
             reason.append("与 A 股相关性低，提供海外权益分散")
         if "黄金" in r["name"]:
             reason.append("商品避险属性")
-        out.append(para("· <b>%s</b>（得分 %+.2f）：%s" % (r["name"], r["score"], "，".join(reason) or "综合得分居前"), size=13))
+        out.append(para("· <b>%s</b>（得分 %+.2f）：%s" % (r["name"], r["score"], "，".join(reason) or "综合得分居前")))
     out.append(para("· <b>A 股未入选</b>：7 指数中得分最高的 %s 为 %+.2f，仍低于入选线；六维评分虽转「持有」（%+.2f），但截面排序认为当前 %s 的风险回报优于 A 股，故组合暂未纳入中国股指。"
-                    % (cn_best["name"], cn_best["score"], sc["fast"], "、".join(r["name"] for r in top2)), size=13))
+                    % (cn_best["name"], cn_best["score"], sc["fast"], "、".join(r["name"] for r in top2))))
 
-    out.append("<p style='margin:22px 0 0;padding-top:10px;border-top:1px solid %s;font-size:11px;"
+    out.append("<section style='margin:22px 0 0;padding-top:10px;border-top:1px solid %s;font-size:11px;"
                "color:%s;line-height:1.7;%s'>Where are we? · 每周观察 ｜ 指数/ETF 为交易所收盘，海外指数为公开行情；"
-               "回测含双边万五成本、信号滞后 1 周；参数全部先验、无样本内拟合。历史规律不构成投资建议。</p>"
+               "回测含双边万五成本、信号滞后 1 周；参数全部先验、无样本内拟合。历史规律不构成投资建议。</section>"
                % (LINE, FAINT, FF))
 
     page = ("<!DOCTYPE html><html lang='zh-CN'><head><meta charset='UTF-8'>"

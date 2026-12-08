@@ -225,6 +225,27 @@ def main():
     if "沪深300" in px.columns:
         s300 = px["沪深300"].astype(float).resample("W-FRI").last().reindex(wd).ffill()
         mkt += load_gp_candidates(wd, s300)
+    # AFG 中国宏观候选（2026-12-07 接入，桌面 xls 手动月更；月频数据披露滞后按 3 周保守 shift）
+    _af = os.path.join(APP_DATA, "afg_macro_monthly.csv")
+    if os.path.exists(_af):
+        try:
+            af = pd.read_csv(_af, parse_dates=["date"]).set_index("date")
+
+            def afraw(col):
+                return to_weekly(pd.to_numeric(af[col], errors="coerce").dropna(), wd).shift(3)
+
+            if {"m1_yoy", "m2_yoy"} <= set(af.columns):
+                m1, m2 = afraw("m1_yoy"), afraw("m2_yoy")
+                mkt += [("m1m2_gap", "CAP", m1 - m2),
+                        ("m1m2_gap_chg", "CAP", (m1 - m2).diff(52)),
+                        ("m1_yoy_chg", "CAP", m1.diff(52))]
+            if "sf_gov" in af.columns:
+                gov12 = afraw("sf_gov").rolling(52, min_periods=26).sum()
+                mkt += [("sf_gov12_chg", "POL", gov12.diff(52))]   # 财政发力强度（政府债融资 12 月滚动和变化）
+            if {"ppi_yoy", "ppirm_yoy"} <= set(af.columns):
+                mkt += [("ppi_margin", "BAS", afraw("ppi_yoy") - afraw("ppirm_yoy"))]  # 企业盈利前瞻剪刀差
+        except Exception as e:  # noqa: BLE001
+            print("[warn] AFG 宏观因子构建失败：", e)
     # 牛熊复盘常用指标：破净率、股息率、低价股占比、股债性价比（LPR 代理）
     try:
         pnl = pd.read_parquet(os.path.join(DATA_DIR, "panel_csi_all_full.parquet"),

@@ -96,7 +96,7 @@ def main():
     pre = wb[wb.index < first_m] * scale
     sv_long = pd.concat([pre, sv]).sort_index()
     wd = pd.Series(1, index=sv_long.index).resample("W-FRI").last().index
-    wd = wd[wd >= "1975-01-01"]
+    wd = wd[wd >= "1968-01-02"]   # 1968 起（World Bank 月频），供 156 周预热
     wd = wd[wd <= sv_long.index.max()]   # 只保留完整周
     sw = to_weekly(sv_long, wd)
     ret = sw.pct_change()
@@ -169,7 +169,7 @@ def main():
     turn = pos.diff().abs().fillna(0)
     strat = strat - turn * COST
     valid = strat.dropna().index
-    valid = valid[valid >= "1980-01-01"]   # 1975 起数据 + 预热，回测自 1980（覆盖 1980 亨特顶与 2011 顶）
+    valid = valid[valid >= "1971-08-16"]   # 1968 起数据完成预热，回测自 1971-08-16（布雷顿森林体系解体当日之后）
     strat, bench, posv = strat.reindex(valid), ret.reindex(valid), pos.reindex(valid)
 
     dfq = pd.concat([score, fwd13], axis=1).dropna()
@@ -223,7 +223,7 @@ def main():
                "金融压力/VIX 补充避险脉冲；REL 用金银比刻画相对价值（2010 年来均值约 72，衰退扩张/复苏缩窄，"
                "白银无 ETF 份额公开数据）。156 周滚动分位标准化 + 白银自身四态状态自适应权重（与 A 股/黄金同规则）；"
                "综合分 ≥ 0 看多，< 0 空仓；信号滞后 1 周、单边万五已扣。"
-               "回测标的为伦敦银现货（1975 起：2006-12 前为 World Bank 月均价按重叠月比例对齐拼接，之后为日频）；实际可交易工具为白银 LOF（161226）/ 白银期货，存在跟踪误差；"
+               "回测标的为伦敦银现货（1971-08 起：2006-12 前为 World Bank 月均价按重叠月比例对齐拼接，之后为日频）；实际可交易工具为白银 LOF（161226）/ 白银期货，存在跟踪误差；"
                "金银比分子（伦敦金）滞后约 2 周，属慢变量影响有限。供给端（矿产银伴生为主、库存需求比高）为慢变量，"
                "未纳入周频评分（华安/中信）。",
     )

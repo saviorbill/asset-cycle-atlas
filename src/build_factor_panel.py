@@ -43,6 +43,9 @@ FACTOR_META = {
     "pcr_vol4":       dict(cn="期权成交量 PCR（4 周均）", src="opt_daily+opt_basic", lag="T+1", prior="-"),
     "pcr_oi":         dict(cn="期权持仓量 PCR", src="opt_daily+opt_basic", lag="T+1", prior="-"),
     "mf_main":        dict(cn="主力资金净流入（20 日日均−120 日日均，市值标准化）", src="alt_moneyflow_tushare", lag="T+1", prior="+"),
+    "m1m2_gap_chg":   dict(cn="M1−M2 剪刀差 12 个月变化", src="AFG 宏观（m1_yoy/m2_yoy）", lag="M+1", prior="+"),
+    "m1_yoy_chg":     dict(cn="M1 同比 12 个月变化", src="AFG 宏观（m1_yoy）", lag="M+1", prior="+"),
+    "sf_gov12_chg":   dict(cn="财政发力强度（政府债融资 12 月滚动和变化）", src="AFG 宏观（sf_gov）", lag="M+1", prior="+"),
     "if_basis4":      dict(cn="IF 主力基差率（4 周均）", src="fut_daily IF.CFX settle / 沪深300", lag="T+1", prior="+"),
     "limit_ratio4":   dict(cn="涨停家数占比（4 周均）", src="limit_daily", lag="T+1", prior="+"),
     "limit_net4":     dict(cn="净涨停家数（4 周均）", src="limit_daily", lag="T+1", prior="+"),
@@ -158,8 +161,28 @@ def main():
         mv_d = m.set_index("date")["total_mv"] * 1e4
         main_n = (main_d / mv_d.reindex(main_d.index).ffill()).dropna()
         cols["mf_main"] = wk_last(main_n.rolling(20).mean() - main_n.rolling(120).mean(), wd)
+
+
     except Exception as e:  # noqa: BLE001
         print("[warn] 主力资金因子失败：%s" % e)
+    # AFG 宏观挑战者（2026-12-07 工厂检验通过：m1m2_gap_chg / m1_yoy_chg / sf_gov12_chg；月频披露滞后按 3 周）
+    _af = os.path.join(APP_DATA, "afg_macro_monthly.csv")
+    if os.path.exists(_af):
+        try:
+            af = pd.read_csv(_af, parse_dates=["date"]).set_index("date")
+
+            def afw(col):
+                return wk_last(pd.to_numeric(af[col], errors="coerce").dropna(), wd, lag1=False).shift(3)
+
+            if {"m1_yoy", "m2_yoy"} <= set(af.columns):
+                m1, m2 = afw("m1_yoy"), afw("m2_yoy")
+                cols["m1m2_gap_chg"] = (m1 - m2).diff(52)
+                cols["m1_yoy_chg"] = m1.diff(52)
+            if "sf_gov" in af.columns:
+                cols["sf_gov12_chg"] = afw("sf_gov").rolling(52, min_periods=26).sum().diff(52)
+        except Exception as e:  # noqa: BLE001
+            print("[warn] AFG 面板因子失败：%s" % e)
+
 
     # 期指基差（T+1）
     ifb = load_if_basis(wd, px["沪深300"])

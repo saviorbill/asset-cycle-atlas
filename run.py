@@ -29,6 +29,7 @@ if __name__ == "__main__":
     run("build_iv_index.py")
     run("build_sentiment.py")
     run("fetch_index_val.py")
+    run("import_afg_macro.py")
     run("build_factor_panel.py")
     run("build_indexsix.py")
     run("build_alloc.py")

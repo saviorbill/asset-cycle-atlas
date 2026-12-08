@@ -38,7 +38,8 @@ ETF_PAT = {
 VAL_CODE = {"沪深300": "000300.SH", "中证500": "000905.SH", "中证1000": "000852.SH",
             "中证2000": "932000.CSI", "创业板指": "399006.SZ", "科创50": "000688.SH"}
 CHALLENGERS = {"mkt_lowprice", "mkt_conc_chg", "mkt_amount_chg",
-               "if_basis4", "limit_net4", "pcr_oi", "marg_bal_chg4", "mf_main"}
+               "if_basis4", "limit_net4", "pcr_oi", "marg_bal_chg4", "mf_main",
+               "m1m2_gap_chg", "m1_yoy_chg", "sf_gov12_chg"}
 LABELS = {
     "mkt_lowprice": "低价股占比（<5 元，挑战者）",
     "mkt_conc_chg": "成交集中度 4 周变化（挑战者）",
@@ -55,6 +56,9 @@ LABELS = {
     "if_basis4": "IF 主力基差率（挑战者）", "limit_net4": "净涨停家数（挑战者）",
     "pcr_oi": "期权持仓 PCR（挑战者）", "marg_bal_chg4": "融资余额 4 周变化（挑战者）",
     "mf_main": "主力资金净流入增量（挑战者）",
+    "m1m2_gap_chg": "M1−M2 剪刀差 12 个月变化（挑战者）",
+    "m1_yoy_chg": "M1 同比 12 个月变化（挑战者）",
+    "sf_gov12_chg": "财政发力强度（挑战者）",
 }
 
 
@@ -292,7 +296,9 @@ def main():
         if fp is not None:
             for cid, dim, sgn in [("if_basis4", "CAP", -1), ("limit_net4", "SEN", -1),
                                   ("pcr_oi", "SEN", +1), ("marg_bal_chg4", "CAP", -1),
-                                  ("mf_main", "CAP", +1)]:
+                                  ("mf_main", "CAP", +1),
+                                  ("m1m2_gap_chg", "CAP", +1), ("m1_yoy_chg", "CAP", +1),
+                                  ("sf_gov12_chg", "POL", +1)]:
                 if cid in fp.columns:
                     fast += [(cid, dim, sgn, fp[cid].reindex(wd))]
 

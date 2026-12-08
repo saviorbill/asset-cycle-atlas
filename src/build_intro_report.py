@@ -51,27 +51,27 @@ def main():
 
     # ---------- 内联组件（站点配色） ----------
     def h1(t):
-        return ("<h1 style='margin:0 0 20px;font-size:20px;font-weight:700;color:%s;text-align:center;"
-                "line-height:1.5;font-family:%s;'>%s</h1>" % (NAVY, FF, t))
+        return ("<section style='margin:0 0 20px;font-size:20px;font-weight:700;color:%s;text-align:center;"
+                "line-height:1.5;font-family:%s;'>%s</section>" % (NAVY, FF, t))
 
     def h2(t):
-        return ("<h2 style='margin:28px 0 12px;font-size:18px;font-weight:700;color:%s;line-height:1.4;"
-                "font-family:%s;'>%s</h2>" % (NAVY, FF, t))
+        return ("<section style='margin:28px 0 12px;font-size:18px;font-weight:700;color:%s;line-height:1.4;"
+                "font-family:%s;'>%s</section>" % (NAVY, FF, t))
 
     def para(t):
-        return ("<p style='margin:10px 0;font-size:15px;color:#26344A;line-height:1.8;text-indent:2em;"
-                "font-family:%s;'>%s</p>" % (FF, t))
+        return ("<section style='margin:10px 0;font-size:15px;color:#26344A;line-height:1.8;text-indent:2em;"
+                "font-family:%s;'>%s</section>" % (FF, t))
 
     def emph(t):
         return "<strong style='color:%s;font-weight:700;'>%s</strong>" % (BLUE2, t)
 
     def src(t):
-        return ("<p style='margin:6px 0 0;font-size:13px;color:%s;line-height:1.6;font-family:%s;'>%s</p>"
+        return ("<section style='margin:6px 0 0;font-size:13px;color:%s;line-height:1.6;font-family:%s;'>%s</section>"
                 % (FAINT, FF, t))
 
     def box(t):
-        return ("<div style='margin:16px 0;padding:12px 14px;background-color:%s;border-left:3px solid %s;"
-                "font-size:14px;color:#3A4A5E;line-height:1.7;font-family:%s;'>%s</div>" % (BG2, BLUE, FF, t))
+        return ("<section style='margin:16px 0;padding:12px 14px;background-color:%s;border-left:3px solid %s;"
+                "font-size:14px;color:#3A4A5E;line-height:1.7;font-family:%s;'>%s</section>" % (BG2, BLUE, FF, t))
 
     def cta():
         return ("<div style='margin:20px 0;padding:16px;background-color:%s;border-radius:8px;text-align:center;"
@@ -85,18 +85,25 @@ def main():
         return "<img src='report_assets/%s.png' style='max-width:100%%;display:block;margin:10px 0;'/>" % cid
 
     def table(headers, rows):
-        ths = "".join("<th style='padding:9px 10px;color:#FFFFFF;font-weight:700;border:1px solid %s;"
-                      "text-align:center;font-size:14px;%s'>%s</th>" % (LINE, FF, x) for x in headers)
-        trs = []
+        """公众号兼容：不用 <table>，改为 section 行（首行 navy 表头，之后斑马纹）。"""
+        def cell(t, w, bg, fg, bold=False):
+            return ("<section style='display:inline-block;vertical-align:top;width:%s;padding:8px 10px;"
+                    "background-color:%s;color:%s;font-size:14px;line-height:1.6;box-sizing:border-box;"
+                    "font-weight:%s;font-family:%s;'>%s</section>"
+                    % (w, bg, fg, "700" if bold else "400", FF, t))
+        w0 = "26%"
+        w1 = "%d%%" % round(74 / max(1, len(headers) - 1))
+        out_t = ["<section style='margin:14px 0;border:1px solid %s;'>%s" % (LINE, "")]
+        out_t.append(cell(headers[0], w0, NAVY, "#FFFFFF", True))
+        for h in headers[1:]:
+            out_t.append(cell(h, w1, NAVY, "#FFFFFF", True))
         for i, row in enumerate(rows):
             bgc = "#FFFFFF" if i % 2 == 0 else BG2
-            tds = "".join("<td style='padding:8px 10px;border:1px solid %s;color:#26344A;text-align:%s;"
-                          "font-size:14px;line-height:1.6;font-family:%s;'>%s</td>"
-                          % (LINE, "left" if j == 0 else "center", FF, c) for j, c in enumerate(row))
-            trs.append("<tr style='background-color:%s;'>%s</tr>" % (bgc, tds))
-        return ("<table style='width:100%%;border-collapse:collapse;margin:14px 0;'>"
-                "<thead><tr style='background-color:%s;'>%s</tr></thead><tbody>%s</tbody></table>"
-                % (NAVY, ths, "".join(trs)))
+            out_t.append(cell(row[0], w0, bgc, "#26344A"))
+            for c in row[1:]:
+                out_t.append(cell(c, w1, bgc, "#26344A"))
+        out_t.append("</section>")
+        return "".join(out_t)
 
     def hr():
         return "<hr style='border:none;border-top:1px solid %s;margin:22px 0;'/>" % LINE
@@ -163,8 +170,16 @@ def main():
     page = ("<!DOCTYPE html><html lang='zh-CN'><head><meta charset='UTF-8'>"
             "<title>网站介绍 · Where are we?</title></head>"
             "<body style='max-width:677px;margin:24px auto;padding:0 14px;background:#fff;'>"
-            "<div style='font-family:%s;max-width:100%%;padding:10px 0;'>%s</div></body></html>"
-            % (FF, "".join(out)))
+            "<div style='position:sticky;top:10px;text-align:right;z-index:9;'>"
+            "<button id='cpbtn' onclick='copyAll()' style='background:#0A1830;color:#fff;border:0;border-radius:6px;"
+            "padding:8px 16px;font-size:13px;cursor:pointer;font-family:%s;'>一键复制全文</button></div>"
+            "<div id='article' style='font-family:%s;max-width:100%%;padding:10px 0;'>%s</div>"
+            "<script>function copyAll(){var el=document.getElementById('article');"
+            "var h=new Blob([el.innerHTML],{type:'text/html'});"
+            "var t=new Blob([el.innerText],{type:'text/plain'});"
+            "navigator.clipboard.write([new ClipboardItem({'text/html':h,'text/plain':t})]).then(function(){"
+            "document.getElementById('cpbtn').textContent='已复制，去公众号粘贴 ✓';});}</script>"
+            "</body></html>" % (FF, FF, "".join(out)))
     open(os.path.join(WEB, "report_intro.html"), "w", encoding="utf-8").write(page)
     print("介绍文章 V3 → web/report_intro.html（%.1f KB）" % (len(page) / 1024))
 

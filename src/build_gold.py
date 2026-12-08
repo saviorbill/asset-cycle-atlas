@@ -119,11 +119,17 @@ def state_weights(zdf, fwd, state):
 
 
 def main():
-    # 定价序列：伦敦金现货（gold_brent.csv，1975 起日频）；518880 仅为可交易工具说明
+    # 定价序列：伦敦金现货。1975-01 起为 gold_brent.csv 日频；
+    # 1971-08-16 起用 World Bank 月频黄金按重叠月比例对齐拼接（覆盖布雷顿森林体系解体、1970s 大牛市）
     gold_d = pd.read_csv(os.path.join(APP_DATA, "gold_brent.csv"), parse_dates=["date"]).set_index("date")["gold"]
     gold_d = pd.to_numeric(gold_d, errors="coerce").dropna()
+    wb_g = pd.read_csv(os.path.join(APP_DATA, "wb_metals_monthly.csv"), parse_dates=["date"]).set_index("date")["gold_wb"].dropna()
+    first_m = gold_d.index[0].replace(day=1)
+    scale = float(gold_d.iloc[0]) / float(wb_g.asof(first_m))
+    pre = wb_g[wb_g.index < first_m] * scale
+    gold_d = pd.concat([pre, gold_d]).sort_index()
     wd = pd.Series(1, index=gold_d.index).resample("W-FRI").last().index
-    wd = wd[wd >= "1975-01-01"]
+    wd = wd[wd >= "1968-01-02"]   # 1968 伦敦自由市场重开起（月频），供 156 周预热
     wd = wd[wd <= gold_d.index.max()]   # 只保留完整周（周五标签不超过最后数据日）
     gw = to_weekly(gold_d, wd)
     ret = gw.pct_change()
@@ -200,7 +206,7 @@ def main():
     turn = pos.diff().abs().fillna(0)
     strat = strat - turn * COST
     valid = strat.dropna().index
-    valid = valid[valid >= "1980-01-01"]   # 1975 起数据 + 3 年标准化/权重预热，回测自 1980（覆盖沃尔克顶）
+    valid = valid[valid >= "1971-08-16"]   # 1968 起数据完成 156 周预热，回测自 1971-08-16（布雷顿森林体系解体当日之后）
     strat, bench, posv = strat.reindex(valid), ret.reindex(valid), pos.reindex(valid)
 
     # 分档（5 档，未来 13 周收益）
@@ -267,10 +273,10 @@ def main():
                    nav_s=[round(float(x), 3) for x in nav_s],
                    nav_b=[round(float(x), 3) for x in nav_b],
                    score=[round(float(x), 2) for x in score.reindex(valid)]),
-        method="黄金六维评分（信用/利率/美元/避险/资金/技术，八份研报共识收敛，全部 FRED 与本地公开数据）："
+        method="黄金六维评分（信用/利率/美元/避险/资金/技术，八份研报共识收敛，全部 FRED 与本地公开数据）；定价序列 1968 起（World Bank 月频，1968 伦敦自由市场重开）拼接 1975 起的伦敦金日频，回测自 1971-08-16（布雷顿森林体系解体）："
                "指标经 156 周滚动分位标准化并调整方向；按黄金自身市场状态（上涨/下跌/震荡/高波动）做状态自适应权重"
                "（分状态历史 IC，每 4 周只用当时可见数据重估，失效归零、样本不足回退等权）；维度内加权、六维等权。"
-               "综合分 ≥ 0 持有黄金（伦敦金现货 1975 起，可交易工具为黄金ETF 518880），< 0 换短融（511360 上市前按 0 收益）；信号滞后 1 周、单边万五已扣。"
+               "综合分 ≥ 0 持有黄金（伦敦金现货 1971-08 起：World Bank 月频拼接至 1975，之后日频；可交易工具为黄金ETF 518880），< 0 换短融（511360 上市前按 0 收益）；信号滞后 1 周、单边万五已扣。"
                "另附浙商/国盛双因子摘要（配置/交易/边际/过热）供对照。央行购金与 SPDR 持仓无公开周频数据，"
                "分别以财政变量和国内黄金 ETF 份额代理。",
     )
