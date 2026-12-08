@@ -62,13 +62,19 @@ def target_weights():
     A = load_js("alloc.js", "alloc")
     S = load_js("sixdim.js", "sixdim")
     i300 = next(x for x in S["indices"] if x["key"] == "沪深300")
-    gate_on = (i300["scores"]["fast"] or 0) >= 0
+    # 分级闸门（与 build_alloc 一致）：≥0 满仓权益；-0.5~0 减半；<-0.5 清零，清出的部分换短融
+    f300 = i300["scores"]["fast"] or 0
+    gpos = 1.0 if f300 >= 0 else (0.5 if f300 >= -0.5 else 0.0)
     picks = [r["name"] for r in A["ranking"] if r["pick"]]
     tw = {}
     for p in picks:
-        code = NAME2CODE[p] if (p not in EQ_NAMES or gate_on) else CASH_CODE
-        tw[code] = tw.get(code, 0) + 0.5
-    return tw, A["asof"], gate_on, picks
+        if p in EQ_NAMES:
+            tw[NAME2CODE[p]] = tw.get(NAME2CODE[p], 0) + 0.5 * gpos
+            if gpos < 1:
+                tw[CASH_CODE] = tw.get(CASH_CODE, 0) + 0.5 * (1 - gpos)
+        else:
+            tw[NAME2CODE[p]] = tw.get(NAME2CODE[p], 0) + 0.5
+    return tw, A["asof"], bool(gpos >= 1), picks
 
 
 def main():
