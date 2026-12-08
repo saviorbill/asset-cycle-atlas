@@ -670,7 +670,8 @@
       (P.inception ? '<span class="eds-foot" style="margin:0">起建 ' + P.inception + ' · 本金 100 万</span>' : '') +
       ((P.positions || []).length
         ? '<span class="eds-foot" style="margin:0">持仓：' + P.positions.map(p => p.name + ' ' + p.w + '%').join(' + ') + '</span>'
-        : '<span class="eds-foot" style="margin:0">当前空仓（全部现金）</span>');
+        : '<span class="eds-foot" style="margin:0">当前空仓（全部现金）</span>') +
+      (P.cash != null ? '<span class="eds-foot" style="margin:0">现金 ' + fmt(P.cash, 0) + ' 元（短融计息）</span>' : '');
     if (P.pending) {
       h += '<span style="font-size:12.5px;background:#FFF7E8;color:#8A5A00;border-radius:6px;padding:3px 10px">待执行：' +
         P.pending.exec_date + ' 开盘调仓：' + P.pending.note + '</span>';

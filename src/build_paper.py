@@ -179,9 +179,12 @@ def main():
         nav_history=nav[-520:], positions=pos_view, pending=st.get("pending"),
         trades=st["trades"][-40:], gate_on=gate_on, signal_asof=asof,
         picks=picks, init_cap=INIT_CAP,
-        method="实盘模拟：每周五收盘评分（信号与策略页一致），下周一开盘价成交，双边万五已扣；"
-               "股指腿用对应 ETF（510300/510050/159915/588000/510500/512100/563300）、白银用 161226；"
-               "虚拟本金 100 万、模拟盘允许碎股；净值按收盘价逐日估值。",
+        method="实盘模拟：每周五收盘评分（与策略页同口径），下周一开盘价成交，双边万五已扣。"
+               "按整数份额下单（不允许碎股），不足 1 份的余款留在现金并按短融ETF(511360)日收益计息。"
+               "可交易标的：股指 510300/510050/159915/588000/510500/512100/563300、"
+               "黄金 518880、国债 511260、纳指 513100、白银 161226。"
+               "闸门分级：沪深300 周度评分 ≥0 满仓权益、−0.5~0 减半、<−0.5 清零（清出部分换短融）。"
+               "虚拟本金 100 万，净值按收盘价逐日估值。",
     )
     js = "window.WAW = window.WAW || {};\nwindow.WAW.paper=%s;" % json.dumps(out, ensure_ascii=False, separators=(",", ":"))
     open(OUT, "w", encoding="utf-8").write(js)
