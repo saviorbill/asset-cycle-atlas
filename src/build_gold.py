@@ -12,7 +12,7 @@
 方法论与 A 股六维一致：156 周滚动分位标准化 → 方向调整 → 状态自适应权重
 （黄金自身价格划分 上涨/下跌/震荡/高波动 四态，每 4 周用当时可见样本重估分状态 IC，
 IC≤0.02 权重归零、样本<30 回退等权，expanding、无未来函数）→ 维度内加权 → 六维等权综合。
-信号：综合分 ≥ 0 持有 518880，< 0 换短融（511360）；信号滞后 1 周、单边万五已扣。
+信号：综合分 ≥ 0 持有 518880，< 0 换短融（511360）；信号滞后 1 周、月度调仓、单边万五已扣。
 另保留浙商/国盛双因子摘要（配置/交易/边际/过热）供对照。
 """
 import json
@@ -199,7 +199,10 @@ def main():
     score = dims.mean(axis=1)
 
     # ---------- 回测 ----------
-    sig = (score >= 0).astype(float)
+    # 月度调仓：只在每月最后一周重估信号，其余周沿用（周频采样会反复打脸，回撤 −61%→−40%）
+    sig_w = (score >= 0).astype(float)
+    _marks = pd.DatetimeIndex(sig_w.index.to_series().groupby(sig_w.index.to_period("M")).max().values)
+    sig = sig_w.reindex(_marks).reindex(sig_w.index, method="ffill")
     pos = sig.shift(1)
     cashw = to_weekly((1 + etf_ret(CASH_ETF)).cumprod(), wd).pct_change().fillna(0)
     strat = pos * ret + (1 - pos) * cashw
