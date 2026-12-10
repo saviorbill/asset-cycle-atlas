@@ -35,6 +35,15 @@ DIM_LABEL = {"CRD": "信用 · 美元信用/财政", "RAT": "利率 · 机会成
              "RSK": "避险 · 风险偏好", "FND": "资金 · ETF 申赎", "TEC": "技术 · 趋势"}
 
 
+
+def _drop_today(s):
+    """15:05 前丢弃当天未收盘的 bar（新浪等接口会返回盘中半成品）。"""
+    import datetime as _dt
+    now = _dt.datetime.now()
+    if now.hour * 60 + now.minute < 15 * 60 + 5:
+        return s[s.index < pd.Timestamp(now.strftime("%Y-%m-%d"))]
+    return s
+
 def to_weekly(x, wd):
     s = x[~x.index.duplicated()].sort_index()
     return s.reindex(s.index.union(wd)).ffill().reindex(wd)
@@ -128,6 +137,7 @@ def main():
     scale = float(gold_d.iloc[0]) / float(wb_g.asof(first_m))
     pre = wb_g[wb_g.index < first_m] * scale
     gold_d = pd.concat([pre, gold_d]).sort_index()
+    gold_d = _drop_today(gold_d)
     wd = pd.Series(1, index=gold_d.index).resample("W-FRI").last().index
     wd = wd[wd >= "1968-01-02"]   # 1968 伦敦自由市场重开起（月频），供 156 周预热
     wd = wd[wd <= gold_d.index.max()]   # 只保留完整周（周五标签不超过最后数据日）

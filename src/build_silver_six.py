@@ -86,6 +86,15 @@ def state_weights(zdf, fwd, state):
     return W
 
 
+
+def _drop_today(s):
+    """15:05 前丢弃当天未收盘的 bar（新浪等接口会返回盘中半成品）。"""
+    import datetime as _dt
+    now = _dt.datetime.now()
+    if now.hour * 60 + now.minute < 15 * 60 + 5:
+        return s[s.index < pd.Timestamp(now.strftime("%Y-%m-%d"))]
+    return s
+
 def main():
     sv = pd.read_csv(os.path.join(APP_DATA, "silver_daily.csv"), parse_dates=["date"]).set_index("date")["close"]
     sv = pd.to_numeric(sv, errors="coerce").dropna()
@@ -95,6 +104,7 @@ def main():
     scale = float(sv.iloc[0]) / float(wb.asof(first_m))
     pre = wb[wb.index < first_m] * scale
     sv_long = pd.concat([pre, sv]).sort_index()
+    sv_long = _drop_today(sv_long)
     wd = pd.Series(1, index=sv_long.index).resample("W-FRI").last().index
     wd = wd[wd >= "1968-01-02"]   # 1968 起（World Bank 月频），供 156 周预热
     wd = wd[wd <= sv_long.index.max()]   # 只保留完整周
