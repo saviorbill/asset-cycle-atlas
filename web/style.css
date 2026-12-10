@@ -728,9 +728,9 @@ footer.foot { border-top: 1px solid var(--line); padding: 34px 0 48px; font-size
 
 /* 指数策略子页 */
 .wbar { margin: 14px 0 10px; max-width: 460px; }
-.wbar-track { display: flex; height: 30px; border-radius: 8px; overflow: hidden; }
+.wbar-track { display: flex; height: 38px; border-radius: 8px; overflow: hidden; }
 .wbar-seg { display: flex; align-items: center; justify-content: center; }
-.wbar-seg span { font-size: 11.5px; font-weight: 700; color: #fff; white-space: nowrap; }
+.wbar-seg span { font-size: 13.5px; font-weight: 700; color: #fff; white-space: nowrap; }
 .rs-btns { display: flex; gap: 12px; flex-wrap: wrap; }
 .av-hold { font-size: 44px; font-weight: 800; letter-spacing: -.03em; line-height: 1.15; margin: 18px 0 12px; color: var(--ink); }
 /* 策略页指标：单排 8 格，无框线，置于主图上方 */

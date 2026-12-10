@@ -441,6 +441,16 @@ EASTMONEY_SECIDS = {
 }
 
 
+def _drop_intraday(bars):
+    """丢掉当天未收盘的 K 线：15:05 前视为盘中半成品（腾讯/东财都会返回未完成的当日 bar）。"""
+    import datetime as _dt
+    now = _dt.datetime.now()
+    today = now.strftime("%Y-%m-%d")
+    if now.hour * 60 + now.minute < 15 * 60 + 5:
+        return [b for b in bars if str(b.get("date", "")) < today]
+    return bars
+
+
 def _fetch_eastmoney_tail(name, days=8):
     """东方财富行情兜底（腾讯没有的指数，如中证2000），含真实成交额。"""
     import requests, time
@@ -465,7 +475,7 @@ def _fetch_eastmoney_tail(name, days=8):
                     out.append({"date": p[0], "open": float(p[1]), "close": float(p[2]),
                                 "high": float(p[3]), "low": float(p[4]),
                                 "vol": float(p[5]) * 100, "amt": float(p[6]) if len(p) > 6 else None})
-                return out
+                return _drop_intraday(out)
         except Exception:
             time.sleep(1.5)
     return []
@@ -488,7 +498,7 @@ def _fetch_tencent_tail(name, days=8):
                     out.append({"date": p[0], "open": float(p[1]), "close": float(p[2]),
                                 "high": float(p[3]), "low": float(p[4]), "vol": float(p[5]) * 100})
                 if out:
-                    return out
+                    return _drop_intraday(out)
             except Exception:
                 time.sleep(1.5)
     return _fetch_eastmoney_tail(name, days)

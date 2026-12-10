@@ -512,6 +512,28 @@ def update_global(pro):
     if df is None or not len(df):
         print("海外指数无新数据")
         return
+    # 量级守卫：与已落盘最后收盘价比较，跳变超过 10 倍视为源端坏点（2026-02 曾整段
+    # 量级错误，致首页回报率/相关性矩阵出现 ±3400%），丢弃并告警
+    try:
+        prev = pd.concat([pd.read_parquet(f, columns=["ts_code", "trade_date", "close"])
+                          for f in fs], ignore_index=True)
+        prev["trade_date"] = prev["trade_date"].astype(str)
+        last_px = prev.sort_values("trade_date").groupby("ts_code")["close"].last()
+        df = df.copy()
+        df["close"] = pd.to_numeric(df["close"], errors="coerce")
+        ref = df["ts_code"].map(last_px)
+        bad = ref.notna() & ((df["close"] / ref > 10) | (df["close"] / ref < 0.1))
+        if bad.any():
+            for idx in df.index[bad]:
+                print("   [坏点丢弃] %s %s close=%s（前值 %s）"
+                      % (df.at[idx, "ts_code"], df.at[idx, "trade_date"],
+                         df.at[idx, "close"], ref.at[idx]))
+            df = df[~bad]
+        if not len(df):
+            print("海外指数新数据全部为坏点，未写入")
+            return
+    except Exception as e:  # noqa: BLE001
+        print("   量级守卫跳过（%s）" % str(e)[:60])
     fp = os.path.join(GLOBAL_DIR, "index_global_incr_%s.parquet" % end)
     df.to_parquet(fp, index=False)
     print("海外指数补 %d 行 → %s（%d 个指数）" % (len(df), df["trade_date"].max(), df["ts_code"].nunique()), flush=True)

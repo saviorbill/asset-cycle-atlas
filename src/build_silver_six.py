@@ -195,6 +195,120 @@ def main():
                         z=round(float(zdf[c].iloc[i_last]), 2) if pd.notna(zdf[c].iloc[i_last]) else None,
                         w=round(float(W[c].iloc[i_last]), 2) if pd.notna(W[c].iloc[i_last]) else 0.0,
                         chal=False))
+
+    # ---------- 当前位置（对齐 A 股定位页口径：520 周分位 × 13 周动量定阶段）----------
+    val_pct_s = sw.rolling(520, min_periods=156).rank(pct=True)
+    r13_s = sw / sw.shift(13) - 1
+
+    def _phase(vp, r):
+        if pd.isna(vp) or pd.isna(r):
+            return None
+        if vp >= 0.7:
+            return "扩张" if r > 0 else "回落"
+        if vp <= 0.3:
+            return "修复" if r > 0 else "收缩"
+        return "震荡"
+
+    phase_s = pd.Series([_phase(v, r) for v, r in zip(val_pct_s, r13_s)], index=wd)
+    cur_phase = phase_s.iloc[-1]
+    cur_state2 = str(state.iloc[-1])
+    weeks_in = 0
+    for i in range(len(state) - 1, -1, -1):
+        if str(state.iloc[i]) == cur_state2:
+            weeks_in += 1
+        else:
+            break
+    m_state = state == cur_state2
+    hist_fwd = fwd13[m_state].dropna()
+    pos = dict(
+        phase=cur_phase, state=cur_state2, weeks=weeks_in,
+        val_pct=round(float(val_pct_s.iloc[-1]) * 100, 0) if pd.notna(val_pct_s.iloc[-1]) else None,
+        dd_now=round(float((sw.iloc[-1] / sw.rolling(520, min_periods=156).max().iloc[-1] - 1)) * 100, 1),
+        hist_n=int(m_state.sum()),
+        hist_fwd_med=round(float(hist_fwd.median()) * 100, 1) if len(hist_fwd) > 30 else None,
+        hist_fwd_win=round(float((hist_fwd > 0).mean()) * 100, 0) if len(hist_fwd) > 30 else None,
+    )
+
+    # ---------- 历史走势对比 · 历轮大回撤段（自 10 年高点回撤 ≥30%，路径自高点归一）----------
+    peak_s = sw.rolling(520, min_periods=156).max()
+    dd_s = (sw / peak_s - 1).fillna(0)
+
+    def fmt_pct(x):
+        return ("%+.0f%%" % x)
+    # 历史走势对比 · 海外投行一致牛熊划分（天风《黄金百年复盘》、国盛《黄金沉浮六十年》交叉验证）
+    # 机械规则（10 年新高锚点）在黄金上会把牛市中的新高误判为周期顶（2006/2008），
+    # 并漏掉 2020-08 深度调整（-22% 未达 30% 阈值）——故采用一致划分硬编码
+    SEG_TOPS = [("1980-01 顶 · 亨特泡沫破裂", "1980-01"),
+                   ("2011-04 顶 · 长熊", "2011-04")]
+    n = len(sw)
+    segs = []
+    for label, ym in SEG_TOPS:
+        mend = pd.Timestamp(ym + "-01") + pd.offsets.MonthEnd(0)
+        cand = wd[(wd >= ym + "-01") & (wd <= mend)]
+        if not len(cand):
+            continue
+        ai = sw.loc[cand].idxmax()
+        ai = wd.get_loc(ai)
+        win = sw.iloc[ai:ai + 1100]          # 最长段约 20 年
+        ti = ai + int(np.argmin(win.values))
+        path = [round(float(x) * 100, 1)
+                for x in (sw.iloc[ai:ti + 1] / sw.iloc[ai] - 1).values]
+        segs.append(dict(label=label + "（谷底 " + fmt_pct(path[-1]) + "）", path=path))
+    # 当前段：最近 104 周最高点起
+    ai = n - 104 + int(np.argmax(sw.iloc[-104:].values))
+    cur_seg = dict(label="当前（" + str(wd[ai].date())[:7] + " 顶起）",
+                   path=[round(float(x) * 100, 1)
+                         for x in (sw.iloc[ai:] / sw.iloc[ai] - 1).values])
+    cur_pk = n - 1
+    while cur_pk > 0 and dd_s.iloc[cur_pk] < -0.005:
+        cur_pk -= 1
+    cur_seg = None
+    if cur_pk < n - 1:
+        cur_seg = dict(label="当前（" + str(wd[cur_pk].date())[:7] + " 顶起）",
+                       path=[round(float(x) * 100, 1)
+                             for x in (sw.iloc[cur_pk:] / sw.iloc[cur_pk] - 1).values])
+
+    # ---------- 完整历史（全周频价格 + 关键事件标注）与相似形态 ----------
+    EVENTS = [
+        dict(d="1971-08-15", label="尼克松冲击·美元脱钩"),
+        dict(d="1979-06-01", label="亨特兄弟囤银"),
+        dict(d="1980-01-21", label="亨特逼空破灭·50 见顶"),
+        dict(d="2011-04-28", label="白银 49.8 见顶"),
+        dict(d="2013-04-15", label="贵金属暴跌"),
+        dict(d="2020-03-23", label="新冠·无限量 QE"),
+        dict(d="2021-02-01", label="散户逼空尝试"),
+        dict(d="2022-03-16", label="美联储激进加息"),
+    ]
+    def _nearest(ts):
+        i = int(np.searchsorted(wd.values, np.datetime64(pd.Timestamp(ts))))
+        return min(max(i, 0), len(wd) - 1)
+    events = [dict(d=str(wd[_nearest(e["d"])].date()), label=e["label"]) for e in EVENTS]
+    full = dict(dates=[str(d.date()) for d in wd],
+                price=[round(float(x), 2) for x in sw.values],
+                events=events)
+
+    # 相似形态：当前 13 周路径 vs 历史 13 周窗口皮尔逊相关，取 top3，画其后 26 周
+    w13 = 13
+    cur_p = sw.iloc[-w13:] / sw.iloc[-w13] - 1
+    cvals = []
+    for i in range(156, n - w13 - 26):
+        hp = sw.iloc[i:i + w13] / sw.iloc[i] - 1
+        if hp.std() < 1e-9 or cur_p.std() < 1e-9:
+            continue
+        c = float(np.corrcoef(cur_p, hp)[0, 1])
+        if np.isfinite(c):
+            cvals.append((c, i))
+    cvals.sort(key=lambda t: -t[0])
+    sims = []
+    for c, i in cvals[:3]:
+        fwd = sw.iloc[i + w13:i + w13 + 26] / sw.iloc[i + w13] - 1
+        sims.append(dict(label=str(wd[i].date())[:7] + " 起 · 相似度 " + str(round(c * 100)) + "%",
+                         path=[round(float(x) * 100, 1) for x in fwd.values]))
+    sim = dict(cur_label="当前（近 13 周）",
+               cur_path=[round(float(x) * 100, 1) for x in cur_p.values],
+               sims=sims)
+    hist = dict(segs=segs[-5:], cur=cur_seg)
+
     cur = dict(score=round(float(score.iloc[i_last]), 2),
                state=str(state.iloc[i_last]),
                hold=bool(sig.iloc[i_last] > 0),
@@ -205,9 +319,12 @@ def main():
     nav_b = (1 + bench.fillna(0)).cumprod()
     dates = [d.strftime("%Y-%m-%d") for d in valid]
     out = dict(
-        asof=dates[-1], current=cur,
+        asof=dates[-1], current=cur, pos=pos, hist=hist, full=full, sim=sim,
         radar=dict(cur=radar_cur, prev=radar_prev, labels=DIM_LABEL),
         detail=det,
+        dim_series=dict(dates=[d.strftime("%Y-%m-%d") for d in dims.index[-520:]],
+                        **{dm: [None if pd.isna(x) else round(float(x), 2) for x in dims[dm].iloc[-520:]]
+                           for dm in dims.columns}),
         stats=dict(strategy=perf(strat), hold=perf(bench)),
         ic13=ic13, bands=bands,
         exposure=round(float(posv.mean()) * 100, 1),

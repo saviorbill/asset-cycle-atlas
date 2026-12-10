@@ -48,6 +48,8 @@ if __name__ == "__main__":
     run("build_silver.py")
     run("build_btc.py")
     run("build_home.py")
+    run("build_corr.py")
+    run("build_ret.py")
     run("build_ml_model.py")
     run("build_models_extra.py")
     run("build_pattern_scenarios.py")

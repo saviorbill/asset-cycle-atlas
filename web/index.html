@@ -8,7 +8,7 @@
 <meta http-equiv="Expires" content="0" />
 <title>Where are we? · 金融资产周期复盘</title>
 <link rel="preload" href="fonts/noto-serif-sc.woff2" as="font" type="font/woff2" crossorigin />
-<link rel="stylesheet" href="style.css?v=2026120705" />
+<link rel="stylesheet" href="style.css?v=202612101005" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%230E2A47'/%3E%3Cpath d='M9 27 L16 18 L22 22 L31 11' stroke='%23B08D57' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='31' cy='11' r='2.4' fill='%23B08D57'/%3E%3C/svg%3E" />
 </head>
 <body>
@@ -102,6 +102,39 @@
       </div>
     </div>
     <div class="hero-map" id="world-map"></div>
+  </div>
+
+  <div class="wrap" style="margin-top:-6px;text-align:center;position:relative;z-index:5">
+    <div style="display:inline-flex;gap:14px">
+      <button class="doc-btn" id="corr-btn" type="button" style="float:none;display:inline-block">资产相关性 ＋</button>
+      <button class="doc-btn" id="ret-btn" type="button" style="float:none;display:inline-block">资产回报率 ＋</button>
+    </div>
+    <div id="corr-doc" hidden style="margin-top:16px;text-align:left">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:22px">
+        <div style="position:relative">
+          <div id="corr-heat1" class="chart" style="height:520px"></div>
+          <div id="corr-flags1" style="position:absolute;inset:0;pointer-events:none"></div>
+        </div>
+        <div style="position:relative">
+          <div id="corr-heat10" class="chart" style="height:520px"></div>
+          <div id="corr-flags10" style="position:absolute;inset:0;pointer-events:none"></div>
+        </div>
+      </div>
+      <div class="eds-foot" id="corr-note" style="text-align:left"></div>
+    </div>
+    <div id="ret-doc" hidden style="margin-top:16px;text-align:left">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:22px">
+        <div style="position:relative">
+          <div id="ret-heat1" class="chart" style="height:520px"></div>
+          <div id="ret-flags1" style="position:absolute;inset:0;pointer-events:none"></div>
+        </div>
+        <div style="position:relative">
+          <div id="ret-heat10" class="chart" style="height:520px"></div>
+          <div id="ret-flags10" style="position:absolute;inset:0;pointer-events:none"></div>
+        </div>
+      </div>
+      <div class="eds-foot" id="ret-note" style="text-align:left"></div>
+    </div>
   </div>
 
   <div class="wrap section" id="framework">
@@ -375,14 +408,13 @@
           <section class="eds-hero" id="s-top" style="padding:38px 0 22px">
             <div class="eds-hero-l">
               <div class="kicker">Strategy · 大类资产周频轮动</div>
-              <div class="eds-verdict" id="av-act" style="font-size:56px">—</div>
-              <div class="eds-hold" id="av-hold">—</div>
+              <div class="eds-verdict" id="av-act" style="font-size:44px">—</div>
               <div class="wbar" id="av-wbar"></div>
             </div>
             <div class="eds-hero-r" style="display:flex;flex-direction:column;justify-content:center;gap:14px">
-              <div id="av-signal" style="font-size:17px;font-weight:600;color:var(--ink);line-height:1.5">—</div>
+              <div id="av-signal" style="font-size:19px;font-weight:600;color:var(--ink);line-height:1.5">—</div>
               <div class="eds-hero-sub" id="av-risk"></div>
-              <div class="eds-hero-sub">11 资产池：7 股指 + 黄金ETF + 10年国债ETF + 纳指ETF + 白银 · 空仓信号时股票换短融ETF</div>
+              <div class="eds-hero-sub">组合整体运作：A股评分转负时仅 A股部分转短融，纳指/黄金/国债等资产按评分正常持有</div>
             </div>
           </section>
           <div id="av-metrics"></div>
@@ -533,7 +565,7 @@
 <!-- ================= 商品 ================= -->
 <section id="view-goods" hidden>
   <div class="wrap page-head">
-    <div><div class="kicker">Commodity · 商品</div><h2 class="h2" id="goods-title">黄金</h2></div>
+    <div><div class="kicker">Position</div><h2 class="h2" id="goods-title">当前定位</h2></div>
     <div class="seg" id="goods-tabs" style="align-self:flex-end">
       <button class="seg-btn on" type="button" data-gmetal="gold">黄金</button>
       <button class="seg-btn" type="button" data-gmetal="silver">白银</button>
@@ -542,7 +574,34 @@
   </div>
   <div class="wrap" style="padding-bottom:70px">
     <div id="goods-gold">
-      <div id="gold-hero" style="margin-bottom:18px"></div>
+      <div class="eds-hero" style="padding-top:26px">
+        <div class="eds-hero-l">
+          <div class="kicker" id="gold-kick">黄金 · 当前定位 · 周度</div>
+          <div id="gold-badge" style="margin:16px 0 10px"></div>
+          <div class="eds-verdict" id="gold-verdict" style="font-size:56px">—</div>
+          <div class="eds-hold" id="gold-hold">—</div>
+          <div class="ph-concl" id="gold-concl"></div>
+          <div id="gold-prog"></div>
+        </div>
+        <div class="eds-hero-r">
+          <div class="ph-sub-t">历史同期对比 · 同一阶段</div>
+          <div id="gold-histstat"></div>
+          <div class="ph-sub-t" style="margin-top:26px">各指标当前的历史分位（近 10 年）</div>
+          <div id="gold-gauges"></div>
+          <div class="gauge-hint">分位 = 该维度分在近 10 年中的位置；<b>偏高</b>（≥70%）与<b>偏低</b>（≤30%）为历史极端区。</div>
+          <button class="doc-btn" id="gold-gbtn" type="button" style="margin-top:14px">各指标历史走势 ＋</button>
+        </div>
+      </div>
+      <div id="gold-gdoc" hidden style="margin-top:16px"></div>
+      <div class="eds-sub" style="margin-top:22px">完整历史 · 金银叠加 · 关键事件（1971 年 8 月 = 100）</div>
+      <div id="gold-full" class="chart" style="height:330px"></div>
+      <div id="gold-evlist"></div>
+      <div class="eds-sub" style="margin-top:22px">历史走势对比 · 海外投行一致划分（左：历轮熊市与调整；右：相似形态后续）</div>
+      <div class="bt-split" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+        <div id="gold-hist" class="chart" style="height:270px"></div>
+        <div id="gold-sim" class="chart" style="height:270px"></div>
+      </div>
+      <div class="eds-sub" style="margin-top:22px">评估框架 · 六维评分</div>
       <div id="gold-stats"></div>
       <div class="bt-split" style="grid-template-columns:minmax(0,1fr) 380px;margin-top:14px">
         <div id="gold-chart" class="chart" style="height:330px"></div>
@@ -552,8 +611,35 @@
       <div id="gold-quad"></div>
       <div class="eds-foot" id="gold-note" style="margin-top:12px"></div>
     </div>
-    <div id="goods-silver" hidden>
-      <div id="silver-hero" style="margin-bottom:18px"></div>
+    <div id="goods-silver" hidden">
+      <div class="eds-hero" style="padding-top:26px">
+        <div class="eds-hero-l">
+          <div class="kicker" id="silver-kick">白银 · 当前定位 · 周度</div>
+          <div id="silver-badge" style="margin:16px 0 10px"></div>
+          <div class="eds-verdict" id="silver-verdict" style="font-size:56px">—</div>
+          <div class="eds-hold" id="silver-hold">—</div>
+          <div class="ph-concl" id="silver-concl"></div>
+          <div id="silver-prog"></div>
+        </div>
+        <div class="eds-hero-r">
+          <div class="ph-sub-t">历史同期对比 · 同一阶段</div>
+          <div id="silver-histstat"></div>
+          <div class="ph-sub-t" style="margin-top:26px">各指标当前的历史分位（近 10 年）</div>
+          <div id="silver-gauges"></div>
+          <div class="gauge-hint">分位 = 该维度分在近 10 年中的位置；<b>偏高</b>（≥70%）与<b>偏低</b>（≤30%）为历史极端区。</div>
+          <button class="doc-btn" id="silver-gbtn" type="button" style="margin-top:14px">各指标历史走势 ＋</button>
+        </div>
+      </div>
+      <div id="silver-gdoc" hidden style="margin-top:16px"></div>
+      <div class="eds-sub" style="margin-top:22px">完整历史 · 金银叠加 · 关键事件（1971 年 8 月 = 100）</div>
+      <div id="silver-full" class="chart" style="height:330px"></div>
+      <div id="silver-evlist"></div>
+      <div class="eds-sub" style="margin-top:22px">历史走势对比 · 海外投行一致划分（左：历轮熊市与调整；右：相似形态后续）</div>
+      <div class="bt-split" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+        <div id="silver-hist" class="chart" style="height:270px"></div>
+        <div id="silver-sim" class="chart" style="height:270px"></div>
+      </div>
+      <div class="eds-sub" style="margin-top:22px">评估框架 · 六维评分</div>
       <div id="silver-stats"></div>
       <div class="bt-split" style="grid-template-columns:minmax(0,1fr) 380px;margin-top:14px">
         <div id="silver-chart" class="chart" style="height:330px"></div>
@@ -603,8 +689,10 @@
 
 <script src="echarts.min.js"></script>
 <script src="data-overlay.js?v=2026120402"></script>
-<script src="home.js?v=202612081649"></script>
-<script src="btc.js?v=202612081649"></script>
+<script src="corr.js?v=202612101002"></script>
+<script src="ret.js?v=202612101002"></script>
+<script src="home.js?v=202612101002"></script>
+<script src="btc.js?v=202612091626"></script>
 <script src="regime_ic.js?v=2026120301"></script>
 <script src="factorlab.js?v=2026120304"></script>
 <script src="sixdim.js?v=2026120402"></script>
@@ -616,6 +704,6 @@
 <script src="silver.js?v=2026120701"></script>
 <script src="paper.js?v=2026120702"></script>
 <script src="astate.js?v=2026120101"></script>
-<script src="app.js?v=202612081750"></script>
+<script src="app.js?v=202612101006"></script>
 </body>
 </html>

@@ -148,6 +148,19 @@ def load_gp_candidates(wd, s300):
         return []
 
 
+def _price_risk(name, wd):
+    """广发价格风险：ROC5 与 BIAS20 各自 63 日历史位次，反向等权合成（风险高=弱）。日频构建转周频。"""
+    try:
+        px_d = pd.read_csv(INDEX_CSV, parse_dates=["date"]).set_index("date")[name].replace(0, np.nan)
+        roc5 = px_d.pct_change(5)
+        bias20 = px_d / px_d.rolling(20).mean() - 1
+        risk = 0.5 * ((1 - roc5.rolling(63, min_periods=40).rank(pct=True))
+                      + (1 - bias20.rolling(63, min_periods=40).rank(pct=True)))
+        return to_weekly(risk, wd)
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def main():
     m = pd.read_parquet(os.path.join(APP_DATA, "cache", "market_daily.parquet"),
                         columns=["date", "total_mv", "amount", "concentration_top5"])
@@ -322,6 +335,9 @@ def main():
                                    / (s.rolling(13).max() - s.rolling(13).min()).replace(0, np.nan) - 0.5),  # 区间位置
             ("mom_accel", "TEC", (s / s.shift(4) - 1) - (s / s.shift(13) - 1)),  # 动量加速度
             ("amt_vol13", "SEN", -(am.pct_change().rolling(13).std()) if am is not None else None),  # 成交额波动
+            # 广发"价格风险"指标（2026-12-09 评估后落地）：ROC5+BIAS20 的 63 日历史位次反向合成，
+            # 方向取负（风险高=价格弱=因子低，正 IC 表示低价格风险看多）
+            ("roc5_bias", "SEN", _price_risk(name, wd) * -1),
         ]
         feats = feats + mkt
         if am is not None:
