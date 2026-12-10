@@ -107,7 +107,13 @@ def main():
     sv_long = _drop_today(sv_long)
     wd = pd.Series(1, index=sv_long.index).resample("W-FRI").last().index
     wd = wd[wd >= "1968-01-02"]   # 1968 起（World Bank 月频），供 156 周预热
-    wd = wd[wd <= sv_long.index.max()]   # 只保留完整周
+    # 允许最后一个不完整周（当周至今），标注到最后数据日，保证与其他数据同一 asof
+
+    wd = wd[wd <= sv_long.index.max() + pd.Timedelta(days=6)]
+
+    if len(wd) and wd[-1] > sv_long.index.max():
+
+        wd = wd[:-1].append(pd.DatetimeIndex([sv_long.index.max()]))
     sw = to_weekly(sv_long, wd)
     ret = sw.pct_change()
     fwd13 = sw.shift(-13) / sw - 1

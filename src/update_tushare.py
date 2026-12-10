@@ -28,7 +28,14 @@ import os
 import sys
 import time
 import shutil
-from datetime import datetime
+from datetime import datetime, timedelta
+
+def _end_date():
+    """收盘前（15:05 之前）以昨天为结束日，避免把当天盘中数据写进库。"""
+    now = datetime.now()
+    d = now if (now.hour * 60 + now.minute) >= (15 * 60 + 5) else (now - timedelta(days=1))
+    return d.strftime("%Y%m%d")
+
 
 import numpy as np
 import pandas as pd
@@ -124,7 +131,7 @@ def _numeric(df):
 def missing_dates(pro, last):
     """面板最后日期之后的交易日（含今天，若当日数据已发布）。"""
     start = (last + pd.Timedelta(days=1)).strftime("%Y%m%d")
-    end = datetime.now().strftime("%Y%m%d")
+    end = _end_date()
     if start > end:
         return []
     cal = call(pro, "trade_cal", exchange="SSE", start_date=start,
@@ -251,7 +258,7 @@ def build_panel():
 def update_index(pro):
     idx = pd.read_csv(INDEX_CSV, dtype={"date": str})
     last = idx["date"].max()
-    end = datetime.now().strftime("%Y%m%d")
+    end = _end_date()
     start = (pd.Timestamp(last) + pd.Timedelta(days=1)).strftime("%Y%m%d")
     if start > end:
         print("指数已是最新:", last)
@@ -310,7 +317,7 @@ def update_valuation(pro):
         old["trade_date"] = pd.to_datetime(old["trade_date"]).dt.strftime("%Y-%m-%d")
         if "source" not in old.columns:
             old["source"] = "tushare"
-    end = datetime.now().strftime("%Y%m%d")
+    end = _end_date()
     frames = []
     for name, code in INDEX_BASIC_CODES.items():
         parts = []
@@ -366,7 +373,7 @@ def update_margin(pro):
     last = complete_old["trade_date"].max()
     old = old[old["trade_date"] <= last].copy()
     start = (pd.Timestamp(last) + pd.Timedelta(days=1)).strftime("%Y%m%d")
-    end = datetime.now().strftime("%Y%m%d")
+    end = _end_date()
     if start > end:
         print("两融已是最新完整日期:", last)
         return
@@ -504,7 +511,7 @@ def update_global(pro):
         d = pd.concat([pd.read_parquet(f, columns=["trade_date"]) for f in fs], ignore_index=True)
         last = str(d["trade_date"].max())
     start = (pd.Timestamp(last) + pd.Timedelta(days=1)).strftime("%Y%m%d")
-    end = datetime.now().strftime("%Y%m%d")
+    end = _end_date()
     if start > end:
         print("海外指数已是最新:", last)
         return
@@ -549,7 +556,7 @@ def update_etf(pro):
     """组合用 ETF 日线增量（黄金/10年国债/纳指/短融）。"""
     fp = os.path.join(DATA_DIR, "alt_etf_daily.csv")
     old = pd.read_csv(fp, dtype={"trade_date": str})
-    end = datetime.now().strftime("%Y%m%d")
+    end = _end_date()
     frames = []
     for code in PORTFOLIO_ETFS:
         last = old.loc[old.ts_code == code, "trade_date"].max()

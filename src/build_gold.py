@@ -140,7 +140,13 @@ def main():
     gold_d = _drop_today(gold_d)
     wd = pd.Series(1, index=gold_d.index).resample("W-FRI").last().index
     wd = wd[wd >= "1968-01-02"]   # 1968 伦敦自由市场重开起（月频），供 156 周预热
-    wd = wd[wd <= gold_d.index.max()]   # 只保留完整周（周五标签不超过最后数据日）
+    # 允许最后一个不完整周（当周至今），标注到最后数据日，保证与其他数据同一 asof
+
+    wd = wd[wd <= gold_d.index.max() + pd.Timedelta(days=6)]
+
+    if len(wd) and wd[-1] > gold_d.index.max():
+
+        wd = wd[:-1].append(pd.DatetimeIndex([gold_d.index.max()]))
     gw = to_weekly(gold_d, wd)
     ret = gw.pct_change()
     fwd13 = gw.shift(-13) / gw - 1
