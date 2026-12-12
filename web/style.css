@@ -903,3 +903,9 @@ footer.foot { border-top: 1px solid var(--line); padding: 34px 0 48px; font-size
   /* 策略页（#a-share/alloc）研究支撑/策略说明收起 */
   #s-how, #s-res, #s-doc { display: none !important; }
 }
+@media (max-width: 720px) {
+  /* 商品页：六维评分明细表（16 行指标）收起，保留汇总六格 + 雷达 */
+  #gold-dims, #silver-dims { display: none !important; }
+  /* 六维区块的两张图在手机上压矮 */
+  #gold-chart, #gold-radar, #silver-chart, #silver-radar { height: 240px !important; }
+}
