@@ -909,3 +909,78 @@ footer.foot { border-top: 1px solid var(--line); padding: 34px 0 48px; font-size
   /* 六维区块的两张图在手机上压矮 */
   #gold-chart, #gold-radar, #silver-chart, #silver-radar { height: 240px !important; }
 }
+
+/* ================= 手机端 P0/P1（2026-12-13）================= */
+.nav-burger { display: none; }
+.world-list { display: none; }
+
+@media (max-width: 720px) {
+  /* ① 导航：汉堡 + 抽屉 */
+  .nav-in { position: relative; }
+  .nav-burger {
+    display: flex; flex-direction: column; justify-content: center; gap: 4px;
+    width: 34px; height: 34px; margin-left: auto; padding: 0 6px;
+    background: transparent; border: 0; cursor: pointer;
+  }
+  .nav-burger span { display: block; height: 2px; background: var(--ink); border-radius: 2px; }
+  .nav-burger.on span:nth-child(1) { transform: translateY(6px) rotate(45deg); }
+  .nav-burger.on span:nth-child(2) { opacity: 0; }
+  .nav-burger.on span:nth-child(3) { transform: translateY(-6px) rotate(-45deg); }
+  .nav-links {
+    position: absolute; top: 100%; left: 0; right: 0; z-index: 80;
+    display: none; flex-direction: column; align-items: stretch; gap: 0;
+    background: #fff; border-bottom: 1px solid var(--line);
+    box-shadow: 0 12px 28px rgba(10,24,48,.10); padding: 6px 16px 14px;
+    overflow: visible; mask-image: none; -webkit-mask-image: none;
+  }
+  .nav-links.open { display: flex; }
+  .nav-links .nav-link, .nav-links .nav-drop > button, .nav-links .nav-off {
+    display: block; width: 100%; text-align: left; padding: 11px 4px;
+    font-size: 15px; border-bottom: 1px solid rgba(10,24,48,.06);
+  }
+  .nav-links .nav-drop { width: 100%; }
+  .nav-links .nav-drop .menu {
+    position: static; display: block; min-width: 0; box-shadow: none;
+    border: 0; padding: 0 0 6px 14px; background: transparent;
+  }
+  .nav-links .nav-drop .menu a, .nav-links .menu-off { display: block; padding: 9px 4px; font-size: 14px; }
+  .nav-links .caret { display: none; }
+
+  /* ② 页头：标题与功能栏上下排，禁止折行 */
+  .page-head { flex-direction: column; align-items: flex-start; gap: 12px; padding: 30px 0 18px; }
+  .page-head .h2 { font-size: 26px; }
+  .page-head .sec-meta { display: none; }
+  .seg, .chips, .funcbar .seg, .funcbar .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .seg::-webkit-scrollbar, .chips::-webkit-scrollbar { display: none; }
+  .seg-btn, .chip-btn, .chip { white-space: nowrap; flex: none; }
+
+  /* ③ 圆环缩小 */
+  .hero-mark { width: 130px; height: 130px; }
+
+  /* ④ 首页地图 → 文字榜单 */
+  .hero-map { display: none !important; }
+  .world-list { display: block; margin-top: 18px; }
+  .world-list .wl-row {
+    display: flex; align-items: center; gap: 10px; padding: 9px 2px;
+    border-bottom: 1px solid rgba(10,24,48,.06); font-size: 13.5px;
+  }
+  .world-list .wl-row .nm { flex: 1 1 auto; color: var(--ink); }
+  .world-list .wl-row .val { font-variant-numeric: tabular-nums; font-weight: 700; }
+}
+
+@media (max-width: 720px) {
+  /* 区块标题与右侧控制条上下排，避免「历史走势对\n比」折行 */
+  .eds-head { flex-wrap: wrap; gap: 8px 12px; align-items: baseline; }
+  .eds-head h3 { font-size: 17px; line-height: 1.3; }
+  .eds-head .meta { font-size: 11.5px; }
+  /* 历史同期对比表：压缩字号、允许首列换行，保证 3 列放得下 */
+  #ph-hist table { min-width: 0 !important; }
+  #ph-hist table th, #ph-hist table td { font-size: 11.5px; padding: 6px 4px; white-space: normal; }
+  #ph-hist table th:first-child, #ph-hist table td:first-child { max-width: 44%; }
+  /* 分析图内部留白收紧 */
+  .chart { -webkit-tap-highlight-color: transparent; }
+}
+@media (max-width: 720px) {
+  /* 分段控件：允许内部横向滚动，但自身不能撑破容器 */
+  .seg, .chips { min-width: 0; max-width: 100%; }
+}

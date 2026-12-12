@@ -15,11 +15,25 @@
   const fmtSigned = (v, d, u) => (v == null || isNaN(v)) ? '—' : ((v > 0 ? '+' : '') + nf(d == null ? 1 : d).format(v) + (u || ''));
   const ts = s => +new Date(s + 'T00:00:00');
 
+  const isPhone = () => window.innerWidth <= 720;
+
   function chart(id) {
     const el = document.getElementById(id);
     if (!el) return null;
     if (charts[id]) { charts[id].dispose(); }
     const c = echarts.init(el);
+    if (isPhone()) {
+      // 手机端图例普遍放不下、会与标题/轴说明重叠：统一关闭，关键信息改为图上标注
+      const orig = c.setOption.bind(c);
+      c.setOption = function (opt, ...rest) {
+        if (opt && typeof opt === 'object') {
+          const lg = opt.legend;
+          if (Array.isArray(lg)) opt.legend = lg.map(x => Object.assign({}, x, { show: false }));
+          else opt.legend = Object.assign({}, lg || {}, { show: false });
+        }
+        return orig(opt, ...rest);
+      };
+    }
     charts[id] = c;
     return c;
   }
@@ -80,6 +94,22 @@
   }
   window.addEventListener('hashchange', route);
 
+  /* ---------------- 手机导航抽屉 ---------------- */
+  const burger = $('#nav-burger');
+  if (burger) {
+    burger.addEventListener('click', e => {
+      e.stopPropagation();
+      burger.classList.toggle('on');
+      $('#nav-links').classList.toggle('open');
+    });
+    $('#nav-links').addEventListener('click', e => {
+      if (e.target.closest('a')) { burger.classList.remove('on'); $('#nav-links').classList.remove('open'); }
+    });
+    document.addEventListener('click', e => {
+      if (!e.target.closest('.nav')) { burger.classList.remove('on'); $('#nav-links').classList.remove('open'); }
+    });
+  }
+
   /* ---------------- 导航下拉 ---------------- */
   $$('.nav-drop').forEach(d => {
     d.querySelector('button').addEventListener('click', e => {
@@ -109,7 +139,20 @@
     });
   }
 
+  function renderWorldList(list) {
+    const box = $('#world-list');
+    if (!box) return;
+    if (!isPhone()) { box.innerHTML = ''; return; }
+    const rows = (list || []).filter(x => x.ytd != null)
+      .sort((a, b) => b.ytd - a.ytd)
+      .map(x => '<div class="wl-row"><span class="nm">' + (x.short || x.name) + '</span>' +
+        '<span class="val ' + (x.ytd >= 0 ? 'up' : 'dn') + '">' + fmtSigned(x.ytd, 1, '%') + '</span></div>')
+      .join('');
+    box.innerHTML = rows ? '<div class="eds-foot" style="margin:0 0 4px">全球市场 · 今年以来</div>' + rows : '';
+  }
+
   function renderWorldMap(list) {
+    renderWorldList(list);
     const el = $('#world-map');
     if (!el || !dotsData) return;
     if (!el.clientWidth) return;   // 页面隐藏时先不画，进入首页时再渲染
