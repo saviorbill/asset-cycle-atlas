@@ -867,3 +867,39 @@ footer.foot { border-top: 1px solid var(--line); padding: 34px 0 48px; font-size
 #opt-stats, #opt-pp-trades { min-width: 0; }
 .bt-split > * { min-width: 0; }
 @media (max-width: 720px) { .bt-split { grid-template-columns: 1fr !important; gap: 18px !important; } }
+
+/* ---------- 移动端简化（2026-12-12）---------- */
+.gk .gk-s { display: none; }
+@media (max-width: 720px) {
+  /* 标签只留短名（去掉括号内的口径说明） */
+  .gk .gk-l { display: none; }
+  .gk .gk-s { display: inline; }
+  /* 长注脚/口径解释在手机上收起，减少滚动 */
+  #ph-lag, .gauge-hint, #ph-an-note, #ph-foot, #ph-grule,
+  #alloc-note, #pp-note, #dist-note, #ptl-note, #gl-note,
+  #corr-note, #rr-note { display: none; }
+  /* 历史同期对比表：只留前 4 列（阶段/段数/平均持续/段内涨跌） */
+  #ph-hist table th:nth-child(n+4), #ph-hist table td:nth-child(n+4) { display: none; }
+  /* 图表压矮 */
+  #ph-cycles, #ph-analog { height: 220px !important; }
+  .eds-sec .chart { height: 240px !important; }
+  /* 区块间距收紧 */
+  .eds-sec { padding-top: 30px; }
+}
+@media (max-width: 720px) {
+  /* 手机端只保留「决策 + 业绩 + 当前持仓」，研究/明细区块收起 */
+  #cta-s-how, #cta-s-res, #cta-s-doc,
+  #opt-s-how, #opt-s-doc { display: none !important; }
+  /* 持仓区里的分年度表在手机上也收 */
+  #cta-yearly-wrap, #av-yearly-wrap { display: none !important; }
+}
+@media (max-width: 720px) {
+  /* 策略页：研究支撑/策略说明收起 */
+  #a-s-how, #a-s-res, #a-s-doc { display: none !important; }
+  /* 商品页：三数字对比表在手机上压缩字号，不隐藏（隐藏会只剩标题） */
+  #gold-histstat .ind-table td, #silver-histstat .ind-table td { font-size: 16px; }
+}
+@media (max-width: 720px) {
+  /* 策略页（#a-share/alloc）研究支撑/策略说明收起 */
+  #s-how, #s-res, #s-doc { display: none !important; }
+}

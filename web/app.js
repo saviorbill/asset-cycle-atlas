@@ -1752,7 +1752,8 @@
       gz.innerHTML = it.gauges.map(g => {
         const hot = g.pct != null && (g.pct <= 20 || g.pct >= 80);
         const pos = g.pct == null ? '' : (g.pct >= 70 ? '偏高' : g.pct <= 30 ? '偏低' : '');
-        return '<div class="gauge-row"><span class="gk">' + g.name + '</span>' +
+        const short = String(g.name || '').replace(/（[^）]*）/g, '');
+        return '<div class="gauge-row"><span class="gk"><i class="gk-l">' + g.name + '</i><i class="gk-s">' + short + '</i></span>' +
           '<span class="gbar"><i class="' + (hot ? 'hot' : '') + '" style="width:' + (g.pct || 0) + '%"></i></span>' +
           '<span class="gv' + (hot ? ' hot' : '') + '">' + (g.pct == null ? '—' : g.pct + '%') +
           (pos ? '<em class="gpos">' + pos + '</em>' : '') + '</span></div>';
