@@ -45,7 +45,7 @@
   });
 
   /* ---------------- 路由 ---------------- */
-  const ROUTES = { home: 'view-home', intro: 'view-home', 'a-share': 'view-a', goods: 'view-goods', us: 'view-us', jp: 'view-jp', gold: 'view-goods', oil: 'view-oil', btc: 'view-btc' };
+  const ROUTES = { home: 'view-home', intro: 'view-home', 'a-share': 'view-a', goods: 'view-goods', us: 'view-us', jp: 'view-jp', gold: 'view-goods', oil: 'view-oil', btc: 'view-btc', cta: 'view-cta', option: 'view-option' };
   // 美股/日股/原油/比特币暂未上线：直接访问旧链接一律回到首页；旧 #gold 链接并入商品页
   const OFFLINE_ROUTES = { us: 1, jp: 1, oil: 1, btc: 1 };
   function route() {
@@ -59,13 +59,15 @@
       a.dataset.nav === 'home' && (key === 'home' || key === 'intro')));
     $$('.nav-drop').forEach(d => d.classList.remove('on'));
     if (key === 'goods' || (key === 'a-share' && !isAlloc)) $$('.nav-drop[data-drop="asset"]').forEach(d => d.classList.add('on'));
-    if (isAlloc) $$('.nav-drop[data-drop="inv"]').forEach(d => d.classList.add('on'));
+    if (isAlloc || key === 'cta' || key === 'option') $$('.nav-drop[data-drop="inv"]').forEach(d => d.classList.add('on'));
 
     if (view === 'view-a') renderA(key);
     if (view === 'view-goods') renderGoods(sub);
     if (view === 'view-us') renderMarket('us');
     if (view === 'view-jp') renderMarket('jp');
     if (view === 'view-btc') renderBtc();
+    if (view === 'view-cta') renderCTA();
+    if (view === 'view-option') renderOption();
     // 从其他页面进入首页时补画地图（首次可能是在隐藏容器里加载完数据的）
     if (view === 'view-home') {
       const el = document.getElementById('world-map');
@@ -557,10 +559,17 @@
   bindDocToggle('av-fcbtn', 'av-fcdoc', '在测的新因子');
   bindDocToggle('av-mbtn', 'av-mdoc', '规则、成本与已知局限');
   bindDocToggle('av-ppbtn', 'av-ppdoc', '实盘成交记录');
-  // 相关性与回报率互斥展开（手风琴：开一个收另一个）
+  bindDocToggle('cta-ppbtn', 'cta-ppdoc', '实盘持仓记录');
+  bindDocToggle('cta-doc-btn', 'cta-doc', '规则说明');
+  bindDocToggle('cta-scrbtn', 'cta-scrdoc', '品种池趋势筛选');
+  bindDocToggle('cta-mbtn', 'cta-mdoc', '规则、成本与已知局限');
+  bindDocToggle('opt-ppbtn', 'opt-ppdoc', '持仓与待执行指令');
+  bindDocToggle('opt-doc-btn', 'opt-doc', '规则说明');
+  bindDocToggle('opt-mbtn', 'opt-mdoc', '规则、成本与已知局限');
+  // 相关性与收益风险互斥展开（手风琴：开一个收另一个）
   (function () {
     const pairs = [['corr-btn', 'corr-doc', '资产相关性', () => renderCorr()],
-                   ['ret-btn', 'ret-doc', '资产回报率', () => renderRet()]];
+                   ['ret-btn', 'ret-doc', '收益与风险', () => renderRiskRet()]];
     pairs.forEach(function (cfg, idx) {
       const btn = $('#' + cfg[0]);
       if (!btn) return;
@@ -583,6 +592,18 @@
   })();
   bindDocToggle('gold-gbtn', 'gold-gdoc', '各指标历史走势', () => renderDimTrend('gold'));
   bindDocToggle('silver-gbtn', 'silver-gdoc', '各指标历史走势', () => renderDimTrend('silver'));
+  $$('#cta-tabs .seg-btn').forEach(b => b.addEventListener('click', () => {
+    $$('#cta-tabs .seg-btn').forEach(x => x.classList.toggle('on', x === b));
+    ['contrib', 'switches', 'yearly'].forEach(k => {
+      const el = $('#ctat-' + k); if (el) el.hidden = (k !== b.dataset.ctatab);
+    });
+  }));
+  $$('#opt-tabs .seg-btn').forEach(b => b.addEventListener('click', () => {
+    $$('#opt-tabs .seg-btn').forEach(x => x.classList.toggle('on', x === b));
+    ['monitor', 'contracts', 'yearly', 'trades'].forEach(k => {
+      const el = $('#optt-' + k); if (el) el.hidden = (k !== b.dataset.optab);
+    });
+  }));
   $$('#av-tabs .seg-btn').forEach(b => b.addEventListener('click', () => {
     $$('#av-tabs .seg-btn').forEach(x => x.classList.toggle('on', x === b));
     ['contrib', 'switches', 'yearly'].forEach(k => {
@@ -689,47 +710,53 @@
       };
       const Gn = norm(gOld), Sn = sIlver ? norm(sIlver) : null;
       const evs = (F.events || []);
+      const yTop = Math.max.apply(null, Gn.data.filter(v => v != null)) * 1.12;
+      const xIdxOf = d => {
+        let lo = 0, hi = Gn.dates.length - 1;
+        while (lo < hi) { const m = (lo + hi) >> 1; if (Gn.dates[m] < d) lo = m + 1; else hi = m; }
+        return lo;
+      };
+      const evPts = evs.map((e, i) => ({ value: [xIdxOf(e.d), yTop], e: e, idx: i, label: { offset: [0, (i % 2) ? 15 : 0] } }));
       fc.setOption({
         animation: false,
-        grid: { left: 50, right: 14, top: 24, bottom: 26 },
+        grid: { left: 50, right: 14, top: 44, bottom: 26 },
         legend: { top: 0, left: 0, itemWidth: 10, itemHeight: 2, textStyle: { color: MUTED, fontSize: 10.5 } },
         tooltip: { trigger: 'axis',
           formatter: ps => {
-            let h = '<b>' + (ps[0] ? ps[0].axisValue : '') + '</b>';
-            ps.forEach(x => { if (x.value != null) h += '<br>' + x.marker + x.seriesName + ' <b>' + fmt(x.value, 0) + '</b>'; });
-            const ev = evs.filter(e => Math.abs(e.d.localeCompare(ps[0].axisValue)) <= 7);
+            const ax = ps[0] ? ps[0].axisValue : '';
+            let h = '<b>' + ax + '</b>';
+            ps.forEach(x => { if (x.seriesName.indexOf('事件') < 0 && x.value != null) h += '<br>' + x.marker + x.seriesName + ' <b>' + fmt(x.value, 0) + '</b>'; });
+            const ev = evs.filter(e => Math.abs(xIdxOf(e.d) - xIdxOf(ax)) <= 3);
+            ev.forEach(e => { h += '<br><span style="color:#C25B5B;font-weight:700">' + e.d.slice(0, 7) + ' ' + e.label + '</span>'; });
             return h;
           } },
         xAxis: { type: 'category', data: Gn.dates, axisLabel: { color: FAINT, fontSize: 10, hideOverlap: true },
           axisTick: { show: false }, axisLine: { lineStyle: { color: GRID } } },
-        yAxis: { type: 'log', logBase: 10, min: 'dataMin', axisLabel: { color: FAINT, fontSize: 10,
+        yAxis: { type: 'log', logBase: 10, min: 'dataMin', max: yTop * 1.45, axisLabel: { color: FAINT, fontSize: 10,
             formatter: v => fmt(v, 0) },
           splitLine: { lineStyle: { color: GRID } }, axisLine: { show: false } },
         series: [
           { name: '黄金（1971.8=100）', type: 'line', data: Gn.data, showSymbol: false,
             lineStyle: { width: 1.8, color: NAVY }, itemStyle: { color: NAVY }, emphasis: { disabled: true },
-            markLine: { silent: true, symbol: 'none', animation: false,
-              label: { show: true, position: 'insideEndTop', fontSize: 10, color: '#C25B5B', fontWeight: 700,
-                formatter: p => p.name },
-              lineStyle: { color: 'rgba(210,59,59,.35)', width: 1, type: 'dashed' },
-              data: evs.map((e, i) => {
-                // 与上一标注间隔 < 90 周的不显示数字（名称仍见图下对照表），并奇偶分层防重叠
-                const prev = i ? evs[i - 1].d : '0000-00';
-                const gapOk = (e.d.slice(0, 4) - prev.slice(0, 4)) * 52 + (e.d.slice(5, 7) - prev.slice(5, 7)) * 4.3 >= 90;
-                return { name: gapOk ? String(i + 1) : '', xAxis: e.d,
-                  label: { offset: [0, i % 2 ? 13 : 0] } };
-              }) } },
+            markLine: { silent: true, symbol: 'none', animation: false, label: { show: false },
+              lineStyle: { color: 'rgba(210,59,59,.30)', width: 1, type: 'dashed' },
+              data: evs.map(e => ({ xAxis: e.d })) } },
           Sn ? { name: '白银（1971.8=100）', type: 'line', data: Sn.data, showSymbol: false,
             lineStyle: { width: 1.4, color: '#8A97A8' }, itemStyle: { color: '#8A97A8' },
             emphasis: { disabled: true } } : null,
+          { name: '关键事件（悬停查看）', type: 'scatter', data: evPts, symbol: 'circle', symbolSize: 5,
+            itemStyle: { color: '#C25B5B' },
+            label: { show: true, position: 'top', rotate: 0, distance: 3, fontSize: 10, fontWeight: 700,
+              color: '#C25B5B', formatter: p => String(p.data.idx + 1), offset: [0, 0] },
+            labelLayout: { moveOverlap: 'shiftY', hideOverlap: false },
+            tooltip: { trigger: 'item', formatter: p => '<b style="color:#C25B5B">' + (p.data.idx + 1) + ' · ' +
+              p.data.e.d.slice(0, 7) + '</b><br>' + p.data.e.label },
+            emphasis: { scale: 1.6, label: { fontWeight: 800 } },
+            z: 6 },
         ].filter(Boolean),
       });
       const evlist = $('#' + P + '-evlist');
-      if (evlist) {
-        evlist.innerHTML = '<div style="display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:4px">' +
-          evs.map((e, i) => '<span style="font-size:11.5px;color:#8A97A8"><b style="color:#C25B5B">' + (i + 1) +
-            '</b> ' + e.d.slice(0, 7) + ' ' + e.label + '</span>').join('') + '</div>';
-      }
+      if (evlist) evlist.innerHTML = '';
     }
     // 相似形态（右）：当前 13 周 + top3 相似段的后续 26 周
     const sc2 = chart(P + '-sim');
@@ -971,67 +998,57 @@
     });
     heat.on('globalout', () => heat.setOption({ series: [{ data: paint(null, null) }] }));
   }
-  /* 资产回报率双热力图（与相关性同制图规则：国旗轴标/双图/白底细格） */
-  function retMatrix(heat, overlayId, title, cols, mat, assets, cap, labAt) {
-    const N = assets.length;
-    const base = [];
-    for (let i = 0; i < N; i++)
-      for (let j = 0; j < cols.length; j++)
-        if (mat[i] && mat[i][j] != null) {
-          const v = mat[i][j];
-          base.push({ value: [j, i, v], itemStyle: { color: heatColor(v, cap) }, label: { show: false } });
-        }
-    heat.setOption({
-      animation: false,
-      backgroundColor: '#FFFFFF',
-      grid: { left: 50, right: 12, top: 40, bottom: 52 },
-      tooltip: { formatter: p => '<b>' + assets[p.value[1]] + ' · ' + cols[p.value[0]] + '</b><br>收益 ' + fmtSigned(p.value[2], 1, '%') },
-      xAxis: { type: 'category', data: cols,
-        axisLabel: { fontSize: 9.5, color: MUTED }, axisTick: { show: false }, axisLine: { show: false } },
-      yAxis: { type: 'category', data: assets, inverse: true, axisLabel: { show: false },
-        axisTick: { show: false }, axisLine: { show: false } },
-      graphic: [{ type: 'text', left: 6, top: 8, style: {
-        text: title, fontSize: 13, fill: INK, fontWeight: 700,
-        fontFamily: '-apple-system, PingFang SC' } },
-        { type: 'text', right: 12, top: 12, style: {
-          text: '灰=下跌 · 白=持平 · 蓝=上涨，越深幅度越大（悬停任一格高亮整行整列）', fontSize: 9.5, fill: FAINT } }],
-      series: [{ type: 'heatmap', data: base,
-        itemStyle: { borderColor: '#FFFFFF', borderWidth: 1.2, borderRadius: 2 },
-        emphasis: { disabled: true } }],
+  /* 首页收益与风险统计表（YTD / 1Y / 3Y / 5Y / 10Y 统一口径） */
+  let rrPeriod = 'ytd';
+  function renderRiskRet() {
+    const R = W.riskret;
+    if (!R || !R.periods) return;
+    const P = R.periods[rrPeriod] || R.periods.ytd;
+    const keys = ['total', 'cagr', 'vol', 'mdd', 'sharpe', 'sortino'];
+    const ext = {};
+    keys.forEach(k => {
+      const vs = P.rows.map(r => r[k]).filter(v => v != null);
+      ext[k] = { max: Math.max.apply(null, vs), min: Math.min.apply(null, vs) };
     });
-    bindCrossHover(heat, base, v => (v > 0 ? '+' : '') + v.toFixed(1));
-    const overlay = document.getElementById(overlayId);
-    if (!overlay) return;
-    const draw = () => {
-      overlay.innerHTML = '';
-      const SZ = 15;
-      assets.forEach((a, i) => {
-        const py = heat.convertToPixel({ seriesIndex: 0 }, [0, i]);
-        if (!py) return;
-        const im = document.createElement('img');
-        im.src = CORR_FLAG[a] || '';
-        im.title = a;
-        im.style.cssText = 'position:absolute;width:' + SZ + 'px;height:' + SZ +
-          'px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 1px #E5EBF3;' +
-          'left:' + (50 - SZ - 8) + 'px;top:' + (py[1] - SZ / 2) + 'px;';
-        overlay.appendChild(im);
-      });
+    const badge = (k, v) => {
+      if (v == null) return '';
+      if (v === ext[k].max) return 'background:#E4EDFF;color:#1647C7;font-weight:700';
+      if (v === ext[k].min) return 'background:#F0F2F6;color:#5A6878;font-weight:600';
+      return '';
     };
-    heat.off('finished');
-    heat.on('finished', draw);
-    setTimeout(draw, 60);
-    window.addEventListener('resize', draw);
+    const cell = (k, v, txt, baseColor, bold) => {
+      if (v == null) return '<td>—</td>';
+      const st = badge(k, v);
+      if (st) return '<td><span style="' + st + ';padding:1px 5px;border-radius:4px">' + txt + '</span></td>';
+      return '<td style="color:' + baseColor + (bold ? ';font-weight:700' : '') + '">' + txt + '</td>';
+    };
+    const col = v => v == null ? MUTED : (v >= 0 ? UP : DOWN);
+    const title = $('#rr-title');
+    if (title) title.textContent = P.label + ' · ' + P.start + ' 至 ' + P.end + ' · 期初 1 年国债利率 ' + P.rf + '%';
+    const tbl = $('#rr-table');
+    if (tbl) {
+      tbl.innerHTML = '<table class="ind-table" style="min-width:720px"><tr>' +
+        '<th class="l">资产</th><th>区间收益</th><th>年化回报</th><th>年化波动</th><th>最大回撤</th><th>夏普比率</th><th>索提诺</th></tr>' +
+        P.rows.map(r => {
+          const flag = CORR_FLAG[r.name] || '';
+          return '<tr><td class="l"><img src="' + flag + '" style="width:15px;height:15px;border-radius:50%;' +
+            'vertical-align:-3px;margin-right:8px;object-fit:cover;box-shadow:0 0 0 1px #E5EBF3">' + r.name + '</td>' +
+            cell('total', r.total, r.total == null ? '—' : fmtSigned(r.total, 1, '%'), col(r.total), true) +
+            cell('cagr', r.cagr, r.cagr == null ? '—' : fmtSigned(r.cagr, 1, '%'), col(r.cagr), true) +
+            cell('vol', r.vol, r.vol == null ? '—' : fmt(r.vol, 1) + '%', INK) +
+            cell('mdd', r.mdd, r.mdd == null ? '—' : fmtSigned(r.mdd, 1, '%'), col(r.mdd), true) +
+            cell('sharpe', r.sharpe, r.sharpe == null ? '—' : fmt(r.sharpe, 2), INK, true) +
+            cell('sortino', r.sortino, r.sortino == null ? '—' : fmt(r.sortino, 2), INK, true) + '</tr>';
+        }).join('') + '</table>';
+    }
+    const nt = $('#rr-note');
+    if (nt) nt.textContent = R.method + ' YTD 不足一年，年化回报按实际天数折算，请结合区间收益看。每列浅蓝 = 最高值、浅灰 = 最低值（波动与回撤的最低值为最优）。';
   }
-  function renderRet() {
-    const R = W.ret;
-    if (!R || !R.mret) return;
-    const h1 = chart('ret-heat1');
-    if (h1) retMatrix(h1, 'ret-flags1', '近一年 · 月度收益（%）', R.months, R.mret, R.assets, 8, 8);
-    const h10 = chart('ret-heat10');
-    if (h10) retMatrix(h10, 'ret-flags10', '近十年 · 年度收益（%）', R.years.map(String), R.yret, R.assets, 25, 8);
-    const nt = $('#ret-note');
-    if (nt) nt.textContent = R.note + ' 纵轴为资产（与相关性矩阵同序），横轴为时间。';
-  }
+  $$('#rr-tabs .seg-btn').forEach(b => b.addEventListener('click', () => {
+    rrPeriod = b.dataset.rr;
+    $$('#rr-tabs .seg-btn').forEach(x => x.classList.toggle('on', x === b));
+    renderRiskRet();
+  }));
 
   function renderCorr() {
     const C = W.corr;
@@ -1095,6 +1112,506 @@
             data: [{ coord: [arr.length - 1, cur], value: cur }] } }],
       });
     });
+  }
+
+
+  /* ---------------- CTA 策略页（复用指数策略模板） ---------------- */
+  function renderCTA() {
+    const C = W.cta;
+    if (!C || !C.backtest) return;
+    const st = C.backtest.stats;
+    const sig = C.signals || [];
+    const longs = sig.filter(r => r.dir === '多' && r.weight > 0);
+    const shorts = sig.filter(r => r.dir === '空' && r.weight > 0);
+    const sumL = longs.reduce((a, r) => a + r.weight, 0);
+    const sumS = shorts.reduce((a, r) => a + r.weight, 0);
+    const gross = sumL + sumS;
+
+    const act = $('#cta-act');
+    if (act) {
+      act.textContent = (longs.length + shorts.length)
+        ? '多空双向：' + longs.length + ' 多 · ' + shorts.length + ' 空' : '空仓观望';
+      act.className = 'eds-verdict flat';
+    }
+    const wb = $('#cta-wbar');
+    if (wb && gross > 0) {
+      const cashW = Math.max(0, 100 - gross);
+      wb.innerHTML = '<div class="wbar-track">' +
+        (sumL > 0 ? '<div class="wbar-seg" style="width:' + sumL + '%;background:#D23B3B">' + (sumL >= 8 ? '<span>多头 ' + fmt(sumL, 0) + '%</span>' : '') + '</div>' : '') +
+        (sumS > 0 ? '<div class="wbar-seg" style="width:' + sumS + '%;background:#0E9F6E"><span>空头 ' + fmt(sumS, 0) + '%</span></div>' : '') +
+        (cashW > 3 ? '<div class="wbar-seg" style="width:' + cashW + '%;background:#9AA5B1"><span>闲置 ' + fmt(cashW, 0) + '%</span></div>' : '') +
+        '</div>';
+    }
+    const sg = $('#cta-signal');
+    if (sg) sg.innerHTML = '信号：25 品种扫描 · 多 ' + longs.length + ' / 空 ' + shorts.length + ' · 每周五收盘更新';
+    const rk = $('#cta-risk');
+    if (rk) rk.textContent = '当前敞口：多头 ' + fmt(sumL, 1) + '% + 空头 ' + fmt(sumS, 1) + '% · 组合目标波动 ' + C.target_vol + '%';
+
+    const mg = $('#cta-metrics');
+    if (mg) {
+      const calmar = st.calmar != null ? st.calmar : (st.mdd ? (st.cagr / Math.abs(st.mdd)).toFixed(2) : '—');
+      const cell = (k, v) => '<div><div class="mk">' + k + '</div><div class="mv">' + v + '</div></div>';
+      mg.innerHTML = '<div class="mrow">' +
+        cell('年化收益', fmtSigned(st.cagr, 1, '%')) + cell('夏普比率', fmt(st.sharpe, 2)) +
+        cell('最大回撤', fmtSigned(st.mdd, 1, '%')) + cell('卡玛', calmar) +
+        cell('Sortino', fmt(st.sortino, 2)) + cell('年化波动', fmt(st.vol, 1) + '%') +
+        cell('最长水下', st.max_uw + ' 交易日') + cell('月度胜率', st.month_win + '%') + '</div>';
+    }
+
+    const P = C.paper || { nav: 1, history: [] };
+    const retP = ((P.nav || 1) - 1) * 100;
+    const heldTxt = (longs.length + shorts.length)
+      ? longs.concat(shorts).sort((a, b) => b.weight - a.weight).slice(0, 4)
+          .map(r => r.sym.split('.')[0] + r.dir + ' ' + r.weight + '%').join(' + ') + ' 等'
+      : '当前空仓';
+    const strip = $('#cta-pp-strip');
+    if (strip) strip.innerHTML = '<div style="display:flex;flex-wrap:wrap;gap:8px 26px;align-items:baseline">' +
+      '<span style="font-size:12px;color:var(--faint);letter-spacing:.12em">实盘模拟</span>' +
+      '<span style="font-size:15px;font-weight:700">净值 ' + fmt(P.nav || 1, 4) +
+      '（<span style="color:' + (retP >= 0 ? UP : DOWN) + '">' + (retP >= 0 ? '+' : '') + retP.toFixed(2) + '%</span>）</span>' +
+      '<span class="eds-foot" style="margin:0">起建 ' + (P.start === '待建仓' && P.pending ? P.pending.exec_date : (P.start || C.asof)) + ' · 目标波动 ' + C.target_vol + '%</span>' +
+      '<span class="eds-foot" style="margin:0">' + (P.pending && !(P.positions && Object.keys(P.positions).length) ? '待建仓（下周一开盘）：' : '持仓：') + heldTxt + '</span>' +
+      (P.pending ? '<span style="font-size:12.5px;background:#FFF7E8;color:#8A5A00;border-radius:6px;padding:3px 10px">待执行：' +
+        P.pending.exec_date + ' 开盘调仓：' + P.pending.note + '</span>' : '') + '</div>';
+
+    const tr = $('#cta-pp-trades');
+    const top8 = longs.concat(shorts).filter(r => r.in_pool).sort((a, b) => (a.rank || 99) - (b.rank || 99));
+    if (tr) tr.innerHTML = '<table class="ind-table"><tr><th class="l">执行日</th><th class="l">品种</th><th>方向</th><th>目标权重</th><th>基差率</th></tr>' +
+      top8.map(r =>
+        '<tr><td class="l">' + (P.pending ? P.pending.exec_date : C.asof) + '</td><td class="l">#' + (r.rank || '—') + ' ' + r.sym + '</td><td>' + r.dir +
+        '</td><td>' + r.weight + '%</td><td>' + (r.carry == null ? '—' : fmtSigned(r.carry, 1, '%')) + '</td></tr>').join('') + '</table>';
+    const pn = $('#cta-pp-note');
+    if (pn) pn.textContent = '周五收盘按综合分优选 前 8 名（单板块最多 2 个、排名缓冲带 +8），下周一开盘价成交；模拟盘逐周结算连续复权收益，暂不计合约乘数取整。';
+
+    const tv = $('#cta-tvol'); if (tv) tv.textContent = C.target_vol + '%';
+    const gr = $('#cta-gross'); if (gr) gr.textContent = fmt(gross, 1) + '%';
+    const np = $('#cta-npos'); if (np) np.textContent = (longs.length + shorts.length) + ' / 25';
+    const hl = $('#cta-hline'); if (hl) hl.textContent = '基差过滤：贴水与趋势同向满仓，升水反向半仓；120 日趋势效率比 < 0.08 震荡市不开新仓。';
+
+    const ar = $('#cta-rank');
+    if (ar) {
+      ar.innerHTML = sig.map(r => {
+        const on = r.in_pool;
+        const w = Math.min(50, r.weight * 2.5);
+        const isLong = r.dir === '多';
+        const bar = on
+          ? '<i class="' + (isLong ? 'pos' : 'neg') + '" style="' + (isLong ? 'left:50%;' : 'left:' + (50 - w) + '%;') + 'width:' + w + '%"></i>'
+          : '';
+        return '<div class="arow' + (on ? ' on' : '') + '"><span class="nm">' + r.sym.split('.')[0] + ' · ' + r.sector + '</span>' +
+          '<span class="abar"><u></u>' + bar + '</span>' +
+          '<span class="sc">' + (on ? fmt(r.weight, 1) + '%' : '—') + '</span>' +
+          '<span class="bd">' + (on ? r.dir : '空仓') + '</span></div>';
+      }).join('');
+    }
+
+    const cb = $('#cta-contrib');
+    if (cb) {
+      const secs = {};
+      sig.forEach(r => {
+        if (!secs[r.sector]) secs[r.sector] = { l: 0, s: 0 };
+        if (r.dir === '多') secs[r.sector].l += r.weight;
+        if (r.dir === '空') secs[r.sector].s += r.weight;
+      });
+      cb.innerHTML = '<table class="ind-table" style="max-width:560px"><tr><th class="l">板块</th><th>多头权重</th><th>空头权重</th><th>合计敞口</th></tr>' +
+        Object.keys(secs).map(sc => '<tr><td class="l">' + sc + '</td><td style="color:' + UP + '">' + fmt(secs[sc].l, 1) + '%</td>' +
+          '<td style="color:' + DOWN + '">' + fmt(secs[sc].s, 1) + '%</td><td>' + fmt(secs[sc].l + secs[sc].s, 1) + '%</td></tr>').join('') + '</table>' +
+        '<div class="eds-foot">单板块合计敞口不超过组合总单位的 1/3（组合风控上限）</div>';
+    }
+    const sw = $('#cta-switches');
+    if (sw) sw.innerHTML = '<div class="eds-foot">每周五按综合分优选 前 8 名（单板块≤2），已持有品种跌出前 16 名或趋势转弱才换出；下周一开盘执行。</div>';
+    const yr = $('#cta-yearly');
+    if (yr && C.backtest.yearly) {
+      const yc = v => '<td style="color:' + (v >= 0 ? UP : DOWN) + '">' + fmtSigned(v, 1, '%') + '</td>';
+      yr.innerHTML = '<table class="ind-table" style="max-width:560px"><tr><th class="l">年份</th><th>CTA 策略</th><th>50%轮动+50%CTA</th></tr>' +
+        C.backtest.yearly.map(r => '<tr><td class="l">' + r.year + '</td>' + yc(r.ret) + yc(r.blend) + '</tr>').join('') + '</table>';
+    }
+    const cm = $('#cta-method');
+    if (cm) cm.innerHTML = C.method + '<br>已知局限：回测按名义权重计算，未按合约乘数取整手数（黄金、原油等单手名义本金较大，小资金需替代工具）；'
+      '未模拟涨跌停无法平仓的尾部风险；模拟盘按下周一开盘价成交，历史业绩不代表未来表现。';
+
+    const ec = chart('cta-exposure');
+    if (ec) {
+      const actRows = longs.concat(shorts).sort((a, b) => a.weight - b.weight).slice(-14);
+      ec.setOption({
+        animation: false,
+        grid: { left: 64, right: 36, top: 16, bottom: 22 },
+        tooltip: { trigger: 'axis', valueFormatter: v => fmt(v, 1) + '%' },
+        xAxis: { type: 'value', axisLabel: { color: FAINT, fontSize: 10, formatter: '{value}%' },
+          splitLine: { lineStyle: { color: GRID } }, axisLine: { show: false } },
+        yAxis: { type: 'category', data: actRows.map(r => r.sym.split('.')[0] + r.dir),
+          axisLabel: { color: MUTED, fontSize: 10.5 }, axisTick: { show: false }, axisLine: { lineStyle: { color: GRID } } },
+        series: [{ name: '组合权重', type: 'bar', barWidth: 10,
+          data: actRows.map(r => ({ value: r.weight, itemStyle: { color: r.dir === '多' ? UP : DOWN, borderRadius: 2 } })),
+          label: { show: true, position: 'right', fontSize: 10, color: MUTED, formatter: p => fmt(p.value, 1) + '%' },
+          emphasis: { disabled: true } }],
+      });
+    }
+
+    const c = chart('cta-nav');
+    if (c && C.dates) {
+      const mk = (name, data, color, w) => ({
+        name: name, type: 'line', data: data, showSymbol: false, smooth: true,
+        lineStyle: { width: w, color: color }, itemStyle: { color: color }, emphasis: { disabled: true } });
+      const series = [mk('本策略（多周期+基差风控）', C.backtest.cta, NAVY, 2.2)];
+      const sel = { '本策略（多周期+基差风控）': true };
+      if (C.backtest.blend50) {
+        series.push(mk('50%轮动+50%CTA', C.backtest.blend50, '#C77D2E', 1.7));
+        sel['50%轮动+50%CTA'] = true;
+      }
+      series.push(mk('经典海龟（55 日突破）', C.backtest.classic, '#2F6BFF', 1.1));
+      sel['经典海龟（55 日突破）'] = false;
+      let xdates = C.dates;
+      if ((P.history || []).length > 1) {
+        const base = 1 + C.backtest.cta[C.backtest.cta.length - 1];
+        const paperData = new Array(xdates.length - 1).fill(null)
+          .concat([C.backtest.cta[C.backtest.cta.length - 1]])
+          .concat(P.history.slice(1).map(r => +(base * r.nav - 1).toFixed(4)));
+        xdates = xdates.concat(P.history.slice(1).map(r => r.d));
+        series.push({ name: '实盘模拟', type: 'line', data: paperData, showSymbol: true, symbolSize: 4,
+          lineStyle: { width: 3.2, color: '#D23B3B' }, itemStyle: { color: '#D23B3B' }, emphasis: { disabled: true },
+          markLine: { silent: true, symbol: 'none', label: { show: true, formatter: '实盘起点', position: 'insideEndTop', rotate: 0, align: 'right', distance: 6, color: '#D23B3B', fontSize: 10 },
+            lineStyle: { color: '#D23B3B', type: 'dashed', width: 1 },
+            data: [{ xAxis: xdates.length - P.history.slice(1).length - 1 }] } });
+        sel['实盘模拟'] = true;
+      }
+      c.setOption({
+        animation: false,
+        grid: { left: 42, right: 12, top: 40, bottom: 24 },
+        legend: { top: 0, left: 0, itemWidth: 10, itemHeight: 2, textStyle: { color: MUTED, fontSize: 10 }, selected: sel },
+        tooltip: { trigger: 'axis', valueFormatter: v => fmtSigned(v * 100, 1, '%') },
+        xAxis: { type: 'category', data: xdates, axisLabel: { show: false }, axisTick: { show: false },
+          axisLine: { lineStyle: { color: GRID } } },
+        yAxis: { type: 'value', axisLabel: { color: FAINT, fontSize: 10, formatter: v => (v * 100).toFixed(0) + '%' },
+          splitLine: { lineStyle: { color: GRID } }, axisLine: { show: false } },
+        series: series,
+      });
+    }
+    const ddc = chart('cta-dd');
+    if (ddc && C.backtest.cta) {
+      let peak = -Infinity;
+      const dd = C.backtest.cta.map(v => {
+        const nav = 1 + v; peak = Math.max(peak, nav);
+        return +((nav / peak - 1) * 100).toFixed(2);
+      });
+      ddc.setOption({
+        animation: false,
+        grid: { left: 42, right: 12, top: 8, bottom: 20 },
+        tooltip: { trigger: 'axis', valueFormatter: v => fmtSigned(v, 1, '%') },
+        xAxis: { type: 'category', data: C.dates, axisLabel: { color: FAINT, fontSize: 10 },
+          axisTick: { show: false }, axisLine: { lineStyle: { color: GRID } } },
+        yAxis: { type: 'value', max: 0, axisLabel: { color: FAINT, fontSize: 10, formatter: '{value}%' },
+          splitLine: { lineStyle: { color: GRID } }, axisLine: { show: false } },
+        series: [{ name: '本策略回撤', type: 'line', data: dd, showSymbol: false,
+          lineStyle: { width: 1, color: UP }, itemStyle: { color: UP },
+          areaStyle: { color: 'rgba(210,59,59,.12)' }, emphasis: { disabled: true } }],
+      });
+    }
+    const cs = $('#cta-stats');
+    if (cs) {
+      const row = (n, cagr, sh, mdd, vol) => '<tr><td class="l">' + n + '</td><td>' + fmtSigned(cagr, 1, '%') +
+        '</td><td>' + fmt(sh, 2) + '</td><td>' + fmtSigned(mdd, 1, '%') + '</td><td>' + (vol == null ? '—' : fmt(vol, 1) + '%') + '</td></tr>';
+      const bs = C.blend_stats || {};
+      cs.innerHTML = '<table class="ind-table stats-tbl"><tr><th class="l"></th><th>年化</th><th>夏普</th><th>最大回撤</th><th>年化波动</th></tr>' +
+        row('本策略（多周期+基差风控）', st.cagr, st.sharpe, st.mdd, st.vol) +
+        (bs.cagr != null ? row('50%轮动+50%CTA', bs.cagr, bs.sharpe, bs.mdd, bs.vol) : '') +
+        row('经典海龟（55 日突破）', 17.5, 0.80, -46.8, 23.4) + '</table>' +
+        '<div class="bench">回测区间 2012-01 ~ 2026-11 · 25 个商品期货品种 · 多空双向 · 目标波动 ' + C.target_vol + '%</div>';
+    }
+    const nt = $('#cta-note');
+    if (nt) nt.textContent = C.method + ' 参数全部先验、无拟合。';
+  }
+
+  /* ---------------- 股指期权双引擎策略 ---------------- */
+  function renderOption() {
+    const O = W.option;
+    if (!O || !O.stats) return;
+    const st = O.stats.combo;
+    const pos = O.positions || [];
+    const pend = O.pending || [];
+    const mon = O.monitors || [];
+    const mo = mon.find(m => m.name === '中证1000') || mon[0] || {};
+
+    const act = $('#opt-act');
+    if (act) {
+      if (pos.length) {
+        act.textContent = '持仓中：' + pos.map(p => p.code).join(' + ');
+        act.style.fontSize = '34px';
+      } else if (pend.length) {
+        act.textContent = '明日买入：' + pend.map(p => p.code).join(' + ');
+        act.style.fontSize = '36px';
+      } else {
+        act.textContent = '空仓等待信号';
+        act.style.fontSize = '44px';
+      }
+      act.className = 'eds-verdict flat';
+    }
+    const wb = $('#opt-wbar');
+    if (wb) {
+      wb.innerHTML = '<div class="wbar-track">' +
+        '<div class="wbar-seg" style="width:5%;background:#0A1830"></div>' +
+        '<div class="wbar-seg" style="width:5%;background:#0E9F6E"></div>' +
+        '<div class="wbar-seg" style="width:1%;background:#2F6BFF"></div>' +
+        '<div class="wbar-seg" style="width:89%;background:#9AA5B1"><span>现金 89%</span></div>' +
+        '</div><div class="eds-foot" style="margin-top:6px"><span style="color:#0A1830">■</span> 触发一 5% · <span style="color:#0E9F6E">■</span> 触发二 5% · <span style="color:#2F6BFF">■</span> 触发三 1% · 现金 89% · 单次最大占用 11%</div>';
+    }
+    const sg = $('#opt-signal');
+    if (sg) {
+      sg.style.fontSize = '16.5px';
+      const fired = mo.reb_fire || mo.fix_fire || mo.lot_fire;
+      sg.innerHTML = '中证1000：5日 ' + fmtSigned(mo.r5, 1, '%') + ' · 20日 ' + fmtSigned(mo.r20, 1, '%') + ' · 分位 ' + fmt(mo.pct250, 1) + '%' +
+        (mo.overheat ? ' · <span style="color:' + DOWN + '">高位红线回避</span>' : (fired ? ' · <span style="color:' + UP + '">已触发</span>' : ' · 未触发'));
+    }
+    const rk = $('#opt-risk');
+    if (rk) rk.textContent = '本金 50 万 · 固定金额下注、盈利抽走不复利 · 截至 ' + O.asof;
+
+    const mg = $('#opt-metrics');
+    if (mg) {
+      const cell = (k, v, color) => '<div><div class="mk">' + k + '</div><div class="mv"' + (color ? ' style="color:' + color + '"' : '') + '>' + v + '</div></div>';
+      mg.innerHTML = '<div class="mrow">' +
+        cell('累计收益', fmtSigned(st.total_ret, 1, '%'), st.total_ret >= 0 ? UP : DOWN) +
+        cell('赔率 PF', fmt(st.pf, 2)) +
+        cell('最大单笔倍数', fmt(st.max_mult, 1) + 'x') +
+        cell('最大回撤', fmtSigned(st.mdd, 1, '%'), DOWN) +
+        cell('夏普比率', fmt(st.sharpe, 2)) +
+        cell('单笔最大亏损', fmtSigned(st.worst_trade, 0, ' 元')) +
+        cell('交易笔数', st.n_trades + ' 笔') +
+        cell('胜率', fmt(st.win_rate, 0) + '%') + '</div>';
+    }
+
+    const P = O.paper || {};
+    const retP = ((P.nav || 1) - 1) * 100;
+    const stateTxt = pos.length ? '持仓：' + pos.map(p => p.code + ' ' + p.lots + '手').join(' + ')
+      : (pend.length ? '待执行：' + pend.map(p => p.code + ' ' + p.lots + '手').join(' + ') : '当前空仓，等待盘后信号');
+    const strip = $('#opt-pp-strip');
+    if (strip) strip.innerHTML = '<div style="display:flex;flex-wrap:wrap;gap:8px 26px;align-items:baseline">' +
+      '<span style="font-size:12px;color:var(--faint);letter-spacing:.12em">模拟盘</span>' +
+      '<span style="font-size:15px;font-weight:700">净值 ' + fmt(P.nav || 1, 4) +
+      '（<span style="color:' + (retP >= 0 ? UP : DOWN) + '">' + (retP >= 0 ? '+' : '') + retP.toFixed(2) + '%</span>）</span>' +
+      '<span class="eds-foot" style="margin:0">起建 ' + (P.start || O.asof) + ' · 本金 50 万</span>' +
+      '<span class="eds-foot" style="margin:0">' + stateTxt + '</span>' +
+      (pend.length ? '<span style="font-size:12.5px;background:#FFF7E8;color:#8A5A00;border-radius:6px;padding:3px 10px">待执行：' +
+        pend.map(p => p.exec_note + ' ' + p.code + ' ' + p.lots + ' 手（预算 ' + fmt(p.budget, 0) + ' 元）').join('；') + '</span>' : '') + '</div>';
+
+    const np = $('#opt-npos'); if (np) np.textContent = pos.length + ' 笔';
+    const trEl = $('#opt-pp-trades');
+    if (trEl) {
+      const list = pos.length ? pos.map(p => ({ strat: p.strat, open: p.open_str, code: p.code, K: p.K, lots: p.lots,
+        entry: p.entry_px, exit: p.last_px, cost: p.cost, pnl: p.float_pnl, mult: p.last_px / p.entry_px, reason: '持仓中' }))
+        : (pend.length ? pend.map(p => ({ strat: p.strat, open: '待买入', code: p.code, K: p.K, lots: p.lots,
+          entry: p.px, exit: null, cost: p.budget, pnl: null, mult: null, reason: '待执行' })) : (O.trades || []).slice(0, 5));
+      trEl.innerHTML = '<table class="ind-table"><tr><th class="l">策略</th><th class="l">开仓日</th><th class="l">合约</th><th>手数</th><th>买入价</th><th>最新/卖出价</th><th>权利金</th><th>盈亏</th><th>倍数</th><th class="l">状态</th></tr>' +
+        list.map(r => '<tr><td class="l">' + r.strat + '</td><td class="l">' + r.open + '</td><td class="l">' + r.code + '</td><td>' + r.lots +
+          '</td><td>' + fmt(r.entry, 1) + '</td><td>' + (r.exit == null ? '—' : fmt(r.exit, 1)) + '</td><td>' + fmt(r.cost, 0) +
+          '</td><td style="color:' + (r.pnl == null ? MUTED : (r.pnl >= 0 ? UP : DOWN)) + '">' + (r.pnl == null ? '—' : fmtSigned(r.pnl, 0, ' 元')) +
+          '</td><td>' + (r.mult == null ? '—' : fmt(r.mult, 2) + 'x') + '</td><td class="l">' + r.reason + '</td></tr>').join('') + '</table>';
+    }
+    const pn = $('#opt-pp-note');
+    if (pn) pn.textContent = pos.length || pend.length ? '信号次日按结算价成交，同一策略同一时刻最多 1 笔持仓。' : '当前无持仓与待执行信号，展示最近 5 笔已平仓交易。';
+
+    const cs = $('#opt-stats');
+    if (cs) {
+      const ex = O.ex924 || {};
+      const row = (n, s, exS, color, bold) => '<tr' + (bold ? ' style="font-weight:700;background:#F8FAFD"' : '') + '>' +
+        '<td class="l">' + (color ? '<span style="color:' + color + '">■</span> ' : '') + n + '</td>' +
+        '<td>' + fmtSigned(s.total_ret, 1, '%') + '</td>' +
+        '<td>' + (exS ? fmtSigned(exS.total_ret, 1, '%') + '（' + fmtSigned(exS.pnl / 10000, 1, '万') + '）' : '—') + '</td>' +
+        '<td>' + fmt(s.pf, 2) + '</td><td>' + fmt(s.max_mult, 1) + 'x</td><td>' + fmtSigned(s.mdd, 1, '%') + '</td>' +
+        '<td>' + s.n_trades + ' / ' + fmt(s.win_rate, 0) + '%</td></tr>';
+      cs.innerHTML = '<table class="ind-table stats-tbl"><tr><th class="l">策略 / 触发方式</th><th>累计收益</th><th>去 9·24 收益(净赚)</th><th>赔率 PF</th><th>最大倍数</th><th>最大回撤</th><th>笔数/胜率</th></tr>' +
+        row('边缘策略（组合）', O.stats.combo, ex.combo, null, true) +
+        row('触发一 · 短线反弹', O.stats.rebound, ex.rebound, '#0A1830') +
+        row('触发二 · 错杀修复', O.stats.panic_fix, ex.panic_fix, '#0E9F6E') +
+        row('触发三 · 底部埋伏', O.stats.lottery, ex.lottery, '#2F6BFF') + '</table>' +
+        '<div class="bench">回测区间 2022-07 ~ ' + O.asof + ' · 固定 50 万本金下注 · 已扣手续费与滑点</div>';
+    }
+    const nt = $('#opt-note');
+    if (nt) nt.textContent = '赔率 PF = 总盈利 ÷ 总亏损；去 9·24 收益 = 剔除 2024 年 8–9 月开仓交易后的平仓净收益，用于检验策略是否依赖单次政策行情。';
+    const cm = $('#opt-method');
+    if (cm) cm.innerHTML = O.method;
+
+    const pc = chart('opt-pnl-dist');
+    if (pc) {
+      const ts = (O.trades || []).slice().reverse();
+      pc.setOption({
+        animation: false,
+        grid: { left: 64, right: 20, top: 24, bottom: 24 },
+        tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' },
+          formatter: ps => { const r = ts[ps[0].dataIndex]; return r.open + ' ' + r.code + '<br>盈亏：' + fmtSigned(r.pnl, 0, ' 元') + '（' + fmt(r.mult, 2) + 'x）'; } },
+        xAxis: { type: 'category', data: ts.map(r => r.open.slice(2, 7)), axisLabel: { color: FAINT, fontSize: 9, interval: 3 },
+          axisTick: { show: false }, axisLine: { lineStyle: { color: GRID } } },
+        yAxis: { type: 'value', name: '单笔盈亏（元）', nameTextStyle: { color: FAINT, fontSize: 10 },
+          axisLabel: { color: FAINT, fontSize: 10, formatter: v => (v / 10000).toFixed(0) + '万' },
+          splitLine: { lineStyle: { color: GRID } }, axisLine: { show: false } },
+        series: [{ name: '单笔盈亏', type: 'bar', barWidth: '62%',
+          data: ts.map(r => ({ value: r.pnl, itemStyle: { color: r.pnl >= 0 ? UP : DOWN, borderRadius: 1 } })), emphasis: { disabled: true } }],
+      });
+    }
+
+    const monEl = $('#opt-monitor');
+    if (monEl) {
+      const badge = ok => ok ? '<span style="color:' + UP + ';font-weight:700">已触发</span>' : '<span style="color:' + MUTED + '">未触发</span>';
+      monEl.innerHTML = '<table class="ind-table" style="width:100%"><tr><th class="l">标的指数</th><th>最新收盘</th><th>5 日跌幅</th><th>触发一 ≤−6%</th><th>20 日跌幅</th><th>250 日分位</th><th>触发二 20日≤−12% 且 分位≤50%</th><th>触发三 分位≤5% 且 20日≤−5%</th></tr>' +
+        mon.map(m => '<tr><td class="l">' + m.name + '</td><td>' + fmt(m.close, 1) + '</td>' +
+          '<td style="color:' + (m.r5 <= -6 ? UP : INK) + ';font-weight:' + (m.r5 <= -6 ? '700' : '400') + '">' + fmtSigned(m.r5, 2, '%') + '</td>' +
+          '<td>' + badge(m.reb_fire) + '</td><td>' + fmtSigned(m.r20, 2, '%') + '</td>' +
+          '<td style="color:' + (m.pct250 <= 5 ? UP : INK) + '">' + fmt(m.pct250, 1) + '%</td>' +
+          '<td>' + badge(m.fix_fire) + '</td><td>' + badge(m.lot_fire) + '</td></tr>').join('') + '</table>' +
+        '<div class="eds-foot">数据截至 ' + O.asof + ' 收盘；触发后于次一交易日按结算价买入。高位回避红线（250 日分位 ≥85% 且 60 日涨 ≥30%）：' +
+        (mo.overheat ? '<b style="color:' + DOWN + '">当前处于高位区，暂停开仓</b>' : '当前未触发，正常监控。') + '</div>';
+    }
+    const cmEl = $('#opt-contracts');
+    if (cmEl && O.contract_matrix) {
+      const cm = O.contract_matrix;
+      cmEl.innerHTML = ['中证1000', '沪深300'].map(tgt => {
+        const rows = cm.filter(r => r.target === tgt);
+        if (!rows.length) return '';
+        const h = rows[0];
+        return '<div class="eds-sub" style="margin-top:14px">' + tgt + '（' + (tgt === '中证1000' ? 'MO' : 'IO') + '）· 现价 ' + fmt(h.spot, 1) +
+          ' · 平值隐波 ' + fmt(h.iv, 1) + '% · 数据 ' + h.asof + '</div>' +
+          '<table class="ind-table" style="width:100%;font-size:12.5px"><tr>' +
+          '<th class="l">期限</th><th class="l">合约代码</th><th>到期日(剩余)</th><th>行权价(虚值)</th><th>结算价</th><th>单手权利金</th>' +
+          '<th>杠杆</th><th>Delta</th><th>盈亏平衡涨幅</th><th>2.5万可买</th><th>5千可买</th><th class="l">策略适配</th></tr>' +
+          rows.map(r => {
+            const hot = r.fit.indexOf('主力') >= 0 || r.fit.indexOf('彩票') >= 0;
+            return '<tr' + (hot ? ' style="background:#F6F9FF"' : '') + '>' +
+              '<td class="l">' + r.bucket + '</td><td class="l" style="font-weight:600">' + r.code + '</td>' +
+              '<td>' + r.mat.slice(5) + ' (' + r.dte + '天)</td><td>' + fmt(r.K, 0) + ' (' + fmtSigned(r.otm, 1, '%') + ')</td>' +
+              '<td>' + fmt(r.px, 1) + '</td><td>' + fmt(r.cost1, 0) + ' 元</td><td>' + fmt(r.lev, 1) + 'x</td>' +
+              '<td>' + fmt(r.delta, 2) + '</td><td style="color:' + (r.be <= 8 ? UP : INK) + '">' + fmtSigned(r.be, 2, '%') + '</td>' +
+              '<td>' + (r.lots_25k > 0 ? r.lots_25k + ' 手' : '—') + '</td><td>' + (r.lots_5k > 0 ? r.lots_5k + ' 手' : '—') + '</td>' +
+              '<td class="l" style="color:' + (hot ? '#1647C7' : MUTED) + ';font-weight:' + (hot ? '600' : '400') + '">' + r.fit + '</td></tr>';
+          }).join('') + '</table>';
+      }).join('') +
+        '<div class="eds-foot">说明：名义杠杆 = 指数现价 ÷ 期权结算价（实际价格弹性 ≈ 名义杠杆 × Delta）；盈亏平衡涨幅 = (行权价 + 权利金) ÷ 现价 − 1（持有到期的保本线，短线交易无需等到该涨幅）；Delta 为 BS 模型估算值。浅蓝底为边缘策略主力价位区（3%~6% 低虚值）。</div>';
+    }
+    const yr = $('#opt-yearly');
+    if (yr) {
+      yr.innerHTML = '<table class="ind-table" style="width:100%"><tr><th class="l">年份</th><th>边缘策略收益</th><th>组合盈亏（元）</th><th>触发一 · 短线</th><th>触发二 · 错杀</th><th>触发三 · 埋伏</th></tr>' +
+        (O.yearly || []).map(r => '<tr><td class="l">' + r.year + '</td><td style="color:' + (r.ret >= 0 ? UP : DOWN) + '">' + fmtSigned(r.ret, 1, '%') +
+          '</td><td>' + fmtSigned(r.pnl, 0) + '</td><td>' + fmtSigned(r.reb, 0) + '</td><td>' + fmtSigned(r.fix, 0) + '</td><td>' + fmtSigned(r.lot, 0) + '</td></tr>').join('') + '</table>';
+    }
+    const trd = $('#opt-trades');
+    if (trd) {
+      trd.innerHTML = '<table class="ind-table" style="width:100%"><tr><th class="l">触发方式</th><th class="l">开仓日</th><th class="l">平仓日</th><th class="l">合约</th><th>手数</th><th>买入价</th><th>卖出价</th><th>权利金</th><th>盈亏</th><th>倍数</th><th class="l">退出原因</th></tr>' +
+        (O.trades || []).map(r => '<tr><td class="l">' + r.strat + '</td><td class="l">' + r.open + '</td><td class="l">' + r.close + '</td><td class="l">' + r.code +
+          '</td><td>' + r.lots + '</td><td>' + fmt(r.entry, 1) + '</td><td>' + fmt(r.exit, 1) + '</td><td>' + fmt(r.cost, 0) +
+          '</td><td style="color:' + (r.pnl >= 0 ? UP : DOWN) + '">' + fmtSigned(r.pnl, 0) + '</td><td>' + fmt(r.mult, 2) + 'x</td><td class="l">' + r.reason + '</td></tr>').join('') + '</table>';
+    }
+
+    const c = chart('opt-nav');
+    if (c && O.dates) {
+      const mk = (name, data, color, w) => ({
+        name: name, type: 'line', data: data, showSymbol: false, smooth: false,
+        lineStyle: { width: w, color: color }, itemStyle: { color: color }, emphasis: { disabled: true } });
+      const comboLine = mk('边缘策略（组合）', O.curves.combo, NAVY, 2.4);
+      comboLine.endLabel = { show: true, formatter: p => fmtSigned(p.value * 100, 0, '%'), color: NAVY, fontSize: 11, fontWeight: 700, distance: 6 };
+      const series = [comboLine,
+        mk('触发一 · 短线急跌反弹', O.curves.rebound, '#5B6979', 1.5),
+        mk('触发二 · 急跌错杀修复', O.curves.panic_fix, '#0E9F6E', 1.6),
+        mk('触发三 · 底部低虚值埋伏', O.curves.lottery, '#2F6BFF', 1.6)];
+      c.setOption({
+        animation: false,
+        grid: { left: 48, right: 52, top: 40, bottom: 24 },
+        legend: { top: 0, left: 0, itemWidth: 14, itemHeight: 2, itemGap: 18, textStyle: { color: MUTED, fontSize: 11 } },
+        tooltip: { trigger: 'axis', valueFormatter: v => fmtSigned(v * 100, 1, '%') },
+        xAxis: { type: 'category', data: O.dates, axisLabel: { show: false }, axisTick: { show: false }, axisLine: { lineStyle: { color: GRID } } },
+        yAxis: { type: 'value', axisLabel: { color: FAINT, fontSize: 10, formatter: v => (v * 100).toFixed(0) + '%' },
+          splitLine: { lineStyle: { color: GRID } }, axisLine: { show: false } },
+        series: series,
+      });
+    }
+    const ddc = chart('opt-dd');
+    if (ddc && O.curves.combo) {
+      let peak = -Infinity;
+      const dd = O.curves.combo.map(v => {
+        const nav = 1 + v; peak = Math.max(peak, nav);
+        return +((nav / peak - 1) * 100).toFixed(2);
+      });
+      ddc.setOption({
+        animation: false,
+        grid: { left: 48, right: 14, top: 8, bottom: 20 },
+        tooltip: { trigger: 'axis', valueFormatter: v => fmtSigned(v, 1, '%') },
+        xAxis: { type: 'category', data: O.dates, axisLabel: { color: FAINT, fontSize: 10 }, axisTick: { show: false }, axisLine: { lineStyle: { color: GRID } } },
+        yAxis: { type: 'value', max: 0, axisLabel: { color: FAINT, fontSize: 10, formatter: '{value}%' },
+          splitLine: { lineStyle: { color: GRID } }, axisLine: { show: false } },
+        series: [{ name: '组合回撤', type: 'line', data: dd, showSymbol: false,
+          lineStyle: { width: 1, color: UP }, itemStyle: { color: UP },
+          areaStyle: { color: 'rgba(210,59,59,.12)' }, emphasis: { disabled: true } }],
+      });
+    }
+
+    const ic = chart('opt-idx-chart');
+    if (ic && O.idx_series) {
+      const IS = O.idx_series;
+      const zones = [];
+      let zStart = null;
+      IS.low_zone.forEach((v, i) => {
+        if (v && zStart === null) zStart = IS.dates[i];
+        if ((!v || i === IS.low_zone.length - 1) && zStart !== null) {
+          zones.push([{ xAxis: zStart }, { xAxis: IS.dates[i] }]);
+          zStart = null;
+        }
+      });
+      const mkPt = r => ({ value: [r.d, r.px], m: r });
+      const buysReb = IS.markers.filter(r => r.side === 'buy' && r.strat === '触发一·短线').map(mkPt);
+      const buysFix = IS.markers.filter(r => r.side === 'buy' && r.strat === '触发二·错杀').map(mkPt);
+      const buysLot = IS.markers.filter(r => r.side === 'buy' && r.strat === '触发三·埋伏').map(mkPt);
+      const sells = IS.markers.filter(r => r.side === 'sell').map(mkPt);
+      ic.setOption({
+        animation: false,
+        grid: { left: 48, right: 16, top: 36, bottom: 28 },
+        legend: { top: 0, left: 0, itemWidth: 10, itemHeight: 8, textStyle: { color: MUTED, fontSize: 10.5 } },
+        tooltip: {
+          trigger: 'item', backgroundColor: '#fff', borderColor: '#E5EBF3', borderWidth: 1,
+          padding: [10, 14], textStyle: { color: INK, fontSize: 12 }, extraCssText: 'max-width:340px;white-space:normal;',
+          formatter: p => {
+            const m = p.data && p.data.m;
+            if (!m) {
+              const idx = IS.dates.indexOf(p.value[0]);
+              const low = idx >= 0 && IS.low_zone[idx];
+              return '<b>' + p.value[0] + '</b> 收盘 ' + fmt(p.value[1], 1) + (low ? '<br><span style="color:#2F6BFF">处于一年分位 ≤5% 底部埋伏区</span>' : '');
+            }
+            const sideTxt = m.side === 'buy' ? '买入开仓' : '平仓卖出';
+            const dt = m.side === 'buy' ? ('平仓日 ' + m.close_d) : ('开仓日 ' + m.open_d);
+            return '<b>' + m.strat + ' · ' + sideTxt + '</b><br><span style="color:' + MUTED + '">' + m.d + ' · ' + dt + '</span>' +
+              '<br>合约：<b>' + m.code + '</b> × ' + m.lots + ' 手' +
+              '<br>指数点位 ' + fmt(m.px, 1) + ' · 权利金 ' + fmt(m.cost, 0) + ' 元' +
+              '<br>单笔盈亏：<b style="color:' + (m.pnl >= 0 ? UP : DOWN) + '">' + fmtSigned(m.pnl, 0, ' 元') + '</b>（' + fmt(m.mult, 2) + 'x）';
+          },
+        },
+        xAxis: { type: 'time', axisLabel: { color: FAINT, fontSize: 10 }, axisLine: { lineStyle: { color: GRID } }, splitLine: { show: false } },
+        yAxis: { type: 'value', scale: true, axisLabel: { color: FAINT, fontSize: 10 },
+          splitLine: { lineStyle: { color: GRID } }, axisLine: { show: false } },
+        dataZoom: [{ type: 'inside' }],
+        series: [
+          { name: '中证1000', type: 'line', data: IS.dates.map((d, i) => [d, IS.close[i]]), showSymbol: false, z: 1,
+            lineStyle: { width: 1.4, color: 'rgba(10,24,48,.55)' }, itemStyle: { color: 'rgba(10,24,48,.55)' },
+            markArea: { silent: true, itemStyle: { color: 'rgba(47,107,255,0.08)' }, label: { show: false }, data: zones } },
+          { name: '触发一 · 短线买入', type: 'scatter', symbol: 'triangle', symbolSize: 10, symbolOffset: [-7, -9], z: 3,
+            data: buysReb, itemStyle: { color: UP, borderColor: '#fff', borderWidth: 1 } },
+          { name: '触发二 · 错杀买入', type: 'scatter', symbol: 'rect', symbolSize: 9, symbolOffset: [0, -12], z: 3,
+            data: buysFix, itemStyle: { color: '#0E9F6E', borderColor: '#fff', borderWidth: 1 } },
+          { name: '触发三 · 埋伏买入', type: 'scatter', symbol: 'diamond', symbolSize: 11, symbolOffset: [7, -9], z: 3,
+            data: buysLot, itemStyle: { color: GOLD, borderColor: '#fff', borderWidth: 1 } },
+          { name: '平仓卖出', type: 'scatter', symbol: 'circle', symbolSize: 7, symbolOffset: [0, 9], z: 2,
+            data: sells, itemStyle: { color: p => (p.data.m.pnl >= 0 ? UP : DOWN), borderColor: '#fff', borderWidth: 1.2 } },
+        ],
+      });
+    }
+    const inote = $('#opt-idx-note');
+    if (inote && O.idx_series) {
+      const nb = O.idx_series.markers.filter(r => r.side === 'buy' && r.strat === '触发一·短线').length;
+      const nf = O.idx_series.markers.filter(r => r.side === 'buy' && r.strat === '触发二·错杀').length;
+      const nl = O.idx_series.markers.filter(r => r.side === 'buy' && r.strat === '触发三·埋伏').length;
+      inote.textContent = '共标注 ' + nb + ' 次触发一（短线）、' + nf + ' 次触发二（错杀）、' + nl + ' 次触发三（底部埋伏）买入及对应平仓点（红赚绿亏）。悬停任意标记可查看合约、手数、权利金与单笔盈亏。';
+    }
+    const sgEl = $('#opt-surge924');
+    if (sgEl && O.surge_924) {
+      sgEl.innerHTML = '<table class="ind-table" style="width:100%;margin-bottom:10px"><tr><th class="l" style="white-space:nowrap">指数</th><th style="white-space:nowrap">样本起点</th><th style="white-space:nowrap">低位20日涨≥25%</th><th style="white-space:nowrap">10日涨≥30%</th><th style="white-space:nowrap">10日涨≥35%(9·24级)</th><th class="l">低位大涨发生时间</th></tr>' +
+        O.surge_924.map(r => '<tr><td class="l">' + r.name + '</td><td>' + r.start + '</td><td><b>' + r.n_low_20_25 + ' 次</b></td>' +
+          '<td>' + r.n_10_30 + ' 次</td><td style="color:' + (r.n_10_35 > 0 ? UP : MUTED) + ';font-weight:700">' + r.n_10_35 + ' 次</td>' +
+          '<td class="l" style="font-size:12px;color:' + MUTED + '">' + r.low_events.join('、') + '</td></tr>').join('') + '</table>';
+    }
   }
 
   /* ---------------- 实盘模拟（信息条 + 成交记录） ---------------- */
@@ -1234,7 +1751,7 @@
     if (gz && it.gauges) {
       gz.innerHTML = it.gauges.map(g => {
         const hot = g.pct != null && (g.pct <= 20 || g.pct >= 80);
-        const pos = g.pct == null ? '' : (g.pct >= 60 ? '偏高' : g.pct <= 40 ? '偏低' : '中性');
+        const pos = g.pct == null ? '' : (g.pct >= 70 ? '偏高' : g.pct <= 30 ? '偏低' : '');
         return '<div class="gauge-row"><span class="gk">' + g.name + '</span>' +
           '<span class="gbar"><i class="' + (hot ? 'hot' : '') + '" style="width:' + (g.pct || 0) + '%"></i></span>' +
           '<span class="gv' + (hot ? ' hot' : '') + '">' + (g.pct == null ? '—' : g.pct + '%') +
@@ -1531,7 +2048,7 @@
                      '黄金ETF': '#B08D57', '国债ETF': '#5B8C7A', '纳指ETF': '#0E7C86', '短融ETF': '#9AA5B1' };
     const altPicks = picks.filter(n => ALTS.indexOf(n) >= 0);
     const eqPicks = picks.filter(n => ALTS.indexOf(n) < 0);
-    // 策略页 C 位 = 整体组合结论。先算实际权重（Top2 各半仓；A股评分<0 时 A股部分转短融），
+    // 策略页 C 位 = 整体组合结论。先算实际权重（前 2 名 各半仓；A股评分<0 时 A股部分转短融），
     // 持有 / 减配（A股转短融、组合保留其他资产）/ 空仓（全部转短融）
     const CASH_C = '#9AA5B1';
     const wcomp = picks.map(n => {
@@ -1668,8 +2185,8 @@
 
     if ($('#alloc-stats') && st) {
       const row = (n, d) => !d ? '' : '<tr><td class="l">' + n + '</td><td>' + fmtSigned(d.cagr, 1, '%') +
-        '</td><td>' + fmt(d.sharpe, 2) + '</td><td>' + fmtSigned(d.mdd, 1, '%') + '</td></tr>';
-      $('#alloc-stats').innerHTML = '<table class="ind-table"><tr><th class="l"></th><th>年化</th><th>夏普</th><th>最大回撤</th></tr>' +
+        '</td><td>' + fmt(d.sharpe, 2) + '</td><td>' + fmtSigned(d.mdd, 1, '%') + '</td><td>' + (d.vol == null ? '—' : fmt(d.vol, 1) + '%') + '</td></tr>';
+      $('#alloc-stats').innerHTML = '<table class="ind-table stats-tbl"><tr><th class="l"></th><th>年化</th><th>夏普</th><th>最大回撤</th><th>年化波动</th></tr>' +
         row('本建议（A股空仓转短融）', st.gated) + row('满仓轮动', st.strategy) +
         row('7 指数等权', st.equal_weight) + row('沪深300', st.hs300) + '</table>' +
         '<div class="bench">排序有效性 rank IC ' + A.rank_ic + '（近 2 年 ' + A.rank_ic_recent + '）· 年化换手 ' + A.turnover +
@@ -1736,7 +2253,7 @@
         series.push({ name: '实盘模拟', type: 'line', data: paperData, showSymbol: true, symbolSize: 4,
           lineStyle: { width: 3.2, color: '#D23B3B' }, itemStyle: { color: '#D23B3B' },
           emphasis: { disabled: true },
-          markLine: { silent: true, symbol: 'none', label: { show: true, formatter: '实盘起点', position: 'insideEndTop', color: '#D23B3B', fontSize: 10 },
+          markLine: { silent: true, symbol: 'none', label: { show: true, formatter: '实盘起点', position: 'insideEndTop', rotate: 0, align: 'right', distance: 6, color: '#D23B3B', fontSize: 10 },
             lineStyle: { color: '#D23B3B', type: 'dashed', width: 1 },
             data: [{ xAxis: xdates.length - pts.length - 1 }] } });
         sel['实盘模拟'] = true;

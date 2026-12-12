@@ -750,7 +750,15 @@ footer.foot { border-top: 1px solid var(--line); padding: 34px 0 48px; font-size
 .eds-head h3 { margin: 0; font-family: var(--display); font-size: 24px; font-weight: 700; letter-spacing: -.01em; }
 .eds-head .meta { font-size: 13px; color: var(--faint); font-variant-numeric: tabular-nums; }
 .eds-sub { font-size: 12.5px; color: var(--muted); font-weight: 600; margin: 30px 0 6px; padding-top: 22px; border-top: 1px solid var(--line); }
-.bt-split { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 48px; align-items: start; }
+.bt-split { display: grid; grid-template-columns: minmax(500px, 1.12fr) minmax(0, 1fr); gap: 36px; align-items: start; }
+.stats-tbl { table-layout: fixed; }
+.stats-tbl th:first-child { width: 34%; }
+.stats-tbl th:nth-child(n+2) { width: 16.5%; }
+#opt-s-perf .bt-split { grid-template-columns: minmax(660px, 1.45fr) minmax(0, 1fr); }
+#opt-stats .stats-tbl th:first-child { width: 25%; }
+#opt-stats .stats-tbl th:nth-child(3) { width: 19%; }
+#opt-stats .stats-tbl th:nth-child(n+2):not(:nth-child(3)) { width: 11.2%; }
+.stats-tbl td, .stats-tbl th { padding: 10px 8px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bt-split .ind-table { margin-top: 4px; }
 #bt-stats .bench, #alloc-stats .bench { font-size: 12.5px; color: var(--muted); margin-top: 10px; }
 
@@ -845,3 +853,17 @@ footer.foot { border-top: 1px solid var(--line); padding: 34px 0 48px; font-size
 
 /* 分位条数值 + 方向注解：不换行 */
 .gauge-row .gv { white-space: nowrap; min-width: 84px; text-align: right; }
+
+/* ---------- 移动端修复（2026-12-12 QA）---------- */
+/* 分位条：末列改为按内容宽度，避免 48px 容器装不下「偏高/偏低」 */
+.gauge-row { grid-template-columns: 200px minmax(0, 1fr) max-content; }
+/* 期权页宽表：允许横向滚动，不再撑破页面 */
+#opt-stats, #opt-pp-trades { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+@media (max-width: 720px) {
+  .gauge-row { grid-template-columns: 96px minmax(0, 1fr) max-content; gap: 9px; }
+  .gauge-row .gk { font-size: 12px; }
+  .gauge-row .gv { min-width: 0; font-size: 12px; }
+}
+#opt-stats, #opt-pp-trades { min-width: 0; }
+.bt-split > * { min-width: 0; }
+@media (max-width: 720px) { .bt-split { grid-template-columns: 1fr !important; gap: 18px !important; } }

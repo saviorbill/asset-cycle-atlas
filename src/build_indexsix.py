@@ -182,7 +182,7 @@ def main():
     env["amount_mv"] = dict(name="成交额 / 总市值", value=round(float(am_ratio.iloc[-1]) * 100, 2),
                             pct=None if pd.isna(pct100(am_ratio).iloc[-1]) else round(float(pct100(am_ratio).iloc[-1])))
     conc = mw["concentration_top5"]
-    env["conc"] = dict(name="成交集中度 Top5", value=round(float(conc.iloc[-1]) * 100, 1),
+    env["conc"] = dict(name="成交集中度 前 5 名", value=round(float(conc.iloc[-1]) * 100, 1),
                        pct=None if pd.isna(pct100(conc).iloc[-1]) else round(float(pct100(conc).iloc[-1])))
 
     # 挑战者：成交集中度变化、成交额/市值变化、低价股占比

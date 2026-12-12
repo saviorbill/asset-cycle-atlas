@@ -8,7 +8,7 @@
 <meta http-equiv="Expires" content="0" />
 <title>Where are we? · 金融资产周期复盘</title>
 <link rel="preload" href="fonts/noto-serif-sc.woff2" as="font" type="font/woff2" crossorigin />
-<link rel="stylesheet" href="style.css?v=202612101005" />
+<link rel="stylesheet" href="style.css?v=202612122340" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%230E2A47'/%3E%3Cpath d='M9 27 L16 18 L22 22 L31 11' stroke='%23B08D57' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='31' cy='11' r='2.4' fill='%23B08D57'/%3E%3C/svg%3E" />
 </head>
 <body>
@@ -48,7 +48,8 @@
           <a href="#a-share/alloc">指数策略</a>
           <span class="menu-off">板块策略 <em>未上线</em></span>
           <span class="menu-off">个股策略 <em>未上线</em></span>
-          <span class="menu-off">CTA策略 <em>未上线</em></span>
+          <a href="#cta">CTA策略</a>
+          <a href="#option">边缘策略</a>
         </div>
       </div>
     </nav>
@@ -107,7 +108,7 @@
   <div class="wrap" style="margin-top:-6px;text-align:center;position:relative;z-index:5">
     <div style="display:inline-flex;gap:14px">
       <button class="doc-btn" id="corr-btn" type="button" style="float:none;display:inline-block">资产相关性 ＋</button>
-      <button class="doc-btn" id="ret-btn" type="button" style="float:none;display:inline-block">资产回报率 ＋</button>
+      <button class="doc-btn" id="ret-btn" type="button" style="float:none;display:inline-block">收益与风险 ＋</button>
     </div>
     <div id="corr-doc" hidden style="margin-top:16px;text-align:left">
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:22px">
@@ -123,17 +124,18 @@
       <div class="eds-foot" id="corr-note" style="text-align:left"></div>
     </div>
     <div id="ret-doc" hidden style="margin-top:16px;text-align:left">
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:22px">
-        <div style="position:relative">
-          <div id="ret-heat1" class="chart" style="height:520px"></div>
-          <div id="ret-flags1" style="position:absolute;inset:0;pointer-events:none"></div>
-        </div>
-        <div style="position:relative">
-          <div id="ret-heat10" class="chart" style="height:520px"></div>
-          <div id="ret-flags10" style="position:absolute;inset:0;pointer-events:none"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:12px">
+        <div id="rr-title" style="font-size:13px;font-weight:700;color:var(--ink)">各资产收益与风险统计</div>
+        <div class="seg ph-win" id="rr-tabs">
+          <button type="button" class="seg-btn on" data-rr="ytd">YTD</button>
+          <button type="button" class="seg-btn" data-rr="y1">1Y</button>
+          <button type="button" class="seg-btn" data-rr="y3">3Y</button>
+          <button type="button" class="seg-btn" data-rr="y5">5Y</button>
+          <button type="button" class="seg-btn" data-rr="y10">10Y</button>
         </div>
       </div>
-      <div class="eds-foot" id="ret-note" style="text-align:left"></div>
+      <div id="rr-table" style="overflow-x:auto"></div>
+      <div class="eds-foot" id="rr-note" style="text-align:left"></div>
     </div>
   </div>
 
@@ -355,7 +357,7 @@
             <div class="eds-foot" id="ph-lag"></div>
           <div class="ph-sub-t" style="margin-top:26px">各指标当前的历史分位（近 10 年）</div>
             <div id="ph-gauges"></div>
-            <div class="gauge-hint">分位 = 现在处在近 10 年的什么位置（0% = 历史最低，100% = 历史最高）。<b>估值</b>越高越贵、<b>动量</b>越高越强、<b>成交热度</b>越高越热、<b>杠杆</b>越高越激进。</div>
+            <div class="gauge-hint">分位 = 现在处在近 10 年的什么位置（0% = 历史最低，100% = 历史最高）；偏高（≥70%）与偏低（≤30%）为历史极端区。<b>估值</b>越高越贵、<b>动量</b>越高越强、<b>成交热度</b>越高越热、<b>杠杆</b>越高越激进。</div>
             <button class="doc-btn" id="ph-gbtn" type="button" style="margin-top:14px">各指标历史走势 ＋</button>
           </div>
         </section>
@@ -462,7 +464,7 @@
           </div>
 
           <section class="eds-sec" id="s-hold">
-            <div class="eds-head"><h3>持仓与调仓</h3><span class="meta">Top2 等权 · 跌出前 4 名才换仓</span></div>
+            <div class="eds-head"><h3>持仓与调仓</h3><span class="meta">前 2 名 等权 · 跌出前 4 名才换仓</span></div>
             <div class="eds-sub" style="border-top:0;padding-top:0;margin-top:0">当前资产评分与选择</div>
             <div class="arank" id="alloc-rank"></div>
             <div class="eds-sub">回测中每周实际持有的两只（近 2 年）</div>
@@ -520,6 +522,7 @@
     </div>
   </div>
 
+
   <!-- 历史牛熊 -->
   <div class="wrap" id="a-cycle" hidden style="padding-bottom:70px">
     <div class="panel">
@@ -534,6 +537,180 @@
 </section>
 
 <!-- ================= 美股 ================= -->
+  <!-- ===== CTA 策略（复用指数策略布局模板） ===== -->
+  <section id="view-cta" hidden>
+    <div class="wrap" style="padding-bottom:70px">
+      <section class="eds-hero" id="cta-top" style="padding:38px 0 22px">
+        <div class="eds-hero-l">
+          <div class="kicker">CTA · 商品期货趋势跟踪</div>
+          <div class="eds-verdict" id="cta-act" style="font-size:44px">—</div>
+          <div class="wbar" id="cta-wbar"></div>
+        </div>
+        <div class="eds-hero-r" style="display:flex;flex-direction:column;justify-content:center;gap:14px">
+          <div id="cta-signal" style="font-size:19px;font-weight:600;color:var(--ink);line-height:1.5">—</div>
+          <div class="eds-hero-sub" id="cta-risk"></div>
+          <div class="eds-hero-sub">组合整体运作：20 日/10 日、55 日/20 日、120 日/60 日三组通道投票，基差同向满仓、反向半仓，单板块敞口不超过 1/3</div>
+        </div>
+      </section>
+      <div id="cta-metrics"></div>
+
+      <section class="eds-sec" id="cta-s-perf">
+        <div class="eds-head"><h3>业绩：回测与实盘</h3><span class="meta">统计 2012 年起（净值图仅显示近 10 年，与轮动叠加同口径）· 双边万四已扣 · 实盘模拟自 2026-12 起（粗线）· 图例可开关对照</span></div>
+        <div id="cta-pp-strip" style="margin:2px 0 10px"></div>
+        <div id="cta-nav" class="chart" style="height:320px"></div>
+        <div id="cta-dd" class="chart" style="height:110px"></div>
+        <div class="bt-split" style="margin-top:18px">
+          <div id="cta-stats"></div>
+          <div class="eds-foot" id="cta-note" style="margin-top:4px"></div>
+        </div>
+        <button class="doc-btn" id="cta-ppbtn" type="button" style="margin-top:12px">实盘持仓记录 ＋</button>
+        <div id="cta-ppdoc" hidden style="margin-top:12px">
+          <div id="cta-pp-trades"></div>
+          <div class="eds-foot" id="cta-pp-note"></div>
+        </div>
+      </section>
+
+      <section class="eds-sec" id="cta-s-how">
+        <div class="eds-head"><h3>策略怎么工作 · 多周期趋势与风控</h3><span class="meta">三通道投票定方向（≥2 同向），基差与板块预算定仓位</span></div>
+        <div class="bt-split" style="grid-template-columns:300px minmax(0,1fr)">
+          <div>
+            <div class="hrow"><span>组合目标波动</span><b id="cta-tvol">15%</b></div>
+            <div class="hrow"><span>当前总敞口</span><b id="cta-gross">—</b></div>
+            <div class="hrow"><span>在持品种数</span><b id="cta-npos">—</b></div>
+            <div class="eds-foot" id="cta-hline"></div>
+            <button class="doc-btn" id="cta-doc-btn" type="button">规则说明 ＋</button>
+          </div>
+          <div id="cta-exposure" class="chart" style="height:360px"></div>
+        </div>
+      </section>
+
+      <div class="eds-doc" id="cta-doc" hidden>
+        <div class="doc-params">
+          <div class="dp"><b>多周期通道</b>20/10、55/20、120/60 三组唐奇安通道投票；至少 2 组同向才开仓，3 组一致满仓单位，2 组一致半单位；全部转弱即平仓。</div>
+          <div class="dp"><b>趋势效率过滤</b>120 日趋势效率比 ER = |净涨跌| / 路径总长，低于 0.08 视为震荡市，不开新仓。</div>
+          <div class="dp"><b>基差复合</b>主力与次近月合约年化基差：贴水与趋势同向满仓，升水反向半仓，规避换月损耗。</div>
+          <div class="dp"><b>组合风控</b>单单位风险 1% ATR（名义本金≤25% 权益），单板块敞口≤1/3，组合按 15% 目标波动缩放，总敞口≤3.5 倍。</div>
+        </div>
+      </div>
+
+      <section class="eds-sec" id="cta-s-hold">
+        <div class="eds-head"><h3>持仓与调仓</h3><span class="meta">25 个商品期货品种 · 多空双向 · 每周五收盘更新</span></div>
+        <div class="eds-sub" style="border-top:0;padding-top:0;margin-top:0">当前品种信号与组合权重</div>
+        <div class="arank" id="cta-rank"></div>
+        <div class="seg ph-win" id="cta-tabs" style="margin-top:24px">
+          <button class="seg-btn on" data-ctatab="contrib">板块风险敞口</button>
+          <button class="seg-btn" data-ctatab="switches">近期换向</button>
+          <button class="seg-btn" data-ctatab="yearly">分年度收益</button>
+        </div>
+        <div id="ctat-contrib" style="margin-top:16px"><div id="cta-contrib"></div></div>
+        <div id="ctat-switches" hidden style="margin-top:16px"><div id="cta-switches"></div></div>
+        <div id="ctat-yearly" hidden style="margin-top:16px"><div id="cta-yearly"></div></div>
+      </section>
+
+      <section class="eds-sec" id="cta-s-res">
+        <div class="eds-head"><h3>研究支撑</h3><span class="meta">品种池 · 多策略组合</span></div>
+        <div class="rs-btns">
+          <button class="doc-btn" id="cta-scrbtn" type="button">品种池趋势筛选 ＋</button>
+        </div>
+        <div id="cta-scrdoc" hidden style="margin-top:16px"><div id="cta-scr-table"></div><div class="eds-foot">筛选规则（近 3 年窗口）：120 日趋势效率比 ER ≥ 0.09、10 日假突破率 ≤ 50%、ATR ≥ 1%、上市满 1 年。策略内 ER 过滤阈值 0.08。</div></div>
+      </section>
+
+      <section class="eds-sec" id="cta-s-doc">
+        <div class="eds-head"><h3>策略说明与局限</h3></div>
+        <button class="doc-btn" id="cta-mbtn" type="button">规则、成本与已知局限 ＋</button>
+        <div id="cta-mdoc" hidden style="margin-top:16px"><div class="eds-foot" id="cta-method" style="margin-top:0"></div></div>
+      </section>
+    </div>
+  </section>
+
+  <section id="view-option" hidden>
+    <div class="wrap" style="padding-bottom:70px">
+      <section class="eds-hero" id="opt-top" style="padding:38px 0 22px">
+        <div class="eds-hero-l">
+          <div class="kicker">EDGE STRATEGY · 股指期权边缘策略</div>
+          <div class="eds-verdict" id="opt-act" style="font-size:44px">—</div>
+          <div class="wbar" id="opt-wbar"></div>
+        </div>
+        <div class="eds-hero-r" style="display:flex;flex-direction:column;justify-content:center;gap:14px">
+          <div id="opt-signal" style="font-size:19px;font-weight:600;color:var(--ink);line-height:1.5">—</div>
+          <div class="eds-hero-sub" id="opt-risk"></div>
+          <div class="eds-hero-sub">一种策略，三种触发：① 5 日急跌 ≤−6% 博 3 天反抽（5% 仓）；② 20 日急跌 ≤−12% 且分位 ≤50% 错杀修复 9 天（5% 仓）；③ 一年分位 ≤5% 且 20 日跌 ≥5% 低虚值埋伏 9 天（1% 仓）</div>
+        </div>
+      </section>
+      <div id="opt-metrics"></div>
+
+      <section class="eds-sec" id="opt-s-perf">
+        <div class="eds-head"><h3>业绩：回测与模拟盘</h3><span class="meta">固定金额下注、不滚复利 · 信号次日结算价成交 · 已扣成本</span></div>
+        <div id="opt-pp-strip" style="margin:2px 0 10px"></div>
+        <div id="opt-nav" class="chart" style="height:320px"></div>
+        <div id="opt-dd" class="chart" style="height:110px"></div>
+        <div class="bt-split" style="margin-top:18px">
+          <div id="opt-stats"></div>
+          <div class="eds-foot" id="opt-note" style="margin-top:4px"></div>
+        </div>
+        <button class="doc-btn" id="opt-ppbtn" type="button" style="margin-top:12px">持仓与待执行指令 ＋</button>
+        <div id="opt-ppdoc" hidden style="margin-top:12px">
+          <div id="opt-pp-trades"></div>
+          <div class="eds-foot" id="opt-pp-note"></div>
+        </div>
+      </section>
+
+      <section class="eds-sec" id="opt-s-map">
+        <div class="eds-head"><h3>中证1000 信号买卖点 · 每一次下注位置</h3><span class="meta">淡蓝底 = 分位≤5% 埋伏区 · ▲ 触发一买 · ■ 触发二买 · ◆ 触发三买 · ● 平仓(红赚绿亏)</span></div>
+        <div id="opt-idx-chart" class="chart" style="height:400px"></div>
+        <div class="eds-foot" id="opt-idx-note"></div>
+      </section>
+
+      <section class="eds-sec" id="opt-s-how">
+        <div class="eds-head"><h3>策略怎么工作 · 单笔盈亏分布</h3><span class="meta">左侧埋伏、右侧不追 · 绝大部分交易小亏或微赚，极少数交易贡献主要利润</span></div>
+        <div class="bt-split" style="grid-template-columns:300px minmax(0,1fr)">
+          <div>
+            <div class="hrow"><span>触发一 · 短线反弹</span><b>5% / 次</b></div>
+            <div class="hrow"><span>触发二 · 错杀修复</span><b>5% / 次</b></div>
+            <div class="hrow"><span>触发三 · 底部埋伏</span><b>1% / 次</b></div>
+            <div class="hrow"><span>在持期权仓数</span><b id="opt-npos">—</b></div>
+            <div class="eds-foot" id="opt-hline">固定金额下注：单笔最大权利金 2.5 万元（触发一/二）/ 5,000 元（触发三），盈利抽走不复利，避免后期单笔亏损放大。</div>
+            <button class="doc-btn" id="opt-doc-btn" type="button">规则说明 ＋</button>
+          </div>
+          <div id="opt-pnl-dist" class="chart" style="height:360px"></div>
+        </div>
+      </section>
+
+      <div class="eds-doc" id="opt-doc" hidden>
+        <div class="doc-params">
+          <div class="dp"><b>触发一 · 短线急跌反弹</b>中证1000 近 5 日跌幅 ≤−6% 时，次日直接买 15–45 天期、3% 虚值 Call，固定持有 3 个交易日平仓（每次 5% 权利金）。样本外 ML 验证 3 日反抽 AUC 0.738。</div>
+          <div class="dp"><b>触发二 · 急跌错杀修复</b>中证1000 近 20 日跌幅 ≤−12% 且 250 日分位 ≤50% 时，次日直接买 15–45 天期、5% 虚值 Call，固定持有 9 个交易日平仓（每次 5% 权利金）。覆盖 2025-04 关税、2024-02 小盘危机等平台期/深跌错杀。</div>
+          <div class="dp"><b>触发三 · 底部低虚值埋伏</b>中证1000 250 日价格分位 ≤5% 且 20 日跌幅 ≥5% 时，次日直接买 15–45 天期、5% 虚值 Call，固定持有 9 个交易日平仓（每次 1% 权利金）。</div>
+          <div class="dp"><b>为什么用 5% 低虚值而非 15% 高虚值</b>真实回测与 22 年合成检验一致表明：15% 以上高虚值 99% 利润依赖 2024-09 单次政策行情，剔除后几乎零收益；5% 低虚值在日常底部反弹（+10%~18%）中胜率与盈亏比更稳。</div>
+          <div class="dp"><b>高位回避红线</b>当 250 日价格分位 ≥85% 且近 60 日涨幅 ≥30% 时（牛市顶部巨震区），屏蔽所有新开仓信号，不接 2007-05-30、2015-06-19 式主跌段第一刀。</div>
+          <div class="dp"><b>为什么持有 9 天、不能长拿</b>22 年统计显示底部大涨起爆集中在第 5~10 个交易日；中证1000 底部大涨呈脉冲式，60–100 天合约拿到期前 15 天会把固定 20 天的利润全部回吐（+52 万 → −2.9 万）。</div>
+        </div>
+      </div>
+
+      <section class="eds-sec" id="opt-s-hold">
+        <div class="eds-head"><h3>信号监控与成交明细</h3><span class="meta">每日收盘扫描 · 不追涨、不等右侧确认</span></div>
+        <div class="seg ph-win" id="opt-tabs" style="margin-top:6px">
+          <button class="seg-btn on" data-optab="monitor">当前信号监控</button>
+          <button class="seg-btn" data-optab="contracts">合约对比（价位×期限）</button>
+          <button class="seg-btn" data-optab="yearly">分年度收益</button>
+          <button class="seg-btn" data-optab="trades">逐笔成交明细</button>
+        </div>
+        <div id="optt-monitor" style="margin-top:16px"><div id="opt-monitor"></div></div>
+        <div id="optt-contracts" hidden style="margin-top:16px"><div id="opt-contracts"></div></div>
+        <div id="optt-yearly" hidden style="margin-top:16px"><div id="opt-yearly"></div></div>
+        <div id="optt-trades" hidden style="margin-top:16px"><div id="opt-trades"></div></div>
+      </section>
+
+      <section class="eds-sec" id="opt-s-doc">
+        <div class="eds-head"><h3>策略说明与局限</h3><span class="meta">22 年指数大样本：底部暴涨的发生频率与触发边界</span></div>
+        <div class="eds-sub" style="border-top:0;padding-top:0;margin-top:0">三大指数历史“9·24 式暴涨”出现次数（2004/2005 ～ 2026-12-10，40 日冷却去重）</div>
+        <div id="opt-surge924"></div>
+        <button class="doc-btn" id="opt-mbtn" type="button" style="margin-top:16px">规则、成本与已知局限 ＋</button>
+        <div id="opt-mdoc" hidden style="margin-top:16px"><div class="eds-foot" id="opt-method" style="margin-top:0"></div></div>
+      </section>
+    </div>
+  </section>
+
 <section id="view-us" hidden>
   <div class="wrap page-head">
     <div><div class="kicker">US Equities</div><h2 class="h2">美股</h2></div>
@@ -595,7 +772,7 @@
       <div id="gold-gdoc" hidden style="margin-top:16px"></div>
       <div class="eds-sub" style="margin-top:22px">完整历史 · 金银叠加 · 关键事件（1971 年 8 月 = 100）</div>
       <div id="gold-full" class="chart" style="height:330px"></div>
-      <div id="gold-evlist"></div>
+      
       <div class="eds-sub" style="margin-top:22px">历史走势对比 · 海外投行一致划分（左：历轮熊市与调整；右：相似形态后续）</div>
       <div class="bt-split" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
         <div id="gold-hist" class="chart" style="height:270px"></div>
@@ -633,7 +810,7 @@
       <div id="silver-gdoc" hidden style="margin-top:16px"></div>
       <div class="eds-sub" style="margin-top:22px">完整历史 · 金银叠加 · 关键事件（1971 年 8 月 = 100）</div>
       <div id="silver-full" class="chart" style="height:330px"></div>
-      <div id="silver-evlist"></div>
+      
       <div class="eds-sub" style="margin-top:22px">历史走势对比 · 海外投行一致划分（左：历轮熊市与调整；右：相似形态后续）</div>
       <div class="bt-split" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
         <div id="silver-hist" class="chart" style="height:270px"></div>
@@ -690,20 +867,22 @@
 <script src="echarts.min.js"></script>
 <script src="data-overlay.js?v=2026120402"></script>
 <script src="corr.js?v=202612101002"></script>
-<script src="ret.js?v=202612101002"></script>
-<script src="home.js?v=202612101341"></script>
-<script src="btc.js?v=202612091626"></script>
+<script src="riskret.js?v=2026121201"></script>
+<script src="home.js?v=202612122316"></script>
+<script src="btc.js?v=202612121650"></script>
 <script src="regime_ic.js?v=2026120301"></script>
-<script src="factorlab.js?v=2026120304"></script>
-<script src="sixdim.js?v=2026120402"></script>
-<script src="alloc.js?v=2026120701"></script>
-<script src="ptl.js?v=2026120303"></script>
+<script src="factorlab.js?v=202612101007"></script>
+<script src="sixdim.js?v=2026121102"></script>
+<script src="cta.js?v=2026121111"></script>
+  <script src="alloc.js?v=2026121110"></script>
+<script src="option.js?v=2026121209"></script>
+<script src="ptl.js?v=2026121102"></script>
 <script src="phase.js?v=2026120402"></script>
-<script src="global.js?v=2026120301"></script>
+<script src="global.js?v=2026121109"></script>
 <script src="gold.js?v=2026120701"></script>
 <script src="silver.js?v=2026120701"></script>
-<script src="paper.js?v=2026120702"></script>
+<script src="paper.js?v=2026121102"></script>
 <script src="astate.js?v=2026120101"></script>
-<script src="app.js?v=202612101006"></script>
+<script src="app.js?v=202612122355"></script>
 </body>
 </html>

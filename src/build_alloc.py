@@ -3,7 +3,7 @@
 
 设计原则：
 - 截面问题，不做单指数时序预测：每周对 8 个指数按 4 个特征打截面 z 分，
-  等权合成配置分，选 Top2 等权持有；
+  等权合成配置分，选 前 2 名 等权持有；
 - 特征与方向全部来自先验理论（动量/估值/位置/波动），不拟合任何参数，
   因此整条回测路径无样本内成分；信号滞后 1 周，含双边万五成本敏感性；
 - 闸门联动：沪深300 快频分 ≥0 满仓权益、-0.5~0 减半、<-0.5 清零（L1 决定做多少，L2 决定买什么）。
@@ -26,6 +26,8 @@ OUT = os.path.join(ROOT, "web", "alloc.js")
 
 EQ = ["沪深300", "上证50", "创业板指", "科创50", "中证500", "中证1000", "中证2000"]
 ALT = {"黄金ETF": "518880.SH", "国债ETF": "511260.SH", "纳指ETF": "513100.SH"}
+# 商品期货 ETF（2019-12 上市起纳入统一池，无 PE 自动按其余三特征打分；WAW_ALLOC_CMDTY=0 可回退 11 资产池）
+CMDTY_ETF = {"豆粕ETF": "159985.SZ", "有色ETF": "159980.SZ", "能化ETF": "159981.SZ"}
 # 大类资产：黄金 + 10 年国债 + 纳指（唯一低相关海外权益；标普/白银经评估增量为负或为零，见 AGENTS.md）
 CASH_CODE = "511360.SH"   # 短融ETF：空仓信号清出的股票仓位的现金替代（不进打分池，避免零波动霸榜）
 UNIVERSE = EQ + list(ALT)
@@ -85,6 +87,12 @@ def main():
     sv = pd.read_csv(os.path.join(APP_DATA, "silver_daily.csv"), parse_dates=["date"]).set_index("date")["close"]
     cols["白银"] = pd.to_numeric(sv, errors="coerce").resample("W-FRI").last().reindex(wd).ffill()
     UNIVERSE = UNIVERSE + ["白银"]
+    if os.environ.get("WAW_ALLOC_CMDTY", "0") == "1":
+        for n, code in CMDTY_ETF.items():
+            g = etf[etf.ts_code == code].drop_duplicates("trade_date").sort_values("trade_date")
+            r = g.set_index("trade_date")["pct_chg"].astype(float) / 100
+            cols[n] = (1 + r.fillna(0)).cumprod().resample("W-FRI").last().reindex(wd).ffill()
+        UNIVERSE = UNIVERSE + list(CMDTY_ETF)
     pw = pd.DataFrame(cols)
     ret = pw.pct_change()
 
@@ -326,7 +334,7 @@ def main():
                     / (1 + port_gated).cumprod().reindex(tail).iloc[0] - 1)]
                    if port_gated is not None else None),
             yearly=yearly),
-        method="11 资产（7 股指 + 黄金 + 10年国债 + 纳指 + 白银现货）· 52 周相对强度 + PE 分位（仅股指）+ 距高点 + 低波 · Top2 各半仓 · 跌出前 4 才换仓 · 周度评分 <0 时股票换短融 · 双边万五已扣。",
+        method=("%d 资产（7 股指 + 黄金 + 10年国债 + 纳指 + 白银现货）·" % len(UNIVERSE) + "52 周相对强度 + PE 分位（仅股指）+ 距高点 + 低波 · 前 2 名 各半仓 · 跌出前 4 才换仓 · 评分 ≥0 满仓权益、−0.5~0 减半、<−0.5 清零（清出部分换短融）· 双边万五已扣。"),
     )
 
     def clean(o):
@@ -350,10 +358,10 @@ def main():
 
     st, be, b3 = perf(port_net), perf(bench_eq), perf(bench300)
     print("rank IC 全样本 %.3f ｜ 近 2 年 %.3f ｜ 年化换手 %.1f 倍" % (rank_ic, rank_ic_recent, payload["turnover"]))
-    print("Top2 组合：年化 %+.1f%% 夏普 %.2f 回撤 %.1f%%" % (st["cagr"], st["sharpe"], st["mdd"]))
+    print("前 2 名 组合：年化 %+.1f%% 夏普 %.2f 回撤 %.1f%%" % (st["cagr"], st["sharpe"], st["mdd"]))
     if port_gated is not None:
         gt = perf(port_gated)
-        print("Top2×闸门：年化 %+.1f%% 夏普 %.2f 回撤 %.1f%%" % (gt["cagr"], gt["sharpe"], gt["mdd"]))
+        print("前 2 名×闸门：年化 %+.1f%% 夏普 %.2f 回撤 %.1f%%" % (gt["cagr"], gt["sharpe"], gt["mdd"]))
     print("8 指数等权：年化 %+.1f%% 夏普 %.2f 回撤 %.1f%%" % (be["cagr"], be["sharpe"], be["mdd"]))
     print("沪深300：  年化 %+.1f%% 夏普 %.2f 回撤 %.1f%%" % (b3["cagr"], b3["sharpe"], b3["mdd"]))
     print("当前 Top%d：%s" % (TOP_N, "、".join(r["name"] for r in ranking if r["pick"])))

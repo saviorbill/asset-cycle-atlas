@@ -589,18 +589,22 @@ def update_opt(pro):
     year = datetime.now().year
     fp = os.path.join(OPT_DIR, "opt_daily_%d.parquet" % year)
     old = pd.read_parquet(fp) if os.path.exists(fp) else None
-    last = pd.Timestamp(str(old["trade_date"].max())) if old is not None else \
-        pd.Timestamp("%d0101" % year) - pd.Timedelta(days=1)
+    last = pd.Timestamp("%d0101" % year) - pd.Timedelta(days=1)
+    if old is not None:
+        old["trade_date"] = old["trade_date"].astype(str)
+        last = pd.Timestamp(str(old["trade_date"].max()))
+        cffex = old[old["exchange"] == "CFFEX"]
+        if len(cffex):
+            last = min(last, pd.Timestamp(str(cffex["trade_date"].max())))
     dates = missing_dates(pro, last)
     if not dates:
         print("期权日线已是最新")
         return
     frames = []
     for d in dates:
-        df = call(pro, "opt_daily", trade_date=d)
-        if df is not None and len(df):
-            df = df[df["exchange"].isin(OPT_EXCH)]
-            if len(df):
+        for ex in sorted(OPT_EXCH):
+            df = call(pro, "opt_daily", trade_date=d, exchange=ex)
+            if df is not None and len(df):
                 frames.append(df)
     if not frames:
         print("期权日线：接口无新数据（可能当日未发布）")

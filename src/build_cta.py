@@ -1,0 +1,302 @@
+# -*- coding: utf-8 -*-
+"""CTA 策略数据构建（前 8 名 精简版）→ web/cta.js
+
+策略：20 日/10 日、55 日/20 日、120 日/60 日三组通道投票 · 120 日趋势效率比≥0.08 · 基差复合 · 周五按综合分优选 前 8 名（单板块≤2，
+缓冲带+8）· 板块风险预算 · 组合目标波动 15%。
+模拟盘：周五收盘生成目标仓位 → 下周一开盘价成交（应用数据/cta_paper_state.json 逐周结算）。
+"""
+import json
+import os
+import re
+import sys
+
+import numpy as np
+import pandas as pd
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "src"))
+from config import DATA_DIR, APP_DATA  # noqa: E402
+from exp_cta_enhance import load_continuous, load_carry_panel, WINDOWS  # noqa: E402
+from exp_turtle_improved import donchian_state  # noqa: E402
+from exp_turtle_cta import run_turtle, perf, COST  # noqa: E402
+
+OUT = os.path.join(ROOT, "web", "cta.js")
+STATE_FP = os.path.join(APP_DATA, "cta_paper_state.json")
+TARGET_VOL = 0.15
+TOP_K = 8
+PER_SECTOR = 2
+BUFFER = 8
+VERSION = "top8_v1"
+
+
+def next_monday(d):
+    return (d + pd.Timedelta(days=(7 - d.dayofweek) % 7)).strftime("%Y-%m-%d")
+
+
+def compute_cta(data, carry, target_vol=TARGET_VOL):
+    cal = pd.DatetimeIndex(sorted(set().union(*[set(d.index) for d in data.values()])))
+    cal = cal[(cal >= "2011-06-01") & (cal <= "2026-11-30")]
+    rets = pd.DataFrame(0.0, index=cal, columns=data.keys())
+    signed_units = pd.DataFrame(0.0, index=cal, columns=data.keys())
+    raw_w = pd.DataFrame(0.0, index=cal, columns=data.keys())
+    scores = pd.DataFrame(0.0, index=cal, columns=data.keys())
+    traded = pd.DataFrame(False, index=cal, columns=data.keys())
+    sec_map = {k: k.split("_")[0] for k in data}
+    sig_rows = []
+    latest_day = max(df.index.max() for df in data.values())
+
+    for k, df in data.items():
+        ens = sum(donchian_state(df, wi, wo) for wi, wo in WINDOWS)
+        conv = (ens / 3.0).where((ens / 3.0).abs() >= 0.5, 0.0)
+        er120 = df.a_close.diff(120).abs() / df.a_close.diff().abs().rolling(120).sum()
+        unit_frac = (0.01 / df.atr_pct.fillna(0.02)).clip(upper=0.25)
+        u = (conv.abs() * unit_frac).clip(upper=1.0)
+        ok = er120 >= 0.08
+        prev_sign = np.sign(u.shift(1).fillna(0))
+        u = u.where(ok | (np.sign(u) == prev_sign), 0.0)
+        sym = k.split("_", 1)[1]
+        cy = carry.get(sym, pd.Series(dtype=float)).reindex(df.index).ffill() if sym in carry else pd.Series(np.nan, index=df.index)
+        same_dir = (np.sign(cy) == np.sign(conv)) | (cy.abs() < 0.01)
+        u = u.where(same_dir, u * 0.5)
+        signed_units[k] = (np.sign(conv) * u).shift(1).reindex(cal).ffill().fillna(0.0)
+        raw_w[k] = u.abs().reindex(cal).ffill().fillna(0.0)
+        scores[k] = (conv.abs() * er120.fillna(0).clip(lower=0) * same_dir.map({True: 1.2, False: 0.8})).shift(1).fillna(0.0)
+        traded[k] = pd.Series(cal.isin(df.index), index=cal)
+        c_last = float(conv.iloc[-1])
+        u_last = float(u.iloc[-1])
+        dir_s = "多" if c_last > 0 else ("空" if c_last < 0 else "空仓")
+        if u_last == 0 and c_last != 0:
+            dir_s = "观察"
+        sig_rows.append(dict(sym=sym, sector=sec_map[k], dir=dir_s, votes=int(abs(ens.iloc[-1])),
+                             base_weight=u_last, score=float(scores[k].iloc[-1]),
+                             atr=round(float(df.atr_pct.iloc[-1]) * 100, 2),
+                             er=round(float(er120.iloc[-1]), 3) if pd.notna(er120.iloc[-1]) else None,
+                             carry=round(float(cy.iloc[-1]) * 100, 1) if pd.notna(cy.iloc[-1]) else None,
+                             rank=None, in_pool=False, weight=0.0))
+
+    # 周五优选 Top K（单板块≤PER_SECTOR，已持有者缓冲带+BUFFER）
+    is_fri = cal.dayofweek == 4
+    for i in range(len(cal)):
+        if not is_fri[i] and i > 0:
+            keep = pd.Series([raw_w.iloc[i - 1][k] > 0 and signed_units.iloc[i][k] != 0 for k in data], index=data.keys())
+            scale = keep.astype(float)
+        else:
+            row, sc = raw_w.iloc[i], scores.iloc[i]
+            elig = sc[row > 0].sort_values(ascending=False)
+            prev_held = [k for k in data if raw_w.iloc[i - 1][k] > 0 and signed_units.iloc[i][k] != 0]
+            rank_pos = {k: r for r, k in enumerate(elig.index)}
+            chosen = [k for k in prev_held if k in rank_pos and rank_pos[k] < TOP_K + BUFFER][:TOP_K]
+            cnt = {}
+            for k in chosen:
+                cnt[sec_map[k]] = cnt.get(sec_map[k], 0) + 1
+            for k in elig.index:
+                if len(chosen) >= TOP_K:
+                    break
+                if k in chosen or signed_units.iloc[i][k] == 0:
+                    continue
+                s = sec_map[k]
+                if cnt.get(s, 0) >= PER_SECTOR:
+                    continue
+                chosen.append(k)
+                cnt[s] = cnt.get(s, 0) + 1
+            scale = pd.Series(0.0, index=data.keys())
+            scale.loc[chosen] = 1.0
+        if i == 0:
+            scale[:] = 0.0
+        signed_units.iloc[i] = signed_units.iloc[i] * scale
+        raw_w.iloc[i] = raw_w.iloc[i] * scale
+
+    sec_risk = pd.DataFrame(0.0, index=cal, columns=["金属", "黑色", "能化", "农产", "新能源"])
+    for k in data:
+        sec_risk[sec_map[k]] = sec_risk[sec_map[k]] + raw_w[k]
+    total_u = sec_risk.sum(axis=1).replace(0, np.nan)
+    sec_scale = sec_risk.copy()
+    for sc in sec_risk.columns:
+        excess = sec_risk[sc] > total_u / 3.0
+        sec_scale.loc[excess, sc] = (total_u[excess] / 3.0 / sec_risk.loc[excess, sc]).values
+    sec_scale = sec_scale.fillna(1.0)
+    for k in data:
+        sec = sec_map[k]
+        raw_w[k] = raw_w[k] * sec_scale[sec]
+        rets[k] = signed_units[k] * sec_scale[sec] * data[k].a_close.pct_change(fill_method=None).reindex(cal).fillna(0)
+
+    gross = raw_w.sum(axis=1)
+    scale_cap = np.where(gross > 3.5, 3.5 / gross.replace(0, np.nan), 1.0)
+    port_raw = (rets.mul(scale_cap, axis=0)).sum(axis=1)
+    rv = port_raw.ewm(halflife=20).std().shift(1) * np.sqrt(244)
+    vol_scale = (target_vol / rv.replace(0, np.nan)).clip(upper=2.5).fillna(1.0)
+    port_ret = port_raw * vol_scale
+    turnover = raw_w.diff().abs().where(traded, 0.0).sum(axis=1) * COST * vol_scale
+    daily_ret = port_ret - turnover + 0.015 / 244.0
+
+    # 当前周五截面：前 8 名 名单与权重
+    last_fri = cal[is_fri][-1]
+    chosen_last = [k for k in data if raw_w.loc[last_fri, k] > 0]
+    # 按综合分排序赋名次
+    chosen_sorted = sorted(chosen_last, key=lambda k: -scores.loc[last_fri, k])
+    last_vs = float(vol_scale.iloc[-1])
+    last_ss = {sec: float(sec_scale.iloc[-1][sec]) for sec in sec_scale.columns}
+    weights_now = {}
+    for r in sig_rows:
+        k = [kk for kk in data if kk.endswith(r["sym"])][0]
+        if k in chosen_sorted:
+            r["rank"] = chosen_sorted.index(k) + 1
+            r["in_pool"] = True
+            r["dir"] = "多" if signed_units.loc[last_fri, k] > 0 else "空"
+            r["weight"] = round(float(raw_w.loc[last_fri, k] * min(last_vs, 2.5)) * 100, 1)
+            weights_now[k] = float(r["weight"]) / 100.0 * (1 if r["dir"] == "多" else -1)
+        else:
+            r["weight"] = 0.0
+    return daily_ret, sig_rows, weights_now, latest_day
+
+
+def max_uw(nav):
+    uw = mx = 0
+    for v in (nav < nav.cummax()).values:
+        uw = uw + 1 if v else 0
+        mx = max(mx, uw)
+    return int(mx)
+
+
+def update_paper(data, weights_now, sig_rows, latest_day):
+    """周五出信号、下周一开盘成交的模拟盘。"""
+    old = json.loads(open(STATE_FP).read()) if os.path.exists(STATE_FP) else {}
+    if old.get("version") != VERSION:
+        old = dict(version=VERSION, nav=1.0, date=None, weights={}, history=[], pending=None, trades=[])
+    nav = float(old["nav"])
+    hist = old["history"]
+    pending = old.get("pending")
+    pos = old.get("weights", {})
+    last_d = pd.Timestamp(old["date"]) if old.get("date") else None
+    exec_d = next_monday(latest_day)
+
+    # 已有持仓：结算 last_d → latest_day
+    if pos and last_d is not None and latest_day > last_d:
+        ret_p = 0.0
+        for k, w in pos.items():
+            df = data[k]
+            p0, p1 = df.a_close.asof(last_d), df.a_close.asof(latest_day)
+            if np.isfinite(p0) and np.isfinite(p1) and p0 > 0:
+                ret_p += w * (p1 / p0 - 1.0)
+        nav *= (1 + ret_p)
+        if not hist or hist[-1]["d"] != latest_day.strftime("%Y-%m-%d"):
+            hist.append(dict(d=latest_day.strftime("%Y-%m-%d"), nav=round(nav, 4)))
+        last_d = latest_day
+
+    # 待执行单到期：按下周一开盘价成交
+    if pending and latest_day >= pd.Timestamp(pending["exec_date"]):
+        ex_d = pd.Timestamp(pending["exec_date"])
+        new_pos, trades = {}, []
+        for k, w in pending["weights"].items():
+            df = data[k]
+            # 开盘价成交：若当日无行情则取其后首个交易日开盘
+            after = df[df.index >= ex_d]
+            if after.empty:
+                continue
+            d_exec = after.index[0]
+            p_open, p_close = float(after.a_open.iloc[0]), float(after.a_close.iloc[-1])
+            # 记录从开盘到最新收盘的浮动盈亏，供后续净值结算
+            ret_hold = (p_close / p_open - 1.0) if p_open > 0 else 0.0
+            new_pos[k] = w
+            trades.append(dict(d=d_exec.strftime("%Y-%m-%d"), sym=k.split("_", 1)[1],
+                               dir="多" if w > 0 else "空", weight=round(abs(w) * 100, 1), px=round(p_open, 2)))
+            # 暂存开盘基准，用于首次结算
+            old.setdefault("entry_px", {})[k] = (d_exec.strftime("%Y-%m-%d"), ret_hold)
+        # 首次结算：从开盘到最新收盘
+        if ex_d <= latest_day:
+            r0 = sum(old["entry_px"].get(k, (None, 0))[1] * w for k, w in new_pos.items())
+            nav *= (1 + r0)
+            if not hist or hist[-1]["d"] != latest_day.strftime("%Y-%m-%d"):
+                hist.append(dict(d=latest_day.strftime("%Y-%m-%d"), nav=round(nav, 4)))
+            old.pop("entry_px", None)
+            pos = new_pos
+            pending = None
+            last_d = latest_day
+
+    # 生成下周一待执行调仓单（目标与当前持仓有实质差异时）
+    changed = (set(pos.keys()) != set(weights_now.keys())) or any(
+        abs(pos.get(k, 0) - weights_now.get(k, 0)) > 0.005 for k in set(pos) | set(weights_now))
+    if pending is None and (changed or (not pos and weights_now)):
+        note = ("建仓 " if not pos else "调仓 ") + "、".join(
+            "%s%s" % (k.split("_", 1)[1].split(".")[0], "多" if w > 0 else "空")
+            for k, w in sorted(weights_now.items(), key=lambda x: -abs(x[1])))
+        pending = dict(exec_date=exec_d, note=note, weights=weights_now)
+
+    state = dict(version=VERSION, nav=round(nav, 4),
+                 date=last_d.strftime("%Y-%m-%d") if last_d is not None else None,
+                 weights=pos, pending=pending, history=hist,
+                 trades=old.get("trades", []))
+    json.dump(state, open(STATE_FP, "w"), ensure_ascii=False, indent=1)
+    return dict(nav=round(nav, 4), start=state["date"] or "待建仓", history=hist,
+                pending=pending, positions=pos, trades=state["trades"])
+
+
+def main():
+    data = load_continuous()
+    carry = load_carry_panel()
+    daily_ret, sig_rows, weights_now, latest_day = compute_cta(data, carry, TARGET_VOL)
+    r0, _, _ = run_turtle(data, pyramid=True, long_short=True)
+
+    alloc = json.loads(re.search(r"window.WAW.alloc=(\{.*\});",
+                                 open(os.path.join(ROOT, "web", "alloc.js")).read(), re.S).group(1))
+    dates = alloc["backtest"]["dates"]
+    wk_idx = pd.to_datetime(dates)
+
+    def to_cum(daily_series):
+        wk = (1 + daily_series).resample("W-FRI").prod() - 1
+        nav = (1 + wk).cumprod()
+        return [round(float(x), 3) for x in (nav.reindex(wk_idx).ffill() / float(nav.asof(wk_idx[0])) - 1.0).values]
+
+    cum_cta = to_cum(daily_ret)
+    cum_s2 = to_cum(r0)
+    wk_cta = (1 + daily_ret).resample("W-FRI").prod() - 1
+    wk_alloc = (1 + pd.Series(alloc["backtest"]["gated"], index=wk_idx, dtype=float)).pct_change(fill_method=None).fillna(0)
+    blend_wk = 0.5 * wk_alloc + 0.5 * wk_cta.reindex(wk_idx).fillna(0)
+    cum_blend = [round(float(x), 3) for x in ((1 + blend_wk).cumprod() - 1).values]
+
+    p_cta = perf(daily_ret.loc["2012-01-01":"2026-11-30"])
+    b_x = blend_wk.dropna()
+    b_nav = (1 + b_x).cumprod()
+    b_vol = float(b_x.std() * np.sqrt(52))
+    p_blend = dict(cagr=round(float(b_nav.iloc[-1] ** (52.0 / len(b_x)) - 1) * 100, 2),
+                   sharpe=round(float(b_x.mean() * 52 / b_vol), 2),
+                   mdd=round(float((b_nav / b_nav.cummax() - 1).min()) * 100, 2), vol=round(b_vol * 100, 1))
+    nav_daily = (1 + daily_ret.loc["2012-01-01":]).cumprod()
+    mm = (1 + daily_ret.loc["2012-01-01":]).resample("ME").prod() - 1
+    stats = dict(cagr=p_cta["cagr"], sharpe=p_cta["sharpe"], sortino=p_cta["sortino"],
+                 mdd=p_cta["mdd"], vol=p_cta["vol"], calmar=round(p_cta["cagr"] / abs(p_cta["mdd"]), 2),
+                 max_uw=max_uw(nav_daily), month_win=round(float((mm > 0).mean()) * 100, 1),
+                 blend_cagr=p_blend["cagr"], blend_sharpe=p_blend["sharpe"], blend_mdd=p_blend["mdd"])
+
+    yearly = []
+    for y, grp in daily_ret.loc["2012-01-01":"2026-11-30"].groupby(daily_ret.loc["2012-01-01":"2026-11-30"].index.year):
+        if len(grp) >= 20:
+            bw = blend_wk[blend_wk.index.year == y]
+            yearly.append(dict(year=int(y), ret=round(float(((1 + grp).prod() - 1) * 100), 1),
+                               blend=round(float(((1 + bw).prod() - 1) * 100), 1)))
+
+    paper = update_paper(data, weights_now, sig_rows, latest_day)
+    payload = dict(
+        asof=latest_day.strftime("%Y-%m-%d"), target_vol=int(TARGET_VOL * 100),
+        dates=dates, backtest=dict(cta=cum_cta, blend50=cum_blend, classic=cum_s2,
+                                   stats=stats, yearly=yearly),
+        signals=sig_rows, blend_stats=p_blend,
+        universe=(pd.read_csv(os.path.join(APP_DATA, "cta_universe.csv")).to_dict("records")
+                  if os.path.exists(os.path.join(APP_DATA, "cta_universe.csv")) else []),
+        paper=paper,
+        method="25 个商品期货主力连续复权 · 20 日/10 日、55 日/20 日、120 日/60 日三组通道投票（≥2 通道同向开仓）· 120 日趋势效率比≥0.08 趋势过滤 · "
+               "基差同向满仓/反向半仓 · 周五按综合分优选 前 8 名（单板块≤2、缓冲带+8）· 板块敞口≤1/3 · "
+               "组合目标波动 15%（总敞口≤3.5 倍）· 双边万四成本已扣。",
+    )
+    with open(OUT, "w", encoding="utf-8") as f:
+        f.write("/* generated by src/build_cta.py */\nwindow.WAW = window.WAW || {};\nwindow.WAW.cta=")
+        json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
+        f.write(";\n")
+    print("CTA Top8 数据 → %s（%.0f KB）" % (OUT, os.path.getsize(OUT) / 1024))
+    print("回测 stats:", stats)
+    print("下周一待执行:", paper["pending"]["exec_date"] if paper["pending"] else None,
+          [(r["rank"], r["sym"], r["dir"], r["weight"]) for r in sig_rows if r["in_pool"]])
+
+
+if __name__ == "__main__":
+    main()
