@@ -1409,7 +1409,7 @@
         (mo.overheat ? ' · <span style="color:' + DOWN + '">高位红线回避</span>' : (fired ? ' · <span style="color:' + UP + '">已触发</span>' : ' · 未触发'));
     }
     const rk = $('#opt-risk');
-    if (rk) rk.textContent = '本金 50 万 · 固定金额下注、盈利抽走不复利 · 截至 ' + O.asof;
+    if (rk) rk.textContent = '本金 50 万 · 固定金额下注、盈利抽走不复利';
 
     const mg = $('#opt-metrics');
     if (mg) {
@@ -1503,7 +1503,7 @@
           '<td>' + badge(m.reb_fire) + '</td><td>' + fmtSigned(m.r20, 2, '%') + '</td>' +
           '<td style="color:' + (m.pct250 <= 5 ? UP : INK) + '">' + fmt(m.pct250, 1) + '%</td>' +
           '<td>' + badge(m.fix_fire) + '</td><td>' + badge(m.lot_fire) + '</td></tr>').join('') + '</table>' +
-        '<div class="eds-foot">数据截至 ' + O.asof + ' 收盘；触发后于次一交易日按结算价买入。高位回避红线（250 日分位 ≥85% 且 60 日涨 ≥30%）：' +
+        '<div class="eds-foot">触发后于次一交易日按结算价买入。高位回避红线（250 日分位 ≥85% 且 60 日涨 ≥30%）：' +
         (mo.overheat ? '<b style="color:' + DOWN + '">当前处于高位区，暂停开仓</b>' : '当前未触发，正常监控。') + '</div>';
     }
     const cmEl = $('#opt-contracts');
