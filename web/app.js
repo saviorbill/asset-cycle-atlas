@@ -1747,7 +1747,26 @@
     if (ps) { ps.textContent = it.sub; ps.style.color = color; }
     const hs = it.hist_sub || {};
     if ($('#ph-dur')) {
-      $('#ph-dur').textContent = '已持续 ' + it.weeks + ' 周 · 历史平均 ' + (hs.avg_w || '—') + ' 周（' + (hs.n || 0) + ' 段）';
+      // 明确口径：「已持续 X 周」= 当前子状态的持续周数，不是整段熊市
+      $('#ph-dur').textContent = '「' + (it.sub || '当前状态') + '」已持续 ' + it.weeks + ' 周 · 该状态历史均 ' +
+        (hs.avg_w || '—') + ' 周（' + (hs.n || 0) + ' 段）';
+    }
+    // 补一行整段口径，避免与下方「历轮熊市走势」图（整段熊市）打架
+    const bp = $('#ph-bear');
+    if (bp) {
+      const cy = it.cycles || [];
+      const cur = cy.find(c => c.current);
+      const past = cy.filter(c => !c.current && c.weeks);
+      if (cur && past.length) {
+        const ws = past.map(c => c.weeks).sort((a, b) => a - b);
+        const lo = ws[0], hi = ws[ws.length - 1], med = ws[Math.floor(ws.length / 2)];
+        const cmp = cur.weeks >= med ? '已超过历轮中位 ' : '距历轮中位还有 ';
+        bp.textContent = '本轮熊市（自 ' + cur.start + ' 高点）已 ' + cur.weeks + ' 周 · 历轮 ' + lo + '–' + hi +
+          ' 周（中位 ' + med + '）· ' + cmp + Math.abs(cur.weeks - med) + ' 周';
+        bp.hidden = false;
+      } else {
+        bp.hidden = true;
+      }
     }
     // 用一句人话把结论说清楚（回答「那我该怎么办」）
     const pc0 = $('#ph-concl');

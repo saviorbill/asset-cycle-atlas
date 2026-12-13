@@ -1023,3 +1023,8 @@ footer.foot { border-top: 1px solid var(--line); padding: 34px 0 48px; font-size
 .opt-trig-line b { font-weight: 700; color: var(--ink); }
 .opt-trig-line i { font-style: normal; color: var(--faint); margin: 0 6px; }
 .opt-trigs, .opt-trig { display: none; }
+
+/* 期权页三种触发：三行 */
+.opt-trig-line { display: block; }
+.opt-trig-line span { display: block; margin: 2px 0; }
+.opt-trig-line span + span { margin-top: 4px; }
