@@ -70,7 +70,7 @@ button { font-family: inherit; }
 @media (prefers-reduced-motion: reduce) { .bm-orbit { animation: none !important; } }
 .brand .word {
   font-family: var(--display); font-size: 19px; font-weight: 700;
-  letter-spacing: -.02em; color: var(--ink); white-space: nowrap;
+  letter-spacing: -.02em; color: var(--navy); white-space: nowrap;
 }
 .brand .tag {
   font-size: 10.5px; letter-spacing: .2em; color: var(--faint);
@@ -127,8 +127,8 @@ button { font-family: inherit; }
   cursor: pointer; transition: background .15s, transform .15s, box-shadow .15s;
 }
 .btn:hover { background: var(--blue-2); transform: translateY(-2px); box-shadow: var(--shadow-blue); }
-.btn.ghost { background: #fff; color: var(--ink); border-color: var(--line-2); }
-.btn.ghost:hover { border-color: var(--ink); box-shadow: none; }
+.btn.ghost { background: #fff; color: var(--navy); border-color: var(--line-2); }
+.btn.ghost:hover { border-color: var(--navy); box-shadow: none; }
 
 .section { padding: 96px 0; }
 .section + .section { border-top: 0; }
@@ -371,7 +371,7 @@ button { font-family: inherit; }
   padding: 8px 17px; font-size: 14px; font-weight: 600; color: var(--ink-2); cursor: pointer; transition: all .15s;
 }
 .cycle-chips button:hover { border-color: var(--blue); color: var(--blue); }
-.cycle-chips button.on { background: var(--navy); border-color: var(--ink); color: #fff; }
+.cycle-chips button.on { background: var(--navy); border-color: var(--navy); color: #fff; }
 
 table.data { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
 table.data th {
@@ -455,7 +455,7 @@ footer.foot { border-top: 1px solid var(--line); padding: 34px 0 48px; font-size
   transition: all .18s;
 }
 .sub-btn:hover { border-color: var(--blue); color: var(--blue); }
-.sub-btn.on { background: var(--blue-tint); border-color: rgba(47,107,255,.45); color: var(--blue); }
+.sub-btn.on { background: var(--blue-tint); border-color: rgba(47,107,255,.45); color: var(--blue-2); }
 .sub-btn.is-off { color: var(--faint); border-style: dashed; cursor: not-allowed; }
 .sub-btn.is-off span { font-size: 10.5px; font-weight: 500; color: var(--faint); }
 
@@ -466,7 +466,7 @@ footer.foot { border-top: 1px solid var(--line); padding: 34px 0 48px; font-size
 .fig-cap b { color: var(--ink); }
 .state-badge {
   display: inline-block; margin-top: 14px; padding: 4px 12px; border-radius: 999px;
-  background: var(--blue-tint); color: var(--blue); font-size: 12.5px; font-weight: 700;
+  background: var(--blue-tint); color: var(--blue-2); font-size: 12.5px; font-weight: 700;
 }
 .scale { position: relative; height: 26px; margin-top: 26px; }
 .scale::before { content: ""; position: absolute; left: 0; right: 0; top: 13px; height: 2px; background: var(--hover); border-radius: 2px; }
@@ -503,7 +503,7 @@ footer.foot { border-top: 1px solid var(--line); padding: 34px 0 48px; font-size
   font-weight: 600; white-space: nowrap; flex: none; transition: all .18s;
 }
 .chip-btn:hover { border-color: var(--blue); color: var(--blue); }
-.chip-btn.on { background: var(--navy); border-color: var(--ink); color: #fff; }
+.chip-btn.on { background: var(--navy); border-color: var(--navy); color: #fff; }
 
 /* 分布统计：三列 */
 .stat-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-top: 10px; }
@@ -526,7 +526,7 @@ footer.foot { border-top: 1px solid var(--line); padding: 34px 0 48px; font-size
 .rank-row.on { background: var(--blue-tint); }
 .rank-row .rk { font-size: 12.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
 .rank-row .nm { font-size: 14px; font-weight: 600; color: var(--ink); }
-.rank-row.on .nm { color: var(--blue); }
+.rank-row.on .nm { color: var(--blue-2); }
 .rank-row .rbar { height: 6px; background: var(--hover); border-radius: 999px; overflow: hidden; }
 .rank-row .rbar i { display: block; height: 100%; width: 0; background: var(--blue); border-radius: 999px; transition: width .8s cubic-bezier(.2,.7,.2,1); }
 .rank-row .rv { font-size: 15px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
@@ -655,7 +655,7 @@ footer.foot { border-top: 1px solid var(--line); padding: 34px 0 48px; font-size
 .sub-k { font-size: 12.5px; color: var(--muted); font-weight: 600; margin-bottom: 4px; text-align: center; }
 .bt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 24px; }
 .score-table td.l, .score-table th.l { text-align: left; }
-.score-table td.up { color: var(--blue); font-weight: 600; }
+.score-table td.up { color: var(--blue-2); font-weight: 600; }
 
 /* 当前观察 · 编辑式排版（对齐首页风格：无卡片盒、发丝线、大留白） */
 .eds-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); column-gap: 56px; padding: 46px 0 42px; }
@@ -668,7 +668,7 @@ footer.foot { border-top: 1px solid var(--line); padding: 34px 0 48px; font-size
 .eds-hero-r .eds-foot { margin-top: 8px; }
 .eds-verdict { font-size: clamp(72px, 8vw, 108px); font-weight: 800; letter-spacing: -.045em; line-height: 1.04; margin: 20px 0 16px; font-variant-numeric: tabular-nums; }
 .eds-verdict.hold { color: var(--up); }
-.eds-verdict.flat { color: var(--ink); }
+.eds-verdict.flat { color: var(--navy); }
 .eds-verdict.dn { color: var(--down); }
 .eds-hero-sub { font-size: 13px; color: var(--muted); line-height: 1.8; }
 .eds-hold { font-size: 19px; font-weight: 700; color: var(--ink); margin: -6px 0 12px; letter-spacing: -.01em; }
@@ -684,7 +684,7 @@ footer.foot { border-top: 1px solid var(--line); padding: 34px 0 48px; font-size
 .doc-btn {
   appearance: none; cursor: pointer; display: inline-flex; align-items: center;
   margin-top: 14px; padding: 6px 16px; border: 0; border-radius: 999px;
-  background: var(--blue-tint); color: var(--blue); font-size: 13px; font-weight: 700;
+  background: var(--blue-tint); color: var(--blue-2); font-size: 13px; font-weight: 700;
   transition: background .18s;
 }
 .eds-hero-r { text-align: left; }
@@ -809,7 +809,7 @@ footer.foot { border-top: 1px solid var(--line); padding: 34px 0 48px; font-size
 
 /* 因子工厂 */
 #factor-table .ind-table td.l { text-align: left; }
-#factor-table .ind-table td.chal { color: var(--blue); font-weight: 700; }
+#factor-table .ind-table td.chal { color: var(--blue-2); font-weight: 700; }
 #factor-table .ind-table td.out { color: var(--faint); }
 
 .env-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 6px; }
@@ -1028,54 +1028,3 @@ footer.foot { border-top: 1px solid var(--line); padding: 34px 0 48px; font-size
 .opt-trig-line { display: block; }
 .opt-trig-line span { display: block; margin: 2px 0; }
 .opt-trig-line span + span { margin-top: 4px; }
-
-/* ================= 排版收敛层（2026-12-13）================= */
-/* 目标：字号 11 档 → 5 档，文字颜色收敛到 4 级，增加呼吸感。不改结构、不删内容。 */
-
-:root{
-  --fs-1:56px;   /* 决策大字 */
-  --fs-2:30px;   /* 区块标题 */
-  --fs-3:22px;   /* 关键数字 */
-  --fs-4:15px;   /* 正文 / 表格 */
-  --fs-5:13px;   /* 标签 / 注脚 */
-  --fs-sig:18px; /* 右上信号行 */
-}
-
-/* ① 决策大字：三页统一（原来被内联压到 44px，与 24px 标题只差 1.8 倍） */
-.eds-verdict{ font-size:var(--fs-1) !important; line-height:1.06; letter-spacing:-.03em; }
-
-/* ② 区块标题 */
-.eds-head h3{ font-size:var(--fs-2) !important; letter-spacing:-.02em; }
-.eds-head{ margin-bottom:24px; }
-.eds-head .meta{ font-size:var(--fs-5); color:var(--faint); }
-
-/* ③ 关键数字 */
-.mrow .mv, .stat-col .v, .stat-col .mv{ font-size:var(--fs-3) !important; }
-
-/* ④ 正文 / 表格 */
-.ind-table td, .ind-table th{ font-size:var(--fs-4); }
-.ind-table td{ padding-top:9px; padding-bottom:9px; }
-
-/* ⑤ 标签 / 注脚 */
-.eds-foot, .gk, .gv, .eds-hero-sub, .doc-btn, .mrow .mk, .stat-col .k{ font-size:var(--fs-5); }
-.eds-foot{ line-height:1.85; }
-
-/* ⑥ 信号行 */
-#av-signal, #cta-signal, #opt-signal{ font-size:var(--fs-sig) !important; }
-
-/* ⑦ 呼吸感：区块间距统一放大 */
-.eds-sec{ padding-top:68px; }
-.eds-hero{ padding-bottom:34px; }
-.ind-table tr + tr td{ border-top:1px solid var(--line); }
-
-/* 收敛层 · 零散字号清理 */
-.kicker{ font-size:var(--fs-5) !important; }
-.eds-sub{ font-size:var(--fs-4) !important; color:var(--muted); }
-.bench{ font-size:var(--fs-5) !important; }
-.wbar .seg span, .wbar span{ font-size:var(--fs-5); }
-.bd{ font-size:var(--fs-5) !important; }
-#av-hold-b .seg span, #av-risk b{ font-size:var(--fs-5) !important; }
-
-/* 收敛层 · 最后两处 */
-.hrow b{ font-size:var(--fs-3) !important; }
-#pp-strip span{ font-size:var(--fs-5); }
