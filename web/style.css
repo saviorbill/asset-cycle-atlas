@@ -1041,9 +1041,8 @@ footer.foot { border-top: 1px solid var(--line); padding: 34px 0 48px; font-size
   --fs-sig:18px; /* 右上信号行 */
 }
 
-/* ① 决策大字：保持原有尺寸（44 已够大，不再放大） */
-.eds-verdict{ font-size:56px !important; line-height:1.06; letter-spacing:-.03em; }
-#av-act, #cta-act, #opt-act{ font-size:44px !important; }
+/* ① 决策大字：三页统一（原来被内联压到 44px，与 24px 标题只差 1.8 倍） */
+.eds-verdict{ font-size:var(--fs-1) !important; line-height:1.06; letter-spacing:-.03em; }
 
 /* ② 区块标题 */
 .eds-head h3{ font-size:var(--fs-2) !important; letter-spacing:-.02em; }
