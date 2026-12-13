@@ -984,3 +984,29 @@ footer.foot { border-top: 1px solid var(--line); padding: 34px 0 48px; font-size
   /* 分段控件：允许内部横向滚动，但自身不能撑破容器 */
   .seg, .chips { min-width: 0; max-width: 100%; }
 }
+
+/* 分位条：数值列固定宽度，保证 % 跨行对齐；标签列固定宽度，避免长短不一 */
+.gauge-row .gv { display: inline-grid; grid-template-columns: 44px 26px; align-items: baseline; }
+.gauge-row .gv .gvnum { text-align: right; font-weight: 700; }
+.gauge-row .gv .gpos { text-align: left; }
+
+@media (max-width: 720px) {
+  /* 资产相关性：手机端只显示「近一年」单张热力图（两张并排会糊成一团） */
+  #corr-doc > div { grid-template-columns: 1fr !important; gap: 10px !important; }
+  #corr-heat10, #corr-flags10 { display: none !important; }
+  #corr-heat1, #corr-flags1 { height: 360px !important; }
+  /* 收益与风险表：手机上只留 资产/区间收益/最大回撤/夏普 四列 */
+  #rr-table { overflow-x: auto; }
+  #rr-table table th:nth-child(3), #rr-table table td:nth-child(3),
+  #rr-table table th:nth-child(6), #rr-table table td:nth-child(6),
+  #rr-table table th:nth-child(7), #rr-table table td:nth-child(7) { display: none !important; }
+}
+@media (max-width: 720px) {
+  /* 业绩对比表：手机上不截断，改为容器横向滚动 */
+  .stats-tbl { overflow: visible; text-overflow: clip; min-width: 430px; }
+  #alloc-stats, #av-stats, #opt-stats, #cta-stats { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+}
+@media (max-width: 720px) {
+  /* 首列标签允许换行，不再省略号截断 */
+  .stats-tbl td.l, .stats-tbl th.l { white-space: normal; min-width: 96px; }
+}

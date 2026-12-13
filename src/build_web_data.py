@@ -243,14 +243,8 @@ def _canon_cycles(s):
 
 
 def _read_xlsx_index(code):
-    fp = os.path.join(OVERSEAS_DIR, "K线导出_%s_日线数据.xlsx" % code)
-    if not os.path.exists(fp):
-        return None
-    d = pd.read_excel(fp)
-    dt = pd.to_datetime(d["交易时间"], errors="coerce")
-    v = pd.to_numeric(d["收盘价"], errors="coerce")
-    s = pd.DataFrame({"d": dt, "v": v}).dropna().sort_values("d").set_index("d")["v"]
-    return s
+    from overseas_util import load_index
+    return load_index(code)
 
 
 def _read_global(code, start="2009-01-01"):
@@ -320,12 +314,8 @@ def build_hero():
         a = _hero_asset("hs300", "沪深300", px["沪深300"].replace(0.0, np.nan))
         if a:
             out.append(a)
-    fp = os.path.join(OVERSEAS_DIR, "K线导出_SPX_日线数据.xlsx")
-    if os.path.exists(fp):
-        d = pd.read_excel(fp)
-        dt = pd.to_datetime(d["交易时间"], errors="coerce")
-        v = pd.to_numeric(d["收盘价"], errors="coerce")
-        s = pd.DataFrame({"d": dt, "v": v}).dropna().sort_values("d").set_index("d")["v"]
+    s = _read_xlsx_index("SPX")
+    if s is not None and len(s):
         s = s[s.index >= (s.index.max() - pd.DateOffset(years=30))]
         a = _hero_asset("spx", "标普500", s)
         if a:

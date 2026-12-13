@@ -37,6 +37,22 @@ def _end_date():
     return d.strftime("%Y%m%d")
 
 
+def _backup_rotating(path, keep=1):
+    """备份 path 为 .bak_时间戳，并只保留最新 keep 份，避免全量备份无限堆积占满磁盘。"""
+    import glob
+    if not os.path.exists(path):
+        return None
+    bak = path + ".bak_" + datetime.now().strftime("%Y%m%d%H%M%S")
+    shutil.copy2(path, bak)
+    old_baks = sorted(glob.glob(path + ".bak_*"), key=os.path.getmtime, reverse=True)
+    for f in old_baks[keep:]:
+        try:
+            os.remove(f)
+        except OSError:
+            pass
+    return bak
+
+
 import numpy as np
 import pandas as pd
 
@@ -241,11 +257,9 @@ def build_panel():
         out[c] = pd.to_numeric(df[c], errors="coerce") if c in df.columns else np.nan
     out = out.sort_values(["ticker", "date"], ignore_index=True)[PANEL_COLS]
 
-    stamp = datetime.now().strftime("%Y%m%d%H%M")
-    if os.path.exists(PANEL):
-        bak = PANEL + ".bak_" + stamp
-        shutil.copy2(PANEL, bak)
-        print("备份面板 ->", os.path.basename(bak), flush=True)
+    bak = _backup_rotating(PANEL)
+    if bak:
+        print("备份面板（仅留最新1份）->", os.path.basename(bak), flush=True)
     tmp = PANEL + ".tmp"
     out.to_parquet(tmp, index=False)
     os.replace(tmp, PANEL)
@@ -285,8 +299,7 @@ def update_index(pro):
     new = new[new["date"] > last].sort_values("date")
     out = pd.concat([idx, new], ignore_index=True).sort_values("date")
     out = out.drop_duplicates("date", keep="last")
-    bak = INDEX_CSV + ".bak_" + datetime.now().strftime("%Y%m%d")
-    shutil.copy2(INDEX_CSV, bak)
+    bak = _backup_rotating(INDEX_CSV)
     out.to_csv(INDEX_CSV, index=False)
     print("指数 CSV 更新到 %s（备份 %s）" % (out["date"].max(), os.path.basename(bak)), flush=True)
 
@@ -347,8 +360,7 @@ def update_valuation(pro):
     out = pd.concat([old] + frames, ignore_index=True)
     out = out.drop_duplicates(["ts_code", "trade_date"], keep="last")
     out = out.sort_values(["ts_code", "trade_date"], ignore_index=True)
-    bak = VALUATION_CSV + ".bak_" + datetime.now().strftime("%Y%m%d")
-    shutil.copy2(VALUATION_CSV, bak)
+    bak = _backup_rotating(VALUATION_CSV)
     out.to_csv(VALUATION_CSV, index=False)
     print("指数估值写到 %s 条（%d 个指数，最新 %s，备份 %s）"
           % (len(out), out["ts_code"].nunique(), out["trade_date"].max(),
@@ -395,8 +407,7 @@ def update_margin(pro):
     out = out.drop_duplicates(["trade_date", "exchange_id"], keep="last")
     out = filter_complete_margin(out)
     out = out.sort_values(["trade_date", "exchange_id"], ignore_index=True)
-    bak = MARGIN_CSV + ".bak_" + datetime.now().strftime("%Y%m%d")
-    shutil.copy2(MARGIN_CSV, bak)
+    bak = _backup_rotating(MARGIN_CSV)
     out.to_csv(MARGIN_CSV, index=False)
     print("两融更新到最新完整日期 %s（%d 行，备份 %s）"
           % (out["trade_date"].max(), len(out), os.path.basename(bak)), flush=True)
@@ -437,8 +448,7 @@ def update_limit(pro):
         format="%Y%m%d", errors="coerce").dt.strftime("%Y-%m-%d")
     out = out.dropna(subset=["trade_date"])
     out = out.drop_duplicates("trade_date", keep="last").sort_values("trade_date")
-    bak = LIMIT_CSV + ".bak_" + datetime.now().strftime("%Y%m%d")
-    shutil.copy2(LIMIT_CSV, bak)
+    bak = _backup_rotating(LIMIT_CSV)
     out.to_csv(LIMIT_CSV, index=False)
     print("涨跌停更新到 %s（备份 %s）"
           % (out["trade_date"].max(), os.path.basename(bak)), flush=True)
@@ -470,8 +480,7 @@ def update_basic(pro):
     merged = pd.concat([old, new])
     merged = merged[~merged.index.duplicated(keep="last")].reset_index()
     merged = merged.sort_values("ts_code", ignore_index=True)
-    bak = STOCK_BASIC + ".bak_" + datetime.now().strftime("%Y%m%d")
-    shutil.copy2(STOCK_BASIC, bak)
+    bak = _backup_rotating(STOCK_BASIC)
     merged.to_csv(STOCK_BASIC, index=False)
     print("stock_basic_all.csv: %d 行（原 %d，备份 %s）"
           % (len(merged), len(old), os.path.basename(bak)), flush=True)
@@ -715,7 +724,7 @@ def main():
         update_basic(pro)
     if mode in ("panel", "all"):
         written = fetch_panel(pro)
-        if written or mode == "all":
+        if written or not os.path.exists(PANEL):
             build_panel()
             print("\n下一步重建下游：python3 src/update_tushare.py downstream",
                   flush=True)

@@ -19,35 +19,20 @@ import pandas as pd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
-from config import (INDEX_CSV, OVERSEAS_DIR, DATA_DIR, CACHE_DIR, GOLD_BRENT_CSV,  # noqa: E402
+from config import (INDEX_CSV, CACHE_DIR, GOLD_BRENT_CSV,  # noqa: E402
                      BTC_CSV, SILVER_CSV)
+from overseas_util import load_index  # noqa: E402
 
 OUT = os.path.join(ROOT, "web", "home.js")
 WIN = 1250
 
 
 def _xlsx(code):
-    fp = os.path.join(OVERSEAS_DIR, "K线导出_%s_日线数据.xlsx" % code)
-    if not os.path.exists(fp):
-        return None
-    d = pd.read_excel(fp)
-    dt = pd.to_datetime(d["交易时间"], errors="coerce")
-    v = pd.to_numeric(d["收盘价"], errors="coerce")
-    s = pd.DataFrame({"d": dt, "v": v}).dropna().sort_values("d").set_index("d")["v"]
-    return s
+    return load_index(code)
 
 
 def _global(code):
-    fs = sorted(glob.glob(os.path.join(DATA_DIR, "ml_data", "index_global", "*.parquet")))
-    if not fs:
-        return None
-    d = pd.concat([pd.read_parquet(f, columns=["ts_code", "trade_date", "close"]) for f in fs],
-                  ignore_index=True)
-    d = d[d.ts_code == code]
-    if not len(d):
-        return None
-    d["d"] = pd.to_datetime(d["trade_date"].astype(str))
-    return d.sort_values("d").set_index("d")["close"].astype(float)
+    return load_index(code)
 
 
 def ytd(s):

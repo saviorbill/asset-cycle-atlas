@@ -28,13 +28,8 @@ TOP_N, BUFFER = 2, 3
 
 
 def weekly_xlsx(code):
-    df = pd.read_excel(os.path.join(OVERSEAS_DIR, "K线导出_%s_日线数据.xlsx" % code))
-    df = df[["交易时间", "收盘价"]].dropna()
-    df.columns = ["date", "close"]
-    df["date"] = pd.to_datetime(df["date"])
-    s = df.drop_duplicates("date").set_index("date")["close"].sort_index()
-    s = s[s > 0]
-    return s
+    from overseas_util import load_index
+    return load_index(code)
 
 
 def bond_tr(y, wd, dur=8.0):

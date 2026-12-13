@@ -2,7 +2,8 @@
 """伦敦金 + 布伦特日线 → 应用数据/gold_brent.csv（黄金六维定价序列、金银比、全球验证共用）
 
 - 黄金：新浪财经公开接口（伦敦金 XAU，日线全量，与 build_silver.py 同模式）
-- 布伦特：FRED DCOILBRENTEU（滞后 2-3 天）
+- 布伦特：2016-12-13 起用新浪国际期货布伦特主力连续（OIL，用户确认盘面口径）；
+  更早期保留 FRED DCOILBRENTEU 现货（FRED 发布滞后且近期与期货背离大，不再用于近期定价）。
 失败时保留旧文件，不阻断 run.py。须在 build_gold.py / build_silver_six.py 之前运行。
 """
 import json
@@ -21,13 +22,16 @@ import fred  # noqa: E402
 OUT = os.path.join(APP_DATA, "gold_brent.csv")
 API_XAU = ("https://stock2.finance.sina.com.cn/futures/api/jsonp.php/var%20_XAU=/"
            "GlobalFuturesService.getGlobalFuturesDailyKLine?symbol=XAU")
+API_OIL = ("https://stock2.finance.sina.com.cn/futures/api/jsonp.php/var%20_OIL=/"
+           "GlobalFuturesService.getGlobalFuturesDailyKLine?symbol=OIL")
+OIL_START = pd.Timestamp("2016-12-13")
 
 
-def fetch_xau(tries=3):
+def fetch_sina(url, tries=3):
     last = None
     for i in range(tries):
         try:
-            req = urllib.request.Request(API_XAU, headers={
+            req = urllib.request.Request(url, headers={
                 "Referer": "https://finance.sina.com.cn", "User-Agent": "ashare-fupan/1.0"})
             with urllib.request.urlopen(req, timeout=30) as r:
                 raw = r.read().decode("utf-8", "ignore")
@@ -47,7 +51,7 @@ def fetch_xau(tries=3):
 def main():
     gold = None
     try:
-        rows = fetch_xau()
+        rows = fetch_sina(API_XAU)
         g = pd.DataFrame([(k["date"], float(k["close"])) for k in rows
                           if k.get("date") and k.get("close")], columns=["date", "gold"])
         g["date"] = pd.to_datetime(g["date"])
@@ -57,11 +61,23 @@ def main():
     brent = None
     try:
         d = fred.series("DCOILBRENTEU")
+        hist_b = pd.Series(dtype=float)
         if d:
-            b = pd.Series({pd.Timestamp(k): float(v) for k, v in d.items() if v not in (".", "")})
-            brent = b.sort_index()
+            hist_b = pd.Series({pd.Timestamp(k): float(v) for k, v in d.items() if v not in (".", "")})
+            hist_b = hist_b[hist_b.index < OIL_START].sort_index()
+        oil = pd.Series(dtype=float)
+        try:
+            rows = fetch_sina(API_OIL)
+            oil = pd.Series({pd.Timestamp(k["date"]): float(k["close"]) for k in rows
+                             if k.get("date") and k.get("close")}).sort_index()
+        except Exception as e:  # noqa: BLE001
+            print("[warn] 新浪布油期货拉取失败：%s" % str(e)[:80])
+        parts = [s for s in (hist_b, oil) if s is not None and len(s)]
+        if parts:
+            brent = pd.concat(parts)
+            brent = brent[~brent.index.duplicated(keep="last")].sort_index()
     except Exception as e:  # noqa: BLE001
-        print("[warn] 布伦特 FRED 拉取失败：%s" % str(e)[:80])
+        print("[warn] 布伦特拼接失败：%s" % str(e)[:80])
 
     if gold is None and brent is None:
         print("[warn] 两路均失败，保留旧文件")

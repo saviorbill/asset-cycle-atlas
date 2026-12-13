@@ -33,6 +33,7 @@ if __name__ == "__main__":
     run("build_factor_panel.py")
     run("build_indexsix.py")
     run("build_alloc.py")
+    run("fetch_cmdty.py")
     run("build_cta.py")
     run("build_option.py")
     run("build_ptimeline.py")

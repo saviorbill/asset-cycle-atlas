@@ -727,15 +727,13 @@
         if (arr.length < 52) return '';
         const cur = arr[arr.length - 1];
         const pct = Math.round(arr.filter(v => v <= cur).length / arr.length * 100);
-        const tag = pct >= 70 ? '<span style="color:#2F6BFF">偏高</span>'
-          : pct <= 30 ? '<span style="color:#C77D2E">偏低</span>' : '';
-        const col = pct >= 70 ? '#2F6BFF' : pct <= 30 ? '#C77D2E' : '#5B8C7A';
-        return '<div style="display:flex;align-items:center;gap:10px;margin:8px 0">' +
-          '<div style="width:76px;font-size:12.5px;color:#5B6979;flex:none">' + L[k].split(' · ')[0] + '</div>' +
-          '<div style="flex:1;height:8px;background:#EEF2F8;border-radius:4px"><div style="width:' + pct +
-          '%;height:8px;background:' + col + ';border-radius:4px"></div></div>' +
-          '<div style="width:84px;text-align:right;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums">' +
-          pct + '% ' + tag + '</div></div>';
+        const hot = pct <= 20 || pct >= 80;
+        const pos = pct >= 70 ? '偏高' : pct <= 30 ? '偏低' : '';
+        const nm = L[k].split(' · ')[0];
+        return '<div class="gauge-row"><span class="gk"><i class="gk-l">' + nm + '</i><i class="gk-s">' + nm + '</i></span>' +
+          '<span class="gbar"><i class="' + (hot ? 'hot' : '') + '" style="width:' + pct + '%"></i></span>' +
+          '<span class="gv' + (hot ? ' hot' : '') + '"><b class="gvnum">' + pct + '%</b>' +
+          '<em class="gpos">' + pos + '</em></span></div>';
       }).join('');
     }
     // 完整历史 · 金银叠加（1971-08 = 100 归一，对数轴）+ 事件编号标注（防重叠：图上只标序号，名称见图下对照表）
@@ -958,10 +956,13 @@
         if (m[i] && m[i][j] != null) {
           base.push({ value: [j, i, m[i][j]], itemStyle: { color: heatColor(m[i][j], 1) }, label: { show: false } });
         }
+    const phone = isPhone();
+    const GRID = phone ? { left: 30, right: 6, top: 34, bottom: 40 }
+                       : { left: 50, right: 12, top: 40, bottom: 50 };
     heat.setOption({
       animation: false,
       backgroundColor: '#FFFFFF',
-      grid: { left: 50, right: 12, top: 40, bottom: 50 },
+      grid: GRID,
       tooltip: { formatter: p => '<b>' + assets[p.value[1]] + ' × ' + assets[p.value[0]] + '</b><br>相关系数 ' + p.value[2].toFixed(2) },
       xAxis: { type: 'category', data: assets, axisLabel: { show: false },
         axisTick: { show: false }, axisLine: { show: false } },
@@ -970,7 +971,9 @@
       graphic: [{ type: 'text', left: 6, top: 8, style: {
         text: title, fontSize: 13, fill: INK, fontWeight: 700,
         fontFamily: '-apple-system, PingFang SC' } },
-        { type: 'text', right: 12, top: 12, style: {
+        phone ? { type: 'text', right: 8, top: 12, style: {
+          text: '灰=负 · 白=无关 · 蓝=正', fontSize: 10, fill: FAINT } }
+              : { type: 'text', right: 12, top: 12, style: {
           text: '灰=负相关 · 白=无关 · 蓝=正相关，越深越强（悬停任一格高亮整行整列）', fontSize: 9.5, fill: FAINT } }],
       series: [{ type: 'heatmap', data: base,
         itemStyle: { borderColor: '#FFFFFF', borderWidth: 1.2, borderRadius: 2 },
@@ -981,12 +984,13 @@
     if (!overlay) return;
     const draw = () => {
       overlay.innerHTML = '';
-      const SZ = 15;
+      const SZ = phone ? 13 : 15;
+      const H = heat.getHeight();
       assets.forEach((a, i) => {
         const px = heat.convertToPixel({ seriesIndex: 0 }, [i, 0]);
         const py = heat.convertToPixel({ seriesIndex: 0 }, [0, i]);
         if (!px || !py) return;
-        [['x', px[0] - SZ / 2, 520 - 50 + 12], ['y', 50 - SZ - 8, py[1] - SZ / 2]].forEach(t => {
+        [['x', px[0] - SZ / 2, H - GRID.bottom + 8], ['y', GRID.left - SZ - 6, py[1] - SZ / 2]].forEach(t => {
           const im = document.createElement('img');
           im.src = CORR_FLAG[a] || '';
           im.title = a;
@@ -1798,8 +1802,8 @@
         const short = String(g.name || '').replace(/（[^）]*）/g, '');
         return '<div class="gauge-row"><span class="gk"><i class="gk-l">' + g.name + '</i><i class="gk-s">' + short + '</i></span>' +
           '<span class="gbar"><i class="' + (hot ? 'hot' : '') + '" style="width:' + (g.pct || 0) + '%"></i></span>' +
-          '<span class="gv' + (hot ? ' hot' : '') + '">' + (g.pct == null ? '—' : g.pct + '%') +
-          (pos ? '<em class="gpos">' + pos + '</em>' : '') + '</span></div>';
+          '<span class="gv' + (hot ? ' hot' : '') + '"><b class="gvnum">' + (g.pct == null ? '—' : g.pct + '%') +
+          '</b><em class="gpos">' + pos + '</em></span></div>';
       }).join('');
     }
     // 指标历史走势（展开时渲染）
