@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>指数策略 · 研究页排版 v3</title>
+<style>
+  :root{
+    --ink:#0B1220; --body:#4A5A6E; --label:#8B9AAC;
+    --line:#E9EDF3; --card:#F6F8FB; --accent:#2F6BFF;
+    --up:#D23B3B; --dn:#0E9F6E;
+    --sans:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    --num:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:#fff;color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 32px}
+  .n{font-variant-numeric:tabular-nums}
+
+  /* 顶栏 */
+  .bar{height:60px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
+  .brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--accent)}
+  .asof{font-size:12px;color:var(--label)}
+
+  /* 页头 */
+  .head{padding:52px 0 0}
+  .kicker{font-size:12px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;color:var(--accent)}
+  .h1{margin:10px 0 0;font-size:56px;line-height:1.02;font-weight:800;letter-spacing:-.035em}
+
+  /* 持仓：主角 */
+  .holds{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:26px}
+  .hold{background:var(--card);border-radius:14px;padding:22px 24px}
+  .hold .top{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+  .hold .nm{font-size:26px;font-weight:700;letter-spacing:-.02em}
+  .hold .w{font-size:38px;font-weight:800;letter-spacing:-.03em;color:var(--accent)}
+  .hold .sub{margin-top:8px;font-size:12.5px;color:var(--label);line-height:1.7}
+  .hold .why{margin-top:10px;font-size:13px;color:var(--body);line-height:1.7}
+
+  /* 指标条 */
+  .metrics{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:34px;
+           padding:22px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .m .v{font-size:24px;font-weight:700;letter-spacing:-.02em}
+  .m .k{margin-top:5px;font-size:12px;color:var(--label)}
+
+  /* 区块 */
+  .sec{margin-top:56px}
+  .sec-h{display:flex;align-items:baseline;gap:14px;margin-bottom:20px}
+  .sec-h .no{font-family:var(--num);font-size:13px;font-weight:700;color:var(--accent);letter-spacing:.05em}
+  .sec-h h2{margin:0;font-size:26px;font-weight:800;letter-spacing:-.025em}
+  .sec-h .note{margin-left:auto;font-size:12px;color:var(--label)}
+
+  /* 评分条 */
+  .rank{margin-top:6px}
+  .rk{display:grid;grid-template-columns:104px 1fr 64px 46px;align-items:center;gap:14px;
+      padding:9px 0;border-bottom:1px solid var(--line)}
+  .rk:last-child{border-bottom:0}
+  .rk .nm{font-size:14px;color:var(--body)}
+  .rk.pick .nm{font-weight:700;color:var(--ink)}
+  .rk .bar{height:6px;background:#F0F3F8;border-radius:3px;position:relative;overflow:hidden}
+  .rk .bar i{position:absolute;top:0;bottom:0;left:50%;background:#C6D2E4;border-radius:3px}
+  .rk.pick .bar i{background:var(--accent)}
+  .rk .sc{font-size:14px;font-weight:700;text-align:right}
+  .rk .tg{font-size:12px;color:var(--label);text-align:right}
+
+  /* 图 */
+  .chart{height:380px;margin-top:8px}
+
+  /* 表 */
+  table{width:100%;border-collapse:collapse;margin-top:14px}
+  th,td{text-align:right;padding:11px 10px;font-size:14px;border-bottom:1px solid var(--line)}
+  th{font-size:12px;font-weight:500;color:var(--label);border-bottom:1px solid #DCE3EC}
+  th:first-child,td:first-child{text-align:left}
+  tbody tr:first-child td{font-weight:700}
+
+  /* 贡献条 */
+  .contrib{margin-top:8px}
+  .cb{display:grid;grid-template-columns:104px 1fr 62px;align-items:center;gap:14px;padding:7px 0}
+  .cb .nm{font-size:14px;color:var(--body)}
+  .cb .bar{height:18px;background:#F3F6FA;border-radius:4px;position:relative}
+  .cb .bar i{position:absolute;top:0;bottom:0;left:0;background:#BFD0EA;border-radius:4px}
+  .cb .v{font-size:13px;font-weight:700;text-align:right}
+
+  .foot{margin:64px 0 80px;padding-top:22px;border-top:1px solid var(--line);
+        font-size:12.5px;line-height:1.9;color:var(--label)}
+
+  @media (max-width:860px){
+    .wrap{padding:0 18px}
+    .h1{font-size:38px}
+    .holds{grid-template-columns:1fr;gap:12px}
+    .hold .nm{font-size:21px}
+    .hold .w{font-size:30px}
+    .metrics{grid-template-columns:repeat(3,1fr);gap:16px 8px}
+    .sec-h h2{font-size:21px}
+    .chart{height:280px}
+    .rk{grid-template-columns:78px 1fr 52px;gap:10px}
+    .rk .tg{display:none}
+    th,td{padding:9px 6px;font-size:13px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <div class="brand"><span class="dot"></span>Where are we?</div>
+    <div class="asof" id="asof">—</div>
+  </div>
+
+  <div class="head">
+    <div class="kicker">Index Strategy · 大类资产周频轮动</div>
+    <h1 class="h1">持有</h1>
+    <div class="holds" id="holds"></div>
+
+    <div class="metrics" id="metrics"></div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><span class="no">01</span><h2>为什么是这两只</h2><span class="note">11 资产打分，取前 2 各半仓</span></div>
+    <div class="rank" id="rank"></div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><span class="no">02</span><h2>十年成绩单</h2><span class="note">回测 2016-12 — 2026-12 · 双边万五已扣</span></div>
+    <div class="chart" id="nav"></div>
+    <table id="perf"></table>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><span class="no">03</span><h2>收益从哪来</h2><span class="note">各资产对累计收益的贡献（算术近似）</span></div>
+    <div class="contrib" id="contrib"></div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><span class="no">04</span><h2>分年度</h2><span class="note">与 7 指数等权对比</span></div>
+    <table id="yearly"></table>
+  </div>
+
+  <div class="foot" id="method"></div>
+</div>
+
+<script src="echarts.min.js"></script>
+<script src="data-overlay.js"></script>
+<script src="sixdim.js"></script>
+<script src="alloc.js"></script>
+<script src="paper.js"></script>
+<script>
+(function(){
+  const W = window.WAW || {}, A = W.alloc || {}, P = W.paper || {};
+  const $ = id => document.getElementById(id);
+  const f1 = v => v==null?'—':(v>0?'+':'')+Number(v).toFixed(1)+'%';
+  const f2 = v => v==null?'—':Number(v).toFixed(2);
+
+  $('asof').textContent = '数据截至 ' + (A.asof||'—');
+
+  /* ── 持仓（主角）── */
+  const pos = P.positions || [];
+  const rank = A.ranking || [];
+  const compsOf = n => (rank.find(r=>r.name===n)||{}).comps || {};
+  const whyOf = n => {
+    const c = compsOf(n), k = Object.keys(c);
+    if(!k.length) return '';
+    return k.map(key=>key+' '+Number(c[key]).toFixed(2)).join(' · ');
+  };
+  const SUB = {'国债ETF':'511260 · 10 年国债','纳指ETF':'513100 · 纳指 100','黄金ETF':'518880 · 伦敦金',
+    '白银':'伦敦银现货','沪深300':'510300','上证50':'510050','创业板指':'159915','科创50':'588000',
+    '中证500':'510500','中证1000':'512100','中证2000':'563300'};
+  $('holds').innerHTML = pos.length ? pos.map(p =>
+    '<div class="hold"><div class="top"><span class="nm">'+p.name+'</span>'+
+    '<span class="w n">'+p.w+'%</span></div>'+
+    '<div class="sub">'+(SUB[p.name]||p.code||'')+'</div>'+
+    '<div class="why">'+whyOf(p.name)+'</div></div>'
+  ).join('') : '<div class="hold"><div class="top"><span class="nm">全部现金</span><span class="w n">100%</span></div>'+
+      '<div class="sub">A 股评分转负，股票仓位降至零</div></div>';
+
+  /* ── 关键指标 ── */
+  const st = (A.backtest.stats||{}).gated || {};
+  const items = [
+    ['年化收益', f1(st.cagr)], ['夏普比率', f2(st.sharpe)], ['最大回撤', f1(st.mdd)],
+    ['卡玛比率', st.mdd ? (st.cagr/Math.abs(st.mdd)).toFixed(2) : '—'],
+    ['年化波动', f1(st.vol)], ['月度胜率', (A.month_win||'—')+'%']
+  ];
+  $('metrics').innerHTML = items.map(x =>
+    '<div class="m"><div class="v n">'+x[1]+'</div><div class="k">'+x[0]+'</div></div>').join('');
+
+  /* ── 01 评分条 ── */
+  const maxAbs = Math.max.apply(null, rank.map(r=>Math.abs(r.score))) || 1;
+  $('rank').innerHTML = rank.map(r=>{
+    const pct = Math.abs(r.score)/maxAbs*50;
+    const style = r.score>=0
+      ? 'left:50%;width:'+pct+'%'
+      : 'left:'+(50-pct)+'%;width:'+pct+'%';
+    return '<div class="rk'+(r.pick?' pick':'')+'">'+
+      '<span class="nm">'+r.name+'</span>'+
+      '<span class="bar"><i style="'+style+'"></i></span>'+
+      '<span class="sc n">'+(r.score>0?'+':'')+r.score.toFixed(2)+'</span>'+
+      '<span class="tg">'+(r.pick?'配置':'')+'</span></div>';
+  }).join('');
+
+  /* ── 02 净值图 ── */
+  const b = A.backtest, dates = (b.dates||[]).map(d=>d.slice(0,7));
+  const ser = (arr)=> (arr||[]).map(v=>+(100*v).toFixed(1));
+  const gated = ser(b.gated), strat = ser(b.strategy), bench = ser(b.benchmark);
+  const hs3 = b.indices && b.indices['沪深300'] ? ser(b.indices['沪深300']) : null;
+  const last = a => a[a.length-1];
+
+  const c = echarts.init($('nav'));
+  const series = [
+    {name:'本策略（含闸门）', data:gated, color:'#0B1220', w:2.6},
+    {name:'满仓轮动（无闸门）', data:strat, color:'#7E8DA3', w:1.5},
+    {name:'7 指数等权', data:bench, color:'#C3CEDA', w:1.3}
+  ];
+  if (hs3) series.push({name:'沪深300', data:hs3, color:'#E2B4B4', w:1.3});
+  c.setOption({
+    animation:false,
+    legend:{top:0,right:0,icon:'roundRect',itemWidth:10,itemHeight:3,itemGap:18,
+      textStyle:{color:'#8B9AAC',fontSize:12}},
+    grid:{left:48,right:58,top:38,bottom:32},
+    tooltip:{trigger:'axis',backgroundColor:'#0B1220',borderWidth:0,
+      textStyle:{color:'#fff',fontSize:12},
+      formatter:p=>p[0].axisValue+'<br>'+p.map(x=>x.marker+' '+x.seriesName+' <b>'+x.value+'%</b>').join('<br>')},
+    xAxis:{type:'category',data:dates,boundaryGap:false,
+      axisLine:{lineStyle:{color:'#E9EDF3'}},axisTick:{show:false},
+      axisLabel:{color:'#8B9AAC',fontSize:11,interval:Math.floor(dates.length/7)}},
+    yAxis:{type:'value',splitLine:{lineStyle:{color:'#F2F5F9'}},axisLine:{show:false},axisTick:{show:false},
+      axisLabel:{color:'#8B9AAC',fontSize:11,formatter:v=>v+'%'}},
+    series: series.map(s=>({
+      name:s.name,type:'line',data:s.data,showSymbol:false,smooth:.12,
+      itemStyle:{color:s.color},
+      lineStyle:{width:s.w,color:s.color},
+      endLabel:{show:true,formatter:()=>'+'+last(s.data)+'%',color:s.color,fontSize:11,
+        fontWeight:600,distance:6}
+    }))
+  });
+  window.addEventListener('resize',()=>c.resize());
+
+  /* ── 02 对比表 ── */
+  const S = A.backtest.stats || {};
+  const rows = [
+    ['本策略（含闸门）', S.gated],
+    ['满仓轮动（无闸门）', S.strategy],
+    ['7 指数等权', S.equal_weight],
+    ['沪深300', S.hs300]
+  ];
+  $('perf').innerHTML =
+    '<thead><tr><th>方案</th><th>年化</th><th>夏普</th><th>最大回撤</th><th>年化波动</th><th>卡玛</th><th>Sortino</th></tr></thead><tbody>'+
+    rows.map(r=>{
+      const s=r[1]||{};
+      return '<tr><td>'+r[0]+'</td><td class="n">'+f1(s.cagr)+'</td><td class="n">'+f2(s.sharpe)+
+        '</td><td class="n">'+f1(s.mdd)+'</td><td class="n">'+f1(s.vol)+
+        '</td><td class="n">'+(s.mdd&&s.cagr?(s.cagr/Math.abs(s.mdd)).toFixed(2):'—')+
+        '</td><td class="n">'+f2(s.sortino)+'</td></tr>';
+    }).join('')+'</tbody>';
+
+  /* ── 03 贡献 ── */
+  const ct = A.contrib || {};
+  const keys = Object.keys(ct).sort((a,b)=>Math.abs(ct[b])-Math.abs(ct[a]));
+  const mx = Math.max.apply(null, keys.map(k=>Math.abs(ct[k]))) || 1;
+  $('contrib').innerHTML = keys.map(k=>
+    '<div class="cb"><span class="nm">'+k+'</span>'+
+    '<span class="bar"><i style="width:'+(Math.abs(ct[k])/mx*100)+'%"></i></span>'+
+    '<span class="v n" style="color:'+(ct[k]>=0?'var(--up)':'var(--dn)')+'">'+
+    (ct[k]>0?'+':'')+ct[k].toFixed(1)+'%</span></div>').join('');
+
+  /* ── 04 分年度 ── */
+  const yr = (A.backtest.yearly||[]);
+  $('yearly').innerHTML =
+    '<thead><tr><th>年份</th><th>本策略</th><th>7 指数等权</th><th>超额</th><th>年内最大回撤</th></tr></thead><tbody>'+
+    yr.map(y=>'<tr><td class="n">'+y.year+'</td><td class="n">'+f1(y.gated)+'</td><td class="n">'+f1(y.bench)+
+      '</td><td class="n" style="color:'+(y.ex>=0?'var(--up)':'var(--dn)')+'">'+f1(y.ex)+
+      '</td><td class="n">'+f1(y.mdd)+'</td></tr>').join('')+'</tbody>';
+
+  $('method').textContent = A.method ||
+    '方法：11 资产池（7 股指 + 黄金 + 10 年国债 + 纳指 + 白银）· 52 周相对强度 + 估值分位 + 距高点 + 低波 四特征截面 z 分 · 取前 2 各半仓 · 跌出前 4 才换仓 · A 股评分转负时分级减仓（−0.5 以上减半、以下清零）· 双边万五已扣。';
+})();
+</script>
+</body>
+</html>
