@@ -1018,3 +1018,8 @@ footer.foot { border-top: 1px solid var(--line); padding: 34px 0 48px; font-size
 .opt-trig span { display: block; }
 .opt-trig em { display: block; font-style: normal; color: var(--faint); font-size: 11.5px; }
 @media (max-width: 720px) { .opt-trigs { grid-template-columns: 1fr; gap: 9px; } }
+
+/* 期权页三种触发：横排一行 */
+.opt-trig-line b { font-weight: 700; color: var(--ink); }
+.opt-trig-line i { font-style: normal; color: var(--faint); margin: 0 6px; }
+.opt-trigs, .opt-trig { display: none; }

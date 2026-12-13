@@ -1409,7 +1409,7 @@
         (mo.overheat ? ' · <span style="color:' + DOWN + '">高位红线回避</span>' : (fired ? ' · <span style="color:' + UP + '">已触发</span>' : ' · 未触发'));
     }
     const rk = $('#opt-risk');
-    if (rk) rk.textContent = '本金 50 万 · 固定金额下注、盈利抽走不复利';
+    if (rk) rk.textContent = '';
 
     const mg = $('#opt-metrics');
     if (mg) {

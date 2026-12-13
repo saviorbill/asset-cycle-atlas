@@ -8,7 +8,7 @@
 <meta http-equiv="Expires" content="0" />
 <title>Where are we? · 金融资产周期复盘</title>
 <link rel="preload" href="fonts/noto-serif-sc.woff2" as="font" type="font/woff2" crossorigin />
-<link rel="stylesheet" href="style.css?v=202612131000" />
+<link rel="stylesheet" href="style.css?v=202612131020" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%230E2A47'/%3E%3Cpath d='M9 27 L16 18 L22 22 L31 11' stroke='%23B08D57' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='31' cy='11' r='2.4' fill='%23B08D57'/%3E%3C/svg%3E" />
 </head>
 <body>
@@ -430,10 +430,8 @@
             <div id="pp-strip" style="margin:2px 0 10px"></div>
             <div id="alloc-nav" class="chart" style="height:320px"></div>
             <div id="av-dd" class="chart" style="height:110px"></div>
-            <div class="bt-split" style="margin-top:18px">
-              <div id="alloc-stats"></div>
-              <div class="eds-foot" id="alloc-note" style="margin-top:4px"></div>
-            </div>
+            <div id="alloc-stats" style="margin-top:18px"></div>
+            <div class="eds-foot" id="alloc-note" style="margin-top:8px"></div>
             <button class="doc-btn" id="av-ppbtn" type="button" style="margin-top:12px">实盘成交记录 ＋</button>
             <div id="av-ppdoc" hidden style="margin-top:12px">
               <div id="pp-trades"></div>
@@ -563,10 +561,8 @@
         <div id="cta-pp-strip" style="margin:2px 0 10px"></div>
         <div id="cta-nav" class="chart" style="height:320px"></div>
         <div id="cta-dd" class="chart" style="height:110px"></div>
-        <div class="bt-split" style="margin-top:18px">
-          <div id="cta-stats"></div>
-          <div class="eds-foot" id="cta-note" style="margin-top:4px"></div>
-        </div>
+        <div id="cta-stats" style="margin-top:18px"></div>
+        <div class="eds-foot" id="cta-note" style="margin-top:8px"></div>
         <button class="doc-btn" id="cta-ppbtn" type="button" style="margin-top:12px">实盘持仓记录 ＋</button>
         <div id="cta-ppdoc" hidden style="margin-top:12px">
           <div id="cta-pp-trades"></div>
@@ -638,11 +634,7 @@
         <div class="eds-hero-r" style="display:flex;flex-direction:column;justify-content:center;gap:14px">
           <div id="opt-signal" style="font-size:19px;font-weight:600;color:var(--ink);line-height:1.5">—</div>
           <div class="eds-hero-sub" id="opt-risk"></div>
-          <div class="opt-trigs">
-            <div class="opt-trig"><b>触发一 · 短线反弹</b><span>5 日急跌 ≤ −6%</span><em>博 3 天反抽 · 5% 仓</em></div>
-            <div class="opt-trig"><b>触发二 · 错杀修复</b><span>20 日急跌 ≤ −12% 且分位 ≤50%</span><em>修复 9 天 · 5% 仓</em></div>
-            <div class="opt-trig"><b>触发三 · 底部埋伏</b><span>一年分位 ≤5% 且 20 日跌 ≥5%</span><em>低虚值埋伏 9 天 · 1% 仓</em></div>
-          </div>
+          <div class="eds-hero-sub opt-trig-line"><b>触发一 短线反弹</b> 5 日急跌 ≤−6%（5% 仓）<i>·</i><b>触发二 错杀修复</b> 20 日急跌 ≤−12% 且分位 ≤50%（5% 仓）<i>·</i><b>触发三 底部埋伏</b> 一年分位 ≤5% 且 20 日跌 ≥5%（1% 仓）</div>
         </div>
       </section>
       <div id="opt-metrics"></div>
@@ -652,10 +644,8 @@
         <div id="opt-pp-strip" style="margin:2px 0 10px"></div>
         <div id="opt-nav" class="chart" style="height:320px"></div>
         <div id="opt-dd" class="chart" style="height:110px"></div>
-        <div class="bt-split" style="margin-top:18px">
-          <div id="opt-stats"></div>
-          <div class="eds-foot" id="opt-note" style="margin-top:4px"></div>
-        </div>
+        <div id="opt-stats" style="margin-top:18px"></div>
+        <div class="eds-foot" id="opt-note" style="margin-top:8px"></div>
         <button class="doc-btn" id="opt-ppbtn" type="button" style="margin-top:12px">持仓与待执行指令 ＋</button>
         <div id="opt-ppdoc" hidden style="margin-top:12px">
           <div id="opt-pp-trades"></div>
@@ -891,6 +881,6 @@
 <script src="silver.js?v=2026121301"></script>
 <script src="paper.js?v=2026121102"></script>
 <script src="astate.js?v=2026120101"></script>
-<script src="app.js?v=202612131000"></script>
+<script src="app.js?v=202612131020"></script>
 </body>
 </html>
