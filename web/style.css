@@ -1028,3 +1028,20 @@ footer.foot { border-top: 1px solid var(--line); padding: 34px 0 48px; font-size
 .opt-trig-line { display: block; }
 .opt-trig-line span { display: block; margin: 2px 0; }
 .opt-trig-line span + span { margin-top: 4px; }
+
+/* 六维刻度对比 */
+.ds-h{ font-size:12.5px; color:var(--faint); margin-bottom:10px; }
+.ds-row{ display:grid; grid-template-columns:52px 1fr 46px; align-items:center; gap:10px; padding:7px 0; }
+.ds-nm{ font-size:13px; color:var(--ink-2); }
+.ds-track{ position:relative; height:3px; background:var(--hover); border-radius:2px; }
+.ds-track i{ position:absolute; top:50%; transform:translate(-50%,-50%); }
+.ds-zero{ width:1px; height:11px; background:var(--line-2); }
+.ds-avg{ width:1px; height:9px; background:var(--faint); }
+.ds-prev{ width:8px; height:8px; border-radius:50%; border:1.5px solid var(--blue); background:#fff; }
+.ds-cur{ width:9px; height:9px; border-radius:50%; background:var(--blue); }
+.ds-v{ font-size:13px; font-weight:700; text-align:right; font-variant-numeric:tabular-nums; }
+.ds-lg{ margin-top:12px; padding-top:10px; border-top:1px solid var(--line); font-size:12.5px; color:var(--faint); }
+.ds-lg i{ display:inline-block; vertical-align:-1px; margin:0 5px 0 10px; }
+.ds-lg .lg-cur{ width:8px; height:8px; border-radius:50%; background:var(--blue); }
+.ds-lg .lg-prev{ width:7px; height:7px; border-radius:50%; border:1.5px solid var(--blue); }
+.ds-lg .lg-avg{ width:1px; height:9px; background:var(--faint); }

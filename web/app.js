@@ -1698,7 +1698,7 @@
 
   function renderGoldDoc() {
     renderMetalDoc(W.gold, 'gold', c =>
-      '<tr><td class="l">双因子对照（浙商/国盛口径）</td><td>配置 ' + ((c.alloc > 0 ? '+' : '') + fmt(c.alloc, 2)) +
+      '<tr><td class="l">双因子对照</td><td>配置 ' + ((c.alloc > 0 ? '+' : '') + fmt(c.alloc, 2)) +
       ' · 交易 ' + ((c.trade > 0 ? '+' : '') + fmt(c.trade, 2)) + ' · 边际' + (c.mom_up ? '上行' : '下行') +
       (c.overheat ? ' · <b>过热</b>' : '') + '</td></tr>');
   }
@@ -2074,6 +2074,31 @@
     if ($('#gl-note')) $('#gl-note').textContent = G.method;
   }
 
+  /* 六维刻度对比：每个维度一条 −1 ~ +1 刻度，标出本期（实心）、上期（空心）、12 个月均（竖线） */
+  function renderDimsScale(id, radar) {
+    const box = document.getElementById(id);
+    if (!box || !radar) return;
+    const LB = { POL: '政策面', CAP: '资金面', BAS: '基本面', TEC: '技术面', SEN: '情绪面', GLB: '海外面' };
+    const ORD = ['POL', 'CAP', 'BAS', 'TEC', 'SEN', 'GLB'];
+    const cur = radar.cur || {}, prev = radar.prev || {}, avg = radar.avg || {};
+    const pos = v => Math.max(0, Math.min(100, (v + 1) / 2 * 100));
+    box.innerHTML = '<div class="ds-h">本期 / 上期 / 12 个月均</div>' + ORD.map(k => {
+      const c = cur[k], p = prev[k], a = avg[k];
+      const has = c != null;
+      return '<div class="ds-row">' +
+        '<span class="ds-nm">' + LB[k] + '</span>' +
+        '<span class="ds-track">' +
+          '<i class="ds-zero"></i>' +
+          (a != null ? '<i class="ds-avg" style="left:' + pos(a) + '%"></i>' : '') +
+          (p != null ? '<i class="ds-prev" style="left:' + pos(p) + '%"></i>' : '') +
+          (has ? '<i class="ds-cur" style="left:' + pos(c) + '%"></i>' : '') +
+        '</span>' +
+        '<span class="ds-v">' + (has ? (c > 0 ? '+' : '') + c.toFixed(2) : '—') + '</span>' +
+      '</div>';
+    }).join('') +
+    '<div class="ds-lg"><i class="lg-cur"></i>本期 <i class="lg-prev"></i>上期 <i class="lg-avg"></i>12 个月均</div>';
+  }
+
   function renderRadar(id, set, dims) {
     const c = chart(id);
     if (!c || !set) return;
@@ -2266,6 +2291,7 @@
     // 策略构建区的图表与表格只在策略页可见时渲染（隐藏容器 echarts 宽度为 0）
     if (allocVisible && item) {
       renderRadar('radar-fast', item.radar.fast, ['POL', 'CAP', 'BAS', 'TEC', 'SEN', 'GLB']);
+      renderDimsScale('dims-fast', item.radar.fast);
       // 研究支撑区折叠内容：仅在展开时渲染
       const fd = $('#av-fandoc');
       if (fd && !fd.hidden) { renderFan(item); renderDistStats(item); }
