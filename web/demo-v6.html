@@ -80,6 +80,12 @@
 
   @media (max-width:900px){
     .v6{padding:0 18px}
+    .v6-h{flex-wrap:wrap;gap:10px}
+    .v6-h .sp{display:none}
+    .v6-h h2{font-size:20px}
+    #range{width:100%;overflow-x:auto}
+    #range .seg-btn{flex:1 1 auto;white-space:nowrap}
+    .v6-card{padding:18px 16px}
     .v6-title{font-size:44px}
     .v6-kpi{grid-template-columns:repeat(3,1fr)}
     .v6-2{grid-template-columns:1fr}
@@ -202,14 +208,20 @@
     const off=s=>{const base=s[i0]||0;return xs.map((_,k)=>+(s[i0+k]-base).toFixed(1))};
     c.setOption({
       animation:false, backgroundColor:'transparent',
-      legend:{top:0,right:0,icon:'roundRect',itemWidth:12,itemHeight:4,itemGap:20,
-        textStyle:{color:'#5B6979',fontSize:14}},
-      grid:{left:56,right:20,top:44,bottom:32},
+      legend:window.innerWidth<=900
+        ? {bottom:0,left:0,icon:'roundRect',itemWidth:10,itemHeight:4,itemGap:12,
+           textStyle:{color:'#5B6979',fontSize:12}}
+        : {top:0,right:0,icon:'roundRect',itemWidth:12,itemHeight:4,itemGap:20,
+           textStyle:{color:'#5B6979',fontSize:14}},
+      grid:window.innerWidth<=900
+        ? {left:42,right:10,top:16,bottom:56}
+        : {left:56,right:20,top:44,bottom:32},
       tooltip:{trigger:'axis',backgroundColor:'#0A1830',borderWidth:0,
         textStyle:{color:'#fff',fontSize:14},padding:[10,14],
         formatter:p=>p[0].axisValue+'<br>'+p.map(x=>x.marker+' '+x.seriesName+' <b>'+x.value+'%</b>').join('<br>')},
       xAxis:{type:'category',data:xs,boundaryGap:false,axisLine:{lineStyle:{color:C.line}},
-        axisTick:{show:false},axisLabel:{color:C.faint,fontSize:13,interval:Math.floor(xs.length/6)}},
+        axisTick:{show:false},axisLabel:{color:C.faint,fontSize:13,
+          interval:Math.max(1,Math.floor(xs.length/(window.innerWidth<=900?3:6)))}},
       yAxis:{type:'value',splitLine:{lineStyle:{color:'#F1F5FA'}},axisLine:{show:false},axisTick:{show:false},
         axisLabel:{color:C.faint,fontSize:13,formatter:v=>v+'%'}},
       series:LN.map(l=>({name:l[0],type:'line',data:off(l[1]),showSymbol:false,smooth:.06,
