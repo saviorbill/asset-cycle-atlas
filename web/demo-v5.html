@@ -55,6 +55,7 @@
   tbody tr.on td{font-weight:600}
   tbody tr.on td:first-child{color:var(--accent)}
   .mono{font-family:var(--mono);font-size:13px}
+  .tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
 
   /* ── 区块 ── */
   .sec{margin-top:64px}
@@ -104,7 +105,10 @@
     .sec{margin-top:46px}
     .sec-h h2{font-size:17px}
     .dim{grid-template-columns:88px 1fr 50px;gap:10px}
-    tbody td{font-size:13px;padding:10px 0}
+    tbody td{font-size:13px;padding:10px 8px}
+    thead th{padding:0 8px 10px}
+    table{min-width:520px}
+    .tw{overflow-x:auto}
   }
 </style>
 </head>
@@ -128,7 +132,7 @@
   <div class="cap" id="navcap"></div>
 
   <!-- ③ 对比表 -->
-  <table id="perf"></table>
+  <div class="tw"><table id="perf"></table></div>
 
   <!-- ④ 策略构成 -->
   <div class="sec">
@@ -139,7 +143,7 @@
     <div class="gline"><span class="l">L1 沪深300 六维综合分</span><span class="r" id="combo">—</span></div>
     <div class="gverdict" id="gate"></div>
 
-    <table id="rank"></table>
+    <div class="tw"><table id="rank"></table></div>
   </div>
 
   <!-- ⑤ 收益来源 -->
@@ -151,7 +155,7 @@
   <!-- ⑥ 分年度 -->
   <div class="sec">
     <div class="sec-h"><h2>分年度</h2><span class="tag">Annual</span></div>
-    <table id="yearly"></table>
+    <div class="tw"><table id="yearly"></table></div>
   </div>
 
   <div class="foot" id="method"></div>
