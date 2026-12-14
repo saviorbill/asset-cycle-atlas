@@ -1213,10 +1213,10 @@
       : '当前空仓';
     const strip = $('#cta-pp-strip');
     if (strip) strip.innerHTML = '<div style="display:flex;flex-wrap:wrap;gap:8px 26px;align-items:baseline">' +
-      '<span style="font-size:12px;color:var(--faint);letter-spacing:.12em">实盘模拟</span>' +
-      '<span style="font-size:15px;font-weight:700">净值 ' + fmt(P.nav || 1, 4) +
+      '<span style="font-size:16px;font-weight:700;color:var(--ink)">实盘模拟</span>' +
+      '<span style="font-size:16px;font-weight:700;color:var(--ink)">净值 ' + fmt(P.nav || 1, 4) +
       '（<span style="color:' + (retP >= 0 ? UP : DOWN) + '">' + (retP >= 0 ? '+' : '') + retP.toFixed(2) + '%</span>）</span>' +
-      '<span class="eds-foot" style="margin:0">起建 ' + (P.start === '待建仓' && P.pending ? P.pending.exec_date : (P.start || C.asof)) + ' · 目标波动 ' + C.target_vol + '%</span>' +
+      '<span class="eds-foot" style="margin:0">目标波动 ' + C.target_vol + '%</span>' +
       '<span class="eds-foot" style="margin:0">' + (P.pending && !(P.positions && Object.keys(P.positions).length) ? '待建仓（下周一开盘）：' : '持仓：') + heldTxt + '</span>' +
       (P.pending ? '<span style="font-size:12.5px;background:#FFF7E8;color:#8A5A00;border-radius:6px;padding:3px 10px">待执行：' +
         P.pending.exec_date + ' 开盘调仓：' + P.pending.note + '</span>' : '') + '</div>';
@@ -1431,10 +1431,9 @@
       : (pend.length ? '待执行：' + pend.map(p => p.code + ' ' + p.lots + '手').join(' + ') : '当前空仓，等待盘后信号');
     const strip = $('#opt-pp-strip');
     if (strip) strip.innerHTML = '<div style="display:flex;flex-wrap:wrap;gap:8px 26px;align-items:baseline">' +
-      '<span style="font-size:12px;color:var(--faint);letter-spacing:.12em">模拟盘</span>' +
-      '<span style="font-size:15px;font-weight:700">净值 ' + fmt(P.nav || 1, 4) +
+      '<span style="font-size:16px;font-weight:700;color:var(--ink)">实盘模拟</span>' +
+      '<span style="font-size:16px;font-weight:700;color:var(--ink)">净值 ' + fmt(P.nav || 1, 4) +
       '（<span style="color:' + (retP >= 0 ? UP : DOWN) + '">' + (retP >= 0 ? '+' : '') + retP.toFixed(2) + '%</span>）</span>' +
-      '<span class="eds-foot" style="margin:0">起建 ' + (P.start || O.asof) + ' · 本金 50 万</span>' +
       '<span class="eds-foot" style="margin:0">' + stateTxt + '</span>' +
       (pend.length ? '<span style="font-size:12.5px;background:#FFF7E8;color:#8A5A00;border-radius:6px;padding:3px 10px">待执行：' +
         pend.map(p => p.exec_note + ' ' + p.code + ' ' + p.lots + ' 手（预算 ' + fmt(p.budget, 0) + ' 元）').join('；') + '</span>' : '') + '</div>';
@@ -1670,10 +1669,9 @@
     const nv = P.nav || 1;
     const ret = (nv - 1) * 100;
     let h = '<div style="display:flex;flex-wrap:wrap;gap:8px 26px;align-items:baseline">' +
-      '<span style="font-size:12px;color:var(--faint);letter-spacing:.12em">实盘模拟</span>' +
-      '<span style="font-size:15px;font-weight:700">净值 ' + fmt(nv, 4) +
+      '<span style="font-size:16px;font-weight:700;color:var(--ink)">实盘模拟</span>' +
+      '<span style="font-size:16px;font-weight:700;color:var(--ink)">净值 ' + fmt(nv, 4) +
       '（<span style="color:' + (ret >= 0 ? UP : DOWN) + '">' + (ret >= 0 ? '+' : '') + ret.toFixed(2) + '%</span>）</span>' +
-      (P.inception ? '<span class="eds-foot" style="margin:0">起建 ' + P.inception + ' · 本金 100 万</span>' : '') +
       ((P.positions || []).length
         ? '<span class="eds-foot" style="margin:0">持仓：' + P.positions.map(p => p.name + ' ' + p.w + '%').join(' + ') + '</span>'
         : '<span class="eds-foot" style="margin:0">当前空仓（全部现金）</span>') +
@@ -2310,23 +2308,11 @@
         lineStyle: { width: w, color: color }, itemStyle: { color: color }, emphasis: { disabled: true },
       });
       const series = [];
-      if (A.backtest.gated) series.push(mk('本建议', A.backtest.gated, NAVY, 2.2));
+      if (A.backtest.gated) series.push(mk('本策略', A.backtest.gated, NAVY, 2.2));
       series.push(mk('满仓轮动', A.backtest.strategy, '#2F6BFF', 1.2));
-      series.push(mk('7 指数等权', A.backtest.benchmark, 'rgba(10,24,48,.35)', 1));
-      const sel = { '本建议': true, '满仓轮动': true, '7 指数等权': true };
-      if (A.backtest.gated && A.backtest.benchmark) {
-        const ex = A.backtest.gated.map((v, i) =>
-          (v == null || A.backtest.benchmark[i] == null) ? null :
-            +(((1 + v) / (1 + A.backtest.benchmark[i]) - 1)).toFixed(3));
-        series.push(mk('超额 vs 等权', ex, '#C77D2E', 1.3));
-        sel['超额 vs 等权'] = false;
-      }
-      if (A.backtest.indices) {
-        Object.keys(A.backtest.indices).forEach(n => {
-          series.push(mk(n, A.backtest.indices[n], COLORS[n] || '#999', 0.9));
-          sel[n] = false;   // 对照线默认全部收起，图例可开
-        });
-      }
+      if (A.backtest.indices && A.backtest.indices['沪深300'])
+        series.push(mk('沪深300', A.backtest.indices['沪深300'], 'rgba(10,24,48,.35)', 1));
+      const sel = { '本策略': true, '满仓轮动': true, '沪深300': true };
       // 实盘模拟叠加：按周取最后净值，衔接到回测末值，粗线 + 起点竖线
       let xdates = A.backtest.dates;
       const P = W.paper;
@@ -2354,8 +2340,8 @@
       c.setOption({
         animation: false,
         grid: { left: 42, right: 12, top: 40, bottom: 24 },
-        legend: { top: 0, left: 0, itemWidth: 10, itemHeight: 2, textStyle: { color: MUTED, fontSize: 10 },
-          selected: sel },
+        legend: { top: 0, left: 0, itemWidth: 14, itemHeight: 3, itemGap: 22,
+          textStyle: { color: MUTED, fontSize: 12.5 }, selected: sel },
         tooltip: { trigger: 'axis', valueFormatter: v => fmtSigned(v * 100, 1, '%') },
         xAxis: { type: 'category', data: xdates, axisLabel: { show: false }, axisTick: { show: false },
           axisLine: { lineStyle: { color: GRID } } },

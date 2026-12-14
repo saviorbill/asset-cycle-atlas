@@ -1045,3 +1045,21 @@ footer.foot { border-top: 1px solid var(--line); padding: 34px 0 48px; font-size
 .ds-lg .lg-cur{ width:8px; height:8px; border-radius:50%; background:var(--blue); }
 .ds-lg .lg-prev{ width:7px; height:7px; border-radius:50%; border:1.5px solid var(--blue); }
 .ds-lg .lg-avg{ width:1px; height:9px; background:var(--faint); }
+
+/* 六维刻度：对齐「当前观察」分位条的标准（7px 轨道、13px 文字、右对齐数值） */
+.ds-h{ font-size:13px; color:var(--faint); margin-bottom:12px; }
+.ds-row{ display:grid; grid-template-columns:64px minmax(0,1fr) 52px; align-items:center;
+         gap:14px; padding:9px 0; }
+.ds-nm{ font-size:13px; color:var(--ink-2); white-space:nowrap; }
+.ds-track{ position:relative; height:7px; background:var(--hover); border-radius:4px; }
+.ds-track i{ position:absolute; top:50%; transform:translate(-50%,-50%); }
+.ds-zero{ width:1px; height:13px; background:var(--line-2); }
+.ds-avg{ width:2px; height:11px; background:var(--faint); }
+.ds-prev{ width:9px; height:9px; border-radius:50%; border:2px solid var(--blue); background:#fff; }
+.ds-cur{ width:10px; height:10px; border-radius:50%; background:var(--blue); }
+.ds-v{ font-size:13px; font-weight:700; text-align:right; font-variant-numeric:tabular-nums; }
+.ds-lg{ margin-top:14px; padding-top:12px; border-top:1px solid var(--line); font-size:13px; color:var(--faint); }
+.ds-lg i{ display:inline-block; vertical-align:-1px; margin:0 5px 0 10px; }
+.ds-lg .lg-cur{ width:9px; height:9px; border-radius:50%; background:var(--blue); }
+.ds-lg .lg-prev{ width:8px; height:8px; border-radius:50%; border:2px solid var(--blue); }
+.ds-lg .lg-avg{ width:2px; height:11px; background:var(--faint); }
