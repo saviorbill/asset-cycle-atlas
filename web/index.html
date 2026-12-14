@@ -8,7 +8,7 @@
 <meta http-equiv="Expires" content="0" />
 <title>Where are we? · 金融资产周期复盘</title>
 <link rel="preload" href="fonts/noto-serif-sc.woff2" as="font" type="font/woff2" crossorigin />
-<link rel="stylesheet" href="style.css?v=202612141255" />
+<link rel="stylesheet" href="style.css?v=202612141345" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%230E2A47'/%3E%3Cpath d='M9 27 L16 18 L22 22 L31 11' stroke='%23B08D57' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='31' cy='11' r='2.4' fill='%23B08D57'/%3E%3C/svg%3E" />
 </head>
 <body>
@@ -443,13 +443,16 @@
             <div class="eds-head"><h3>策略怎么工作 · 六维评分与择时</h3></div>
             <div class="vwarn" id="v-warn" hidden></div>
             <div class="bt-split" style="grid-template-columns:minmax(0,1fr) 420px;gap:38px">
-              <div>
-                <div class="hrow"><span>周度评分</span><b id="v-fast">—</b></div>
-                <div class="vs-track" style="margin:10px 0 6px"><i class="vs-mark" id="vm-fast"></i></div>
-                <div class="eds-foot" id="v-line" style="margin:0 0 22px"></div>
+              <div class="six-l">
+                <div class="dtop">
+                  <span class="dl">周度评分</span>
+                  <b id="v-fast" class="dv">—</b>
+                  <span class="dc">置信度 <b id="ans-conf">—</b></span>
+                </div>
+                <div class="vs-track" style="margin:14px 0 10px"><i class="vs-mark" id="vm-fast"></i></div>
+                <div class="dformula" id="v-formula"></div>
                 <div id="dims-fast"></div>
-                <div class="hrow" style="margin-top:20px;max-width:360px"><span>置信度</span><b id="ans-conf">—</b></div>
-                <button class="doc-btn" id="hero-doc-btn" type="button" style="margin-top:14px">评分说明 ＋</button>
+                <button class="doc-btn" id="hero-doc-btn" type="button" style="margin-top:20px">评分说明 ＋</button>
               </div>
               <div id="radar-fast" class="chart" style="height:380px"></div>
             </div>
@@ -885,6 +888,6 @@
 <script src="silver.js?v=202612140800"></script>
 <script src="paper.js?v=2026121102"></script>
 <script src="astate.js?v=2026120101"></script>
-<script src="app.js?v=202612141230"></script>
+<script src="app.js?v=202612141355"></script>
 </body>
 </html>

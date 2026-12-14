@@ -1084,3 +1084,16 @@ footer.foot { border-top: 1px solid var(--line); padding: 34px 0 48px; font-size
 .sig-l1{ font-size:19px; font-weight:600; color:var(--ink); line-height:1.6; }
 .sig-l2{ font-size:14px; color:var(--muted); line-height:1.85; margin-top:2px; }
 @media (max-width:900px){ .eds-hero-r.hero-sig{ padding-left:0; } }
+
+/* 六维区：总分与分项的关系写清楚，刻度不超过半屏 */
+.six-l{ max-width:600px; }
+.six-l .dtop{ display:flex; align-items:baseline; gap:16px; }
+.six-l .dtop .dl{ font-size:15px; color:var(--muted); }
+.six-l .dtop .dv{ font-size:30px; font-weight:700; font-variant-numeric:tabular-nums; letter-spacing:-.02em; }
+.six-l .dtop .dc{ margin-left:auto; font-size:14px; color:var(--faint); }
+.six-l .dtop .dc b{ font-size:15px; color:var(--ink-2); font-weight:700; }
+.six-l .dformula{ font-size:13.5px; color:var(--faint); margin:0 0 22px; }
+.six-l .vs-track{ max-width:600px; }
+.ds-sum{ margin-top:12px; padding-top:12px; border-top:1px solid var(--line);
+         font-size:14px; color:var(--ink-2); font-weight:600; font-variant-numeric:tabular-nums; }
+@media (max-width:900px){ .six-l{ max-width:100%; } }

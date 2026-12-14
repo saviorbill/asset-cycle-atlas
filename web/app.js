@@ -544,12 +544,12 @@
       warn.hidden = item.confidence !== '低';
       if (!warn.hidden) warn.textContent = '该评分的历史检验不稳定（IC 偏低），仅供参考。';
     }
-    if ($('#v-line')) {
-      const ic4 = item.backtest && item.backtest.fast ? item.backtest.fast.ic : null;
-      const ic13 = item.diag && item.diag.fast ? item.diag.fast.ic : null;
-      $('#v-line').innerHTML = '周期状态「' + item.state.key + '」 · 13 周动量 ' +
-        (item.state.mom13 == null ? '—' : fmtSigned(item.state.mom13, 1, '%')) +
-        '<br>4 周 IC <b>' + (ic4 == null ? '—' : fmt(ic4, 2)) + '</b> · 13 周 IC <b>' + (ic13 == null ? '—' : fmt(ic13, 2)) + '</b>';
+    // 周度评分与六维的关系直接写在评分下方，不再展示周期状态/IC 等过程量
+    if ($('#v-formula')) {
+      const dm = (item.dims && item.dims.fast) || {};
+      const used = Object.keys(dm).filter(k => dm[k] != null);
+      $('#v-formula').innerHTML = '＝ 六维等权平均（' + used.length + ' / 6 个维度参与' +
+        (used.length < 6 ? '，权重为 0 的维度不计' : '') + '）';
     }
     const hm = $('#hist-meta');
     if (hm) {
@@ -2293,6 +2293,11 @@
     const allocVisible = $('#a-view-alloc') && !$('#a-view-alloc').hidden;
     // 策略构建区的图表与表格只在策略页可见时渲染（隐藏容器 echarts 宽度为 0）
     if (allocVisible && item) {
+      // 周度评分 / 置信度与下面的六维刻度必须来自同一个 item，避免两处数字打架
+      const vf = $('#v-fast'), vc = $('#ans-conf');
+      if (vf) vf.textContent = (item.scores.fast > 0 ? '+' : '') + fmt(item.scores.fast, 2);
+      if (vc) vc.textContent = item.confidence || '—';
+      setMark('vm-fast', item.scores.fast);
       renderRadar('radar-fast', item.radar.fast, ['POL', 'CAP', 'BAS', 'TEC', 'SEN', 'GLB']);
       renderDimsScale('dims-fast', item.radar.fast, item.detail && item.detail.fast);
       // 研究支撑区折叠内容：仅在展开时渲染
