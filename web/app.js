@@ -1373,7 +1373,7 @@
         '';
     }
     const nt = $('#cta-note');
-    if (nt) nt.textContent = C.method + ' 参数全部先验、无拟合。';
+    if (nt) nt.textContent = '';
   }
 
   /* ---------------- 股指期权双引擎策略 ---------------- */
@@ -1665,7 +1665,7 @@
       const nb = O.idx_series.markers.filter(r => r.side === 'buy' && r.strat === '触发一·短线').length;
       const nf = O.idx_series.markers.filter(r => r.side === 'buy' && r.strat === '触发二·错杀').length;
       const nl = O.idx_series.markers.filter(r => r.side === 'buy' && r.strat === '触发三·埋伏').length;
-      inote.textContent = '共标注 ' + nb + ' 次触发一（短线）、' + nf + ' 次触发二（错杀）、' + nl + ' 次触发三（底部埋伏）买入及对应平仓点（红赚绿亏）。悬停任意标记可查看合约、手数、权利金与单笔盈亏。';
+      inote.textContent = '';
     }
     const sgEl = $('#opt-surge924');
     if (sgEl && O.surge_924) {
