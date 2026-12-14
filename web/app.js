@@ -1672,10 +1672,7 @@
       '<span style="font-size:16px;font-weight:700;color:var(--ink)">实盘模拟</span>' +
       '<span style="font-size:16px;font-weight:700;color:var(--ink)">净值 ' + fmt(nv, 4) +
       '（<span style="color:' + (ret >= 0 ? UP : DOWN) + '">' + (ret >= 0 ? '+' : '') + ret.toFixed(2) + '%</span>）</span>' +
-      ((P.positions || []).length
-        ? '<span class="eds-foot" style="margin:0">持仓：' + P.positions.map(p => p.name + ' ' + p.w + '%').join(' + ') + '</span>'
-        : '<span class="eds-foot" style="margin:0">当前空仓（全部现金）</span>') +
-      (P.cash != null ? '<span class="eds-foot" style="margin:0">现金 ' + fmt(P.cash, 0) + ' 元（短融计息）</span>' : '');
+      '';
     if (P.pending) {
       h += '<span style="font-size:12.5px;background:#FFF7E8;color:#8A5A00;border-radius:6px;padding:3px 10px">待执行：' +
         P.pending.exec_date + ' 开盘调仓：' + P.pending.note + '</span>';
@@ -2073,9 +2070,14 @@
   }
 
   /* 六维刻度对比：每个维度一条 −1 ~ +1 刻度，标出本期（实心）、上期（空心）、12 个月均（竖线） */
-  function renderDimsScale(id, radar) {
+  function renderDimsScale(id, radar, detail) {
     const box = document.getElementById(id);
     if (!box || !radar) return;
+    const DETAIL = detail || [];
+    const dimRef = k => {
+      const rows = DETAIL.filter(r => r && r.dim === k && r.z != null);
+      return rows.length ? rows.reduce((a, r) => a + r.z, 0) / rows.length : null;
+    };
     const LB = { POL: '政策面', CAP: '资金面', BAS: '基本面', TEC: '技术面', SEN: '情绪面', GLB: '海外面' };
     const ORD = ['POL', 'CAP', 'BAS', 'TEC', 'SEN', 'GLB'];
     const cur = radar.cur || {}, prev = radar.prev || {}, avg = radar.avg || {};
@@ -2091,8 +2093,10 @@
           (p != null ? '<i class="ds-prev" style="left:' + pos(p) + '%"></i>' : '') +
           (has ? '<i class="ds-cur" style="left:' + pos(c) + '%"></i>' : '') +
         '</span>' +
-        '<span class="ds-v">' + (has ? (c > 0 ? '+' : '') + c.toFixed(2) : '—') + '</span>' +
-      '</div>';
+        '<span class="ds-v' + (has ? '' : ' off') + '">' + (has ? (c > 0 ? '+' : '') + c.toFixed(2) : '—') +
+          '</span>' +
+      '</div>' + (has ? '' : '<span class="ds-note">该维度本期权重为 0，不参与打分' +
+          (dimRef(k) != null ? '（指标值 ' + (dimRef(k) > 0 ? '+' : '') + dimRef(k).toFixed(2) + '）' : '') + '</span>');
     }).join('') +
     '<div class="ds-lg"><i class="lg-cur"></i>本期 <i class="lg-prev"></i>上期 <i class="lg-avg"></i>12 个月均</div>';
   }
@@ -2200,8 +2204,11 @@
     // —— 策略子页：信号行 + 权重条 + 风险敞口 + 指标条 ——
     const avs = $('#av-signal');
     if (avs && item) {
-      avs.innerHTML = 'A股信号：周度评分 <b>' + (item.scores.fast > 0 ? '+' : '') + fmt(item.scores.fast, 2) + '</b> · ' +
-        (hold ? 'A股持有' : (eqPicks.length ? 'A股空仓（该部分转短融）' : 'A股本期未入选')) + ' · 每周五收盘后更新';
+      avs.innerHTML =
+        '<div class="sig-l1">A股信号：周度评分 <b>' + (item.scores.fast > 0 ? '+' : '') + fmt(item.scores.fast, 2) + '</b>，' +
+          (hold ? '本期入选' : (eqPicks.length ? '本期未入选（该部分转短融）' : '本期未入选')) + '。</div>' +
+        '<div class="sig-l2" id="sig-risk">当前敞口：—</div>' +
+        '<div class="sig-l2" id="sig-dd">回撤幅度：—</div>';
     }
     // 当前组合权重条（与 C 位同口径）
     const wb = $('#av-wbar');
@@ -2220,8 +2227,11 @@
         return '权益敞口 ' + c.w + '%（' + c.n + '）';
       });
       const g = st && st.gated;
-      rk.textContent = '当前敞口：' + parts.join(' + ') +
-        (g && g.cur_dd != null ? ' · 净值距高点 ' + fmtSigned(g.cur_dd, 1, '%') : '');
+      const lineR = $('#sig-risk'), lineD = $('#sig-dd');
+      if (lineR) lineR.textContent = '当前敞口：' + parts.join(' + ') + '。';
+      if (lineD) lineD.textContent = '回撤幅度：净值距高点 ' +
+        (g && g.cur_dd != null ? fmtSigned(g.cur_dd, 1, '%') : '—') + '。';
+      rk.style.display = 'none';
     }
     const mg = $('#av-metrics');
     if (mg && st && st.gated) {
@@ -2278,18 +2288,13 @@
         '</td><td>' + fmt(d.sharpe, 2) + '</td><td>' + fmtSigned(d.mdd, 1, '%') + '</td><td>' + (d.vol == null ? '—' : fmt(d.vol, 1) + '%') + '</td></tr>';
       $('#alloc-stats').innerHTML = '<table class="ind-table stats-tbl"><tr><th class="l"></th><th>年化</th><th>夏普</th><th>最大回撤</th><th>年化波动</th></tr>' +
         row('本建议（A股空仓转短融）', st.gated) + row('满仓轮动', st.strategy) +
-        row('7 指数等权', st.equal_weight) + row('沪深300', st.hs300) + '</table>' +
-        '<div class="bench">排序有效性 rank IC ' + A.rank_ic + '（近 2 年 ' + A.rank_ic_recent + '）· 年化换手 ' + A.turnover +
-        ' 倍 · 年化成本拖累 ≈ ' + (A.turnover * 0.1).toFixed(2) + '%（双边万五）</div>' +
-        (A.signal_stats ? '<div class="bench">空仓信号质量：' + A.signal_stats.n_off + ' 次转空后 13 周沪深300 中位 ' +
-          fmtSigned(A.signal_stats.off_fwd_med, 1, '%') + '（' + A.signal_stats.off_fwd_win + '% 概率下跌）· 转多后中位 ' +
-          fmtSigned(A.signal_stats.on_fwd_med, 1, '%') + ' · 空仓期累计避开 ' + fmtSigned(A.signal_stats.avoid, 1, '%') + '</div>' : '');
+        row('7 指数等权', st.equal_weight) + row('沪深300', st.hs300) + '</table>';
     }
     const allocVisible = $('#a-view-alloc') && !$('#a-view-alloc').hidden;
     // 策略构建区的图表与表格只在策略页可见时渲染（隐藏容器 echarts 宽度为 0）
     if (allocVisible && item) {
       renderRadar('radar-fast', item.radar.fast, ['POL', 'CAP', 'BAS', 'TEC', 'SEN', 'GLB']);
-      renderDimsScale('dims-fast', item.radar.fast);
+      renderDimsScale('dims-fast', item.radar.fast, item.detail && item.detail.fast);
       // 研究支撑区折叠内容：仅在展开时渲染
       const fd = $('#av-fandoc');
       if (fd && !fd.hidden) { renderFan(item); renderDistStats(item); }
@@ -2374,7 +2379,7 @@
       });
     }
     if ($('#alloc-note')) {
-      $('#alloc-note').textContent = A.method + ' 参数全部先验、无拟合。';
+      $('#alloc-note').textContent = '';
     }
   }
 
