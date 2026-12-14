@@ -1115,3 +1115,12 @@ footer.foot { border-top: 1px solid var(--line); padding: 34px 0 48px; font-size
 .eds-hero-r.hero-sig .eds-hero-sub{ font-size:14px !important; font-weight:400 !important;
   color:var(--muted) !important; line-height:1.8 !important; margin:0 !important; }
 .eds-hero-r.hero-sig .opt-trig-line b{ color:var(--ink); font-weight:600; }
+
+/* 右栏再左移一点，保证最长信号行（期权 515px）不换行 */
+.eds-hero-r.hero-sig{ padding-left:80px !important; }
+@media (max-width:900px){ .eds-hero-r.hero-sig{ padding-left:0 !important; } }
+
+/* 期权页：第一行与触发行、触发行之间、最后回撤行间距一致 */
+#opt-top .eds-hero-r.hero-sig{ gap:4px !important; }
+#opt-top .opt-trig-line span{ margin:0 !important; }
+#opt-top .opt-trig-line span + span{ margin-top:4px !important; }

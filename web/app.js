@@ -1417,7 +1417,7 @@
         (mo.overheat ? ' · <span style="color:' + DOWN + '">高位红线回避</span>' : (fired ? ' · <span style="color:' + UP + '">已触发</span>' : ' · 未触发'));
     }
     const rk = $('#opt-risk');
-    if (rk) rk.textContent = '';
+    if (rk) { rk.textContent = ''; rk.style.display = 'none'; }
     const od = $('#opt-hdd');
     if (od) {
       const cur = (O.curves && O.curves.combo) || [];
