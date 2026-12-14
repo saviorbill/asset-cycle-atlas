@@ -1104,3 +1104,14 @@ footer.foot { border-top: 1px solid var(--line); padding: 34px 0 48px; font-size
 .eds-hero-r.hero-sig .opt-trig-line span,
 .eds-hero-r.hero-sig .opt-trig-line b{ font-size:14px; }
 .eds-hero-r.hero-sig .eds-hero-sub{ font-size:14px; }
+
+/* 三页 hero 信号区：次级行统一 14px / 400 / 121 行高 1.8，行距统一由容器 gap 控制 */
+.eds-hero-r.hero-sig .sig-l2,
+.eds-hero-r.hero-sig #av-risk,
+.eds-hero-r.hero-sig #cta-risk,
+.eds-hero-r.hero-sig #opt-risk,
+.eds-hero-r.hero-sig #cta-hdd,
+.eds-hero-r.hero-sig #opt-hdd,
+.eds-hero-r.hero-sig .eds-hero-sub{ font-size:14px !important; font-weight:400 !important;
+  color:var(--muted) !important; line-height:1.8 !important; margin:0 !important; }
+.eds-hero-r.hero-sig .opt-trig-line b{ color:var(--ink); font-weight:600; }

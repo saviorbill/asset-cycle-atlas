@@ -2222,10 +2222,8 @@
     const avs = $('#av-signal');
     if (avs && item) {
       avs.innerHTML =
-        '<div class="sig-l1">A股信号：周度评分 <b>' + (item.scores.fast > 0 ? '+' : '') + fmt(item.scores.fast, 2) + '</b>，' +
-          (hold ? '本期入选' : (eqPicks.length ? '本期未入选（该部分转短融）' : '本期未入选')) + '</div>' +
-        '<div class="sig-l2" id="sig-risk">当前敞口：—</div>' +
-        '<div class="sig-l2" id="sig-dd">回撤幅度：—</div>';
+        'A股信号：周度评分 <b>' + (item.scores.fast > 0 ? '+' : '') + fmt(item.scores.fast, 2) + '</b>，' +
+          (hold ? '本期入选' : (eqPicks.length ? '本期未入选（该部分转短融）' : '本期未入选'));
     }
     // 当前组合权重条（与 C 位同口径）
     const wb = $('#av-wbar');
