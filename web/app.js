@@ -1225,8 +1225,7 @@
       '<span style="font-size:16px;font-weight:700;color:var(--ink)">实盘模拟</span>' +
       '<span style="font-size:16px;font-weight:700;color:var(--ink)">净值 ' + fmt(P.nav || 1, 4) +
       '（<span style="color:' + (retP >= 0 ? UP : DOWN) + '">' + (retP >= 0 ? '+' : '') + retP.toFixed(2) + '%</span>）</span>' +
-      '<span class="eds-foot" style="margin:0">目标波动 ' + C.target_vol + '%</span>' +
-      '<span class="eds-foot" style="margin:0">' + (P.pending && !(P.positions && Object.keys(P.positions).length) ? '待建仓（下周一开盘）：' : '持仓：') + heldTxt + '</span>' +
+      '' +
       (P.pending ? '<span style="font-size:12.5px;background:#FFF7E8;color:#8A5A00;border-radius:6px;padding:3px 10px">待执行：' +
         P.pending.exec_date + ' 开盘调仓：' + P.pending.note + '</span>' : '') + '</div>';
 
@@ -1333,7 +1332,7 @@
       c.setOption({
         animation: false,
         grid: { left: 42, right: 12, top: 40, bottom: 24 },
-        legend: { top: 0, left: 0, itemWidth: 10, itemHeight: 2, textStyle: { color: MUTED, fontSize: 10 }, selected: sel },
+        legend: { top: 0, left: 0, itemWidth: 14, itemHeight: 3, itemGap: 22, textStyle: { color: MUTED, fontSize: 12.5 }, selected: sel },
         tooltip: { trigger: 'axis', valueFormatter: v => fmtSigned(v * 100, 1, '%') },
         xAxis: { type: 'category', data: xdates, axisLabel: { show: false }, axisTick: { show: false },
           axisLine: { lineStyle: { color: GRID } } },
@@ -1371,7 +1370,7 @@
         row('本策略（多周期+基差风控）', st.cagr, st.sharpe, st.mdd, st.vol) +
         (bs.cagr != null ? row('50%轮动+50%CTA', bs.cagr, bs.sharpe, bs.mdd, bs.vol) : '') +
         row('经典海龟（55 日突破）', 17.5, 0.80, -46.8, 23.4) + '</table>' +
-        '<div class="bench">回测区间 2012-01 ~ 2026-11 · 25 个商品期货品种 · 多空双向 · 目标波动 ' + C.target_vol + '%</div>';
+        '';
     }
     const nt = $('#cta-note');
     if (nt) nt.textContent = C.method + ' 参数全部先验、无拟合。';
@@ -1445,7 +1444,7 @@
     const P = O.paper || {};
     const retP = ((P.nav || 1) - 1) * 100;
     const stateTxt = pos.length ? '持仓：' + pos.map(p => p.code + ' ' + p.lots + '手').join(' + ')
-      : (pend.length ? '待执行：' + pend.map(p => p.code + ' ' + p.lots + '手').join(' + ') : '当前空仓，等待盘后信号');
+      : (pend.length ? '待执行：' + pend.map(p => p.code + ' ' + p.lots + '手').join(' + ') : '');
     const strip = $('#opt-pp-strip');
     if (strip) strip.innerHTML = '<div style="display:flex;flex-wrap:wrap;gap:8px 26px;align-items:baseline">' +
       '<span style="font-size:16px;font-weight:700;color:var(--ink)">实盘模拟</span>' +
@@ -1485,10 +1484,10 @@
         row('触发一 · 短线反弹', O.stats.rebound, ex.rebound, '#0A1830') +
         row('触发二 · 错杀修复', O.stats.panic_fix, ex.panic_fix, '#0E9F6E') +
         row('触发三 · 底部埋伏', O.stats.lottery, ex.lottery, '#2F6BFF') + '</table>' +
-        '<div class="bench">回测区间 2022-07 ~ ' + O.asof + ' · 固定 50 万本金下注 · 已扣手续费与滑点</div>';
+        '';
     }
     const nt = $('#opt-note');
-    if (nt) nt.textContent = '赔率 PF = 总盈利 ÷ 总亏损；去 9·24 收益 = 剔除 2024 年 8–9 月开仓交易后的平仓净收益，用于检验策略是否依赖单次政策行情。';
+    if (nt) nt.textContent = '';
     const cm = $('#opt-method');
     if (cm) cm.innerHTML = O.method;
 
@@ -1575,7 +1574,7 @@
       c.setOption({
         animation: false,
         grid: { left: 48, right: 52, top: 40, bottom: 24 },
-        legend: { top: 0, left: 0, itemWidth: 14, itemHeight: 2, itemGap: 18, textStyle: { color: MUTED, fontSize: 11 } },
+        legend: { top: 0, left: 0, itemWidth: 14, itemHeight: 3, itemGap: 22, textStyle: { color: MUTED, fontSize: 12.5 } },
         tooltip: { trigger: 'axis', valueFormatter: v => fmtSigned(v * 100, 1, '%') },
         xAxis: { type: 'category', data: O.dates, axisLabel: { show: false }, axisTick: { show: false }, axisLine: { lineStyle: { color: GRID } } },
         yAxis: { type: 'value', axisLabel: { color: FAINT, fontSize: 10, formatter: v => (v * 100).toFixed(0) + '%' },
