@@ -1193,6 +1193,15 @@
     if (sg) sg.innerHTML = '信号：25 品种扫描 · 多 ' + longs.length + ' / 空 ' + shorts.length + ' · 每周五收盘更新';
     const rk = $('#cta-risk');
     if (rk) rk.textContent = '当前敞口：多头 ' + fmt(sumL, 1) + '% + 空头 ' + fmt(sumS, 1) + '% · 组合目标波动 ' + C.target_vol + '%';
+    const dd = $('#cta-hdd');
+    if (dd) {
+      const cur = (C.backtest && C.backtest.cta) || [];
+      let peak = -Infinity, curDd = null;
+      cur.forEach(v => { if (v == null) return; const nav = 1 + v; if (nav > peak) peak = nav; });
+      const last = cur[cur.length - 1];
+      if (last != null && peak > 0) curDd = ((1 + last) / peak - 1) * 100;
+      dd.textContent = '回撤幅度：净值距高点 ' + (curDd == null ? '—' : fmtSigned(curDd, 1, '%'));
+    }
 
     const mg = $('#cta-metrics');
     if (mg) {
@@ -1409,6 +1418,15 @@
     }
     const rk = $('#opt-risk');
     if (rk) rk.textContent = '';
+    const od = $('#opt-hdd');
+    if (od) {
+      const cur = (O.curves && O.curves.combo) || [];
+      let peak = -Infinity;
+      cur.forEach(v => { if (v == null) return; const nav = 1 + v; if (nav > peak) peak = nav; });
+      const last = cur[cur.length - 1];
+      const curDd = (last != null && peak > 0) ? ((1 + last) / peak - 1) * 100 : null;
+      od.textContent = '回撤幅度：净值距高点 ' + (curDd == null ? '—' : fmtSigned(curDd, 1, '%'));
+    }
 
     const mg = $('#opt-metrics');
     if (mg) {
@@ -2205,7 +2223,7 @@
     if (avs && item) {
       avs.innerHTML =
         '<div class="sig-l1">A股信号：周度评分 <b>' + (item.scores.fast > 0 ? '+' : '') + fmt(item.scores.fast, 2) + '</b>，' +
-          (hold ? '本期入选' : (eqPicks.length ? '本期未入选（该部分转短融）' : '本期未入选')) + '。</div>' +
+          (hold ? '本期入选' : (eqPicks.length ? '本期未入选（该部分转短融）' : '本期未入选')) + '</div>' +
         '<div class="sig-l2" id="sig-risk">当前敞口：—</div>' +
         '<div class="sig-l2" id="sig-dd">回撤幅度：—</div>';
     }
@@ -2227,9 +2245,9 @@
       });
       const g = st && st.gated;
       const lineR = $('#sig-risk'), lineD = $('#sig-dd');
-      if (lineR) lineR.textContent = '当前敞口：' + parts.join(' + ') + '。';
+      if (lineR) lineR.textContent = '当前敞口：' + parts.join(' + ');
       if (lineD) lineD.textContent = '回撤幅度：净值距高点 ' +
-        (g && g.cur_dd != null ? fmtSigned(g.cur_dd, 1, '%') : '—') + '。';
+        (g && g.cur_dd != null ? fmtSigned(g.cur_dd, 1, '%') : '—');
       rk.style.display = 'none';
     }
     const mg = $('#av-metrics');
