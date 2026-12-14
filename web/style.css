@@ -1071,3 +1071,16 @@ footer.foot { border-top: 1px solid var(--line); padding: 34px 0 48px; font-size
 /* 六维：空维度提示 */
 .ds-v.off{ color:var(--faint); font-weight:400; }
 .ds-note{ display:block; margin:-2px 0 6px 78px; font-size:12.5px; color:var(--faint); }
+
+/* 策略页右栏信号区：整体右移、行距拉开、二三级说明小一档 */
+.eds-hero-r.hero-sig{ padding-left:104px; }
+.eds-hero-r.hero-sig #av-signal,
+.eds-hero-r.hero-sig #cta-signal,
+.eds-hero-r.hero-sig #opt-signal{ font-size:19px; font-weight:600; color:var(--ink); line-height:1.6; }
+.eds-hero-r.hero-sig .sig-l2,
+.eds-hero-r.hero-sig #av-risk,
+.eds-hero-r.hero-sig #cta-risk,
+.eds-hero-r.hero-sig #opt-risk{ font-size:14px; color:var(--muted); line-height:1.85; }
+.sig-l1{ font-size:19px; font-weight:600; color:var(--ink); line-height:1.6; }
+.sig-l2{ font-size:14px; color:var(--muted); line-height:1.85; margin-top:2px; }
+@media (max-width:900px){ .eds-hero-r.hero-sig{ padding-left:0; } }
