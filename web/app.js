@@ -1403,7 +1403,6 @@
     }
     const sg = $('#opt-signal');
     if (sg) {
-      sg.style.fontSize = '16.5px';
       const fired = mo.reb_fire || mo.fix_fire || mo.lot_fire;
       sg.innerHTML = '中证1000：5日 ' + fmtSigned(mo.r5, 1, '%') + ' · 20日 ' + fmtSigned(mo.r20, 1, '%') + ' · 分位 ' + fmt(mo.pct250, 1) + '%' +
         (mo.overheat ? ' · <span style="color:' + DOWN + '">高位红线回避</span>' : (fired ? ' · <span style="color:' + UP + '">已触发</span>' : ' · 未触发'));
