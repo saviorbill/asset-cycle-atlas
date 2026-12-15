@@ -1779,9 +1779,7 @@
       if (cur && past.length) {
         const ws = past.map(c => c.weeks).sort((a, b) => a - b);
         const lo = ws[0], hi = ws[ws.length - 1], med = ws[Math.floor(ws.length / 2)];
-        const cmp = cur.weeks >= med ? '已超过历轮中位 ' : '距历轮中位还有 ';
-        bp.textContent = '本轮熊市（自 ' + cur.start + ' 高点）已 ' + cur.weeks + ' 周 · 历轮 ' + lo + '–' + hi +
-          ' 周（中位 ' + med + '）· ' + cmp + Math.abs(cur.weeks - med) + ' 周';
+        bp.textContent = '本轮熊市 ' + cur.weeks + ' 周 · 历轮中位 ' + med;
         bp.hidden = false;
       } else {
         bp.hidden = true;
@@ -1794,13 +1792,13 @@
       const ratio = avg ? w / avg : 1;
       let txt = '', cls = '';
       if (it.main === '熊市') {
-        if (ratio >= 0.8) { txt = '已接近历史平均持续期，但熊市见底要靠价格确认，现在仍偏防御，别提前抢跑。'; cls = 'warn'; }
-        else { txt = '距离历史平均持续期还有空间，倾向防御，等价格与成交量给出转向信号。'; cls = ''; }
+        if (ratio >= 0.8) { txt = '已接近历史均值 · 仍偏防御'; cls = 'warn'; }
+        else { txt = '距均值还有空间 · 仍偏防御'; cls = ''; }
       } else if (it.main === '牛市') {
-        if (ratio >= 1) { txt = '已超过历史平均持续期，注意过热与回撤风险，可逐步兑现。'; cls = 'warn'; }
-        else { txt = '仍在历史平均持续期内，可持股，但要盯住动量与成交热度是否转弱。'; cls = ''; }
+        if (ratio >= 1) { txt = '已超历史均值 · 注意过热'; cls = 'warn'; }
+        else { txt = '仍在均值内 · 可持股'; cls = ''; }
       } else {
-        txt = '方向不明，先看信号（趋势与成交）再做仓位决定。';
+        txt = '方向不明 · 先看信号';
       }
       pc0.textContent = txt;
       pc0.className = 'ph-concl ' + cls;
@@ -1814,23 +1812,22 @@
         Math.max(0, pc(hs.p75_w || 0) - pc(hs.p25_w || 0)) + '%"></div>' +
         '<div class="pp-avg" style="left:' + pc(hs.avg_w) + '%"></div>' +
         '<div class="pp-dot" style="left:' + pc(it.weeks) + '%;background:' + color + '"></div></div>' +
-        '<div class="pp-lbl"><span>0</span><span class="pp-lbl-r">灰带=历史中间 50%（' + (hs.p25_w || '—') + '–' + (hs.p75_w || '—') + ' 周）· 竖线=均值 ' + hs.avg_w + ' 周</span></div>';
+        '';
     }
     const hist = $('#ph-hist');
     if (hist) {
-      const r = (n, d) => !d ? '' : '<tr><td class="l">' + n + '</td><td>' + d.n + '</td><td>' + d.avg_w +
+      const r = (n, d) => !d ? '' : '<tr>' + (n ? '<td class="l">' + n + '</td>' : '') + '<td>' + d.n + '</td><td>' + d.avg_w +
         '</td><td>' + fmtSigned(d.mean_ret, 1, '%') + '</td><td>' + fmtSigned(d.med_dd, 1, '%') +
         '</td><td>' + (d.med_fwd == null ? '—' : fmtSigned(d.med_fwd, 1, '%')) + '</td></tr>';
-      hist.innerHTML = '<table class="ind-table"><tr><th class="l">阶段</th><th>历史段数</th><th>平均持续(周)</th>' +
+      hist.innerHTML = '<table class="ind-table"><tr><th>历史段数</th><th>平均持续(周)</th>' +
         '<th>这段平均涨跌</th><th>最深回撤中位</th><th>之后半年中位</th></tr>' +
-        r('同一子状态「' + it.sub + '」', it.hist_sub) + r('同一大类「' + it.main + '」', it.hist_main) + '</table>';
+        r('', it.hist_sub) + r('', it.hist_main) + '</table>';
     }
     const lag = $('#ph-lag');
     if (lag) {
       const sn = it.sens || {};
       const same = sn['±2%'] === sn['±3%'] && sn['±3%'] === sn['±5%'];
-      lag.textContent = '判定滞后顶/底 4–8 周 · 切换需连续 2 周确认 · ±2%/3%/5% 阈值下均为「' + (sn['±3%'] || '—') + '」' +
-        (same ? '' : '（注意：对阈值敏感）');
+      lag.hidden = true;
     }
     const gz = $('#ph-gauges');
     if (gz && it.gauges) {
