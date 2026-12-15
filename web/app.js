@@ -2178,7 +2178,7 @@
         else { txt = '空仓'; }
       }
       ava.textContent = txt;
-      ava.className = 'eds-verdict hv-verb ' + cls;
+      ava.className = 'eds-verdict ' + cls;
       const as = $('#av-assets');
       if (as) as.textContent = wcomp.length
         ? wcomp.map(c => c.n + ' ' + c.w + '%').join('   ·   ')
