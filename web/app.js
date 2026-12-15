@@ -1187,7 +1187,11 @@
         (sumL > 0 ? '<div class="wbar-seg" style="width:' + sumL + '%;background:#D23B3B">' + (sumL >= 8 ? '<span>多头 ' + fmt(sumL, 0) + '%</span>' : '') + '</div>' : '') +
         (sumS > 0 ? '<div class="wbar-seg" style="width:' + sumS + '%;background:#0E9F6E"><span>空头 ' + fmt(sumS, 0) + '%</span></div>' : '') +
         (cashW > 3 ? '<div class="wbar-seg" style="width:' + cashW + '%;background:#9AA5B1"><span>闲置 ' + fmt(cashW, 0) + '%</span></div>' : '') +
-        '</div>';
+        '</div>' +
+        '<div class="eds-foot wbar-legend" style="margin-top:8px">' +
+          '<span style="color:#D23B3B">■</span> 多头 ' + fmt(sumL, 1) + '% · ' +
+          '<span style="color:#0E9F6E">■</span> 空头 ' + fmt(sumS, 1) + '% · ' +
+          '<span style="color:#9AA5B1">■</span> 闲置 ' + fmt(cashW, 1) + '%</div>';
     }
     const sg = $('#cta-signal');
     if (sg) sg.innerHTML = '<span class="kvl">信号</span><span class="kvv">25 品种扫描 · 多 ' + longs.length + ' / 空 ' + shorts.length + ' · 每周五收盘更新</span>';
@@ -2232,7 +2236,10 @@
     const wb = $('#av-wbar');
     if (wb && wcomp.length) {
       wb.innerHTML = '<div class="wbar-track">' + wcomp.map(c =>
-        '<div class="wbar-seg" style="width:' + c.w + '%;background:' + (COLORS[c.n] || CASH_C) + '"></div>').join('') + '</div>';
+        '<div class="wbar-seg" style="width:' + c.w + '%;background:' + (COLORS[c.n] || CASH_C) + '"></div>').join('') + '</div>' +
+        '<div class="eds-foot wbar-legend" style="margin-top:8px">' +
+          wcomp.map(c => '<span style="color:' + (COLORS[c.n] || CASH_C) + '">■</span> ' + c.n + ' ' + c.w + '%').join(' · ') +
+        '</div>';
     }
     const rk = $('#av-risk');
     if (rk && wcomp.length) {

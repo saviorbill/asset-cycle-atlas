@@ -1167,3 +1167,20 @@ footer.foot { border-top: 1px solid var(--line); padding: 34px 0 48px; font-size
 /* 期权触发行：去掉旧卡片式左边框，按 kv 行展示 */
 .kvr.opt-trig{ border:0 !important; padding-left:0 !important; margin:0 !important; }
 .kvr.opt-trig .kvv b{ color:var(--ink); font-weight:600; display:inline !important; font-size:inherit !important; margin:0 !important; }
+
+/* ===== 三页 hero 几何统一 ===== */
+/* 1) 右栏一律顶端对齐、行距 22px（此前指数页是 display:block，gap 不生效） */
+#a-view-alloc .hv-r{ display:flex !important; flex-direction:column; justify-content:flex-start !important; }
+.eds-hero-r.hero-sig{ justify-content:flex-start !important; }
+/* 2) 左侧节奏：kicker → 20px → 结论 → 16px → 条 → 图例 */
+.hv-row{ margin:20px 0 16px !important; }
+.eds-hero-l > .eds-verdict{ margin:20px 0 16px; }
+/* 3) 三个权重条统一 6px 细条、不塞文字 */
+.eds-hero .wbar-track{ height:6px !important; border-radius:3px; }
+.eds-hero .wbar-seg span{ display:none !important; }
+.wbar-legend{ font-size:12.5px; color:var(--faint); }
+
+/* hero 微调：资产行与结论等高、右栏首行字号一致 */
+.hv-assets{ line-height:1 !important; }
+.hv-row{ align-items:baseline; }
+#av-signal.kvr .kvv{ font-size:14px !important; }
