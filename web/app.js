@@ -1194,7 +1194,7 @@
           '<span style="color:#9AA5B1">■</span> 闲置 ' + fmt(cashW, 1) + '%</div>';
     }
     const sg = $('#cta-signal');
-    if (sg) sg.innerHTML = '<span class="kvl">信号</span><span class="kvv">25 品种扫描 · 多 ' + longs.length + ' / 空 ' + shorts.length + ' · 每周五收盘更新</span>';
+    if (sg) sg.innerHTML = '<span class="kvl">信号</span><span class="kvv">25 品种扫描 · 多 ' + longs.length + ' / 空 ' + shorts.length + '</span>';
     const rk = $('#cta-risk');
     if (rk) { rk.hidden = false; rk.innerHTML = '<span class="kvl">当前敞口</span><span class="kvv">多头 ' +
       fmt(sumL, 1) + '% + 空头 ' + fmt(sumS, 1) + '% · 组合目标波动 ' + C.target_vol + '%</span>'; }
@@ -1242,7 +1242,7 @@
         '<tr><td class="l">' + (P.pending ? P.pending.exec_date : C.asof) + '</td><td class="l">#' + (r.rank || '—') + ' ' + r.sym + '</td><td>' + r.dir +
         '</td><td>' + r.weight + '%</td><td>' + (r.carry == null ? '—' : fmtSigned(r.carry, 1, '%')) + '</td></tr>').join('') + '</table>';
     const pn = $('#cta-pp-note');
-    if (pn) pn.textContent = '周五收盘按综合分优选 前 8 名（单板块最多 2 个、排名缓冲带 +8），下周一开盘价成交；模拟盘逐周结算连续复权收益，暂不计合约乘数取整。';
+    if (pn) pn.textContent = '按综合分优选 前 8 名（单板块最多 2 个、排名缓冲带 +8），下周一开盘价成交；模拟盘逐周结算连续复权收益，暂不计合约乘数取整。';
 
     const tv = $('#cta-tvol'); if (tv) tv.textContent = C.target_vol + '%';
     const gr = $('#cta-gross'); if (gr) gr.textContent = fmt(gross, 1) + '%';
@@ -1279,7 +1279,7 @@
         '<div class="eds-foot">单板块合计敞口不超过组合总单位的 1/3（组合风控上限）</div>';
     }
     const sw = $('#cta-switches');
-    if (sw) sw.innerHTML = '<div class="eds-foot">每周五按综合分优选 前 8 名（单板块≤2），已持有品种跌出前 16 名或趋势转弱才换出；下周一开盘执行。</div>';
+    if (sw) sw.innerHTML = '<div class="eds-foot">按综合分优选 前 8 名（单板块≤2），已持有品种跌出前 16 名或趋势转弱才换出；下周一开盘执行。</div>';
     const yr = $('#cta-yearly');
     if (yr && C.backtest.yearly) {
       const yc = v => '<td style="color:' + (v >= 0 ? UP : DOWN) + '">' + fmtSigned(v, 1, '%') + '</td>';
@@ -2045,7 +2045,7 @@
     }
     const pf = $('#ph-foot');
     if (pf) {
-      pf.textContent = it.name + ' · 周频阶段判定（连续 2 周确认）+ 日频相似匹配（≥80%）· 每周五收盘后更新 · 判定与统计口径见各展开说明 · 历史规律不构成投资建议';
+      pf.textContent = it.name + ' · 周频阶段判定（连续 2 周确认）+ 日频相似匹配（≥80%）· 判定与统计口径见各展开说明 · 历史规律不构成投资建议';
     }
   }
 
