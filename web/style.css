@@ -1184,3 +1184,6 @@ footer.foot { border-top: 1px solid var(--line); padding: 34px 0 48px; font-size
 .hv-assets{ line-height:1 !important; }
 .hv-row{ align-items:baseline; }
 #av-signal.kvr .kvv{ font-size:14px !important; }
+
+/* 行数多的页（期权 5 行）收紧间距，保持整块高度接近其它两页 */
+#opt-top .eds-hero-r.hero-sig{ gap:10px !important; }
