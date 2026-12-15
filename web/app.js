@@ -1209,10 +1209,9 @@
     if (mg) {
       const calmar = st.calmar != null ? st.calmar : (st.mdd ? (st.cagr / Math.abs(st.mdd)).toFixed(2) : '—');
       const cell = (k, v) => '<div><div class="mk">' + k + '</div><div class="mv">' + v + '</div></div>';
-      mg.innerHTML = '<div class="mrow mrow-1">' +
+      mg.innerHTML = '<div class="mrow">' +
         cell('年化收益', fmtSigned(st.cagr, 1, '%')) + cell('夏普比率', fmt(st.sharpe, 2)) +
-        cell('最大回撤', fmtSigned(st.mdd, 1, '%')) + cell('卡玛', calmar) + '</div>' +
-        '<div class="mrow mrow-2">' +
+        cell('最大回撤', fmtSigned(st.mdd, 1, '%')) + cell('卡玛', calmar) +
         cell('Sortino', fmt(st.sortino, 2)) + cell('年化波动', fmt(st.vol, 1) + '%') +
         cell('最长水下', st.max_uw + ' 交易日') + cell('月度胜率', st.month_win + '%') + '</div>';
     }
@@ -1435,13 +1434,12 @@
     const mg = $('#opt-metrics');
     if (mg) {
       const cell = (k, v, color) => '<div><div class="mk">' + k + '</div><div class="mv"' + (color ? ' style="color:' + color + '"' : '') + '>' + v + '</div></div>';
-      mg.innerHTML = '<div class="mrow mrow-1">' +
+      mg.innerHTML = '<div class="mrow">' +
         cell('累计收益', fmtSigned(st.total_ret, 1, '%'), st.total_ret >= 0 ? UP : DOWN) +
         cell('赔率 PF', fmt(st.pf, 2)) +
-        cell('最大回撤', fmtSigned(st.mdd, 1, '%'), DOWN) +
-        cell('夏普比率', fmt(st.sharpe, 2)) + '</div>' +
-        '<div class="mrow mrow-2">' +
         cell('最大单笔倍数', fmt(st.max_mult, 1) + 'x') +
+        cell('最大回撤', fmtSigned(st.mdd, 1, '%'), DOWN) +
+        cell('夏普比率', fmt(st.sharpe, 2)) +
         cell('单笔最大亏损', fmtSigned(st.worst_trade, 0, ' 元')) +
         cell('交易笔数', st.n_trades + ' 笔') +
         cell('胜率', fmt(st.win_rate, 0) + '%') + '</div>';
@@ -2259,10 +2257,9 @@
       const g = st.gated;
       const calmar = g.mdd ? (g.cagr / Math.abs(g.mdd)).toFixed(2) : '—';
       const cell = (k, v) => '<div><div class="mk">' + k + '</div><div class="mv">' + v + '</div></div>';
-      mg.innerHTML = '<div class="mrow mrow-1">' +
+      mg.innerHTML = '<div class="mrow">' +
         cell('年化收益', fmtSigned(g.cagr, 1, '%')) + cell('夏普比率', fmt(g.sharpe, 2)) +
-        cell('最大回撤', fmtSigned(g.mdd, 1, '%')) + cell('卡玛', calmar) + '</div>' +
-        '<div class="mrow mrow-2">' +
+        cell('最大回撤', fmtSigned(g.mdd, 1, '%')) + cell('卡玛', calmar) +
         cell('Sortino', g.sortino == null ? '—' : fmt(g.sortino, 2)) +
         cell('年化波动', g.vol == null ? '—' : fmt(g.vol, 1) + '%') +
         cell('最长水下', g.max_uw == null ? '—' : g.max_uw + ' 周') +
