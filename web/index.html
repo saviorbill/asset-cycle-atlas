@@ -8,7 +8,7 @@
 <meta http-equiv="Expires" content="0" />
 <title>Where are we? · 金融资产周期复盘</title>
 <link rel="preload" href="fonts/noto-serif-sc.woff2" as="font" type="font/woff2" crossorigin />
-<link rel="stylesheet" href="style.css?v=202612142350" />
+<link rel="stylesheet" href="style.css?v=202612151430" />
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%235B8CFF'/%3E%3Cstop offset='1' stop-color='%231E4FD8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='40' height='40' rx='10' fill='url(%23g)'/%3E%3Ccircle cx='20' cy='20' r='11.5' fill='none' stroke='%23FFFFFF' stroke-width='3' stroke-dasharray='61.2 11' stroke-linecap='round'/%3E%3Ccircle cx='30.2' cy='14.7' r='3.2' fill='%23FFFFFF'/%3E%3C/svg%3E" />
 <link rel="icon" type="image/png" sizes="256x256" href="favicon.png?v=202612142340" />
 <link rel="apple-touch-icon" href="favicon.png?v=202612142340" />
@@ -415,16 +415,19 @@
         <!-- ===== 子页二：资产配置（量化策略布局） ===== -->
         <div id="a-view-alloc" hidden>
           <section class="eds-hero" id="s-top" style="padding:38px 0 22px">
-            <div class="eds-hero-l">
+            <div class="eds-hero-l hv-l">
               <div class="kicker">Strategy · 大类资产周频轮动</div>
-              <div class="eds-verdict" id="av-act" style="font-size:44px">—</div>
-              <div class="wbar" id="av-wbar"></div>
+              <div class="hv-row">
+                <div class="eds-verdict hv-verb" id="av-act" style="font-size:44px">—</div>
+                <div class="hv-assets" id="av-assets"></div>
+              </div>
+              <div class="wbar hv-bar" id="av-wbar"></div>
             </div>
-            <div class="eds-hero-r hero-sig" style="display:flex;flex-direction:column;justify-content:center;gap:20px">
-              <div id="av-signal" class="sig-l1" style="color:var(--ink)">—</div>
-              <div class="sig-l2" id="sig-risk">当前敞口：—</div>
-              <div class="sig-l2" id="sig-dd">回撤幅度：—</div>
-              <div class="eds-hero-sub" id="av-risk"></div>
+            <div class="eds-hero-r hero-sig hv-r">
+              <div class="kvr" id="av-signal">—</div>
+              <div class="kvr" id="sig-risk" hidden></div>
+              <div class="kvr" id="sig-dd" hidden></div>
+              <div class="eds-hero-sub" id="av-risk" hidden></div>
             </div>
           </section>
           <div id="av-metrics"></div>
@@ -557,9 +560,9 @@
           <div class="wbar" id="cta-wbar"></div>
         </div>
         <div class="eds-hero-r hero-sig" style="display:flex;flex-direction:column;justify-content:center;gap:20px">
-          <div id="cta-signal" style="font-size:19px;font-weight:600;color:var(--ink);line-height:1.6">—</div>
-          <div class="eds-hero-sub" id="cta-risk"></div>
-          <div class="eds-hero-sub" id="cta-hdd"></div>
+          <div class="kvr" id="cta-signal">—</div>
+          <div class="kvr" id="cta-risk" hidden></div>
+          <div class="kvr" id="cta-hdd" hidden></div>
         </div>
       </section>
       <div id="cta-metrics"></div>
@@ -640,14 +643,14 @@
           <div class="wbar" id="opt-wbar"></div>
         </div>
         <div class="eds-hero-r hero-sig" style="display:flex;flex-direction:column;justify-content:center;gap:20px">
-          <div id="opt-signal" style="font-size:19px;font-weight:600;color:var(--ink);line-height:1.6">—</div>
-          <div class="eds-hero-sub" id="opt-risk"></div>
+          <div class="kvr" id="opt-signal">—</div>
+          <div class="eds-hero-sub" id="opt-risk" hidden></div>
           <div class="eds-hero-sub opt-trig-line">
             <span><b>触发一 短线反弹</b> 5 日急跌 ≤−6%（5% 仓）</span>
             <span><b>触发二 错杀修复</b> 20 日急跌 ≤−12% 且分位 ≤50%（5% 仓）</span>
             <span><b>触发三 底部埋伏</b> 一年分位 ≤5% 且 20 日跌 ≥5%（1% 仓）</span>
           </div>
-          <div class="eds-hero-sub" id="opt-hdd"></div>
+          <div class="kvr" id="opt-hdd" hidden></div>
         </div>
       </section>
       <div id="opt-metrics"></div>
@@ -894,6 +897,6 @@
 <script src="silver.js?v=202612140800"></script>
 <script src="paper.js?v=2026121102"></script>
 <script src="astate.js?v=2026120101"></script>
-<script src="app.js?v=202612142355"></script>
+<script src="app.js?v=202612151400"></script>
 </body>
 </html>

@@ -1190,9 +1190,10 @@
         '</div>';
     }
     const sg = $('#cta-signal');
-    if (sg) sg.innerHTML = '信号：25 品种扫描 · 多 ' + longs.length + ' / 空 ' + shorts.length + ' · 每周五收盘更新';
+    if (sg) sg.innerHTML = '<span class="kvl">信号</span><span class="kvv">25 品种扫描 · 多 ' + longs.length + ' / 空 ' + shorts.length + ' · 每周五收盘更新</span>';
     const rk = $('#cta-risk');
-    if (rk) rk.textContent = '当前敞口：多头 ' + fmt(sumL, 1) + '% + 空头 ' + fmt(sumS, 1) + '% · 组合目标波动 ' + C.target_vol + '%';
+    if (rk) { rk.hidden = false; rk.innerHTML = '<span class="kvl">当前敞口</span><span class="kvv">多头 ' +
+      fmt(sumL, 1) + '% + 空头 ' + fmt(sumS, 1) + '% · 组合目标波动 ' + C.target_vol + '%</span>'; }
     const dd = $('#cta-hdd');
     if (dd) {
       const cur = (C.backtest && C.backtest.cta) || [];
@@ -1200,16 +1201,18 @@
       cur.forEach(v => { if (v == null) return; const nav = 1 + v; if (nav > peak) peak = nav; });
       const last = cur[cur.length - 1];
       if (last != null && peak > 0) curDd = ((1 + last) / peak - 1) * 100;
-      dd.textContent = '回撤幅度：净值距高点 ' + (curDd == null ? '—' : fmtSigned(curDd, 1, '%'));
+      dd.hidden = false;
+      dd.innerHTML = '<span class="kvl">回撤幅度</span><span class="kvv">净值距高点 ' + (curDd == null ? '—' : fmtSigned(curDd, 1, '%')) + '</span>';
     }
 
     const mg = $('#cta-metrics');
     if (mg) {
       const calmar = st.calmar != null ? st.calmar : (st.mdd ? (st.cagr / Math.abs(st.mdd)).toFixed(2) : '—');
       const cell = (k, v) => '<div><div class="mk">' + k + '</div><div class="mv">' + v + '</div></div>';
-      mg.innerHTML = '<div class="mrow">' +
+      mg.innerHTML = '<div class="mrow mrow-1">' +
         cell('年化收益', fmtSigned(st.cagr, 1, '%')) + cell('夏普比率', fmt(st.sharpe, 2)) +
-        cell('最大回撤', fmtSigned(st.mdd, 1, '%')) + cell('卡玛', calmar) +
+        cell('最大回撤', fmtSigned(st.mdd, 1, '%')) + cell('卡玛', calmar) + '</div>' +
+        '<div class="mrow mrow-2">' +
         cell('Sortino', fmt(st.sortino, 2)) + cell('年化波动', fmt(st.vol, 1) + '%') +
         cell('最长水下', st.max_uw + ' 交易日') + cell('月度胜率', st.month_win + '%') + '</div>';
     }
@@ -1412,8 +1415,9 @@
     const sg = $('#opt-signal');
     if (sg) {
       const fired = mo.reb_fire || mo.fix_fire || mo.lot_fire;
-      sg.innerHTML = '中证1000：5日 ' + fmtSigned(mo.r5, 1, '%') + ' · 20日 ' + fmtSigned(mo.r20, 1, '%') + ' · 分位 ' + fmt(mo.pct250, 1) + '%' +
-        (mo.overheat ? ' · <span style="color:' + DOWN + '">高位红线回避</span>' : (fired ? ' · <span style="color:' + UP + '">已触发</span>' : ' · 未触发'));
+      sg.innerHTML = '<span class="kvl">信号</span><span class="kvv">中证1000：5日 ' + fmtSigned(mo.r5, 1, '%') + ' · 20日 ' +
+        fmtSigned(mo.r20, 1, '%') + ' · 分位 ' + fmt(mo.pct250, 1) + '%' +
+        (mo.overheat ? ' · <span style="color:' + DOWN + '">高位红线回避</span>' : (fired ? ' · <span style="color:' + UP + '">已触发</span>' : ' · 未触发')) + '</span>';
     }
     const rk = $('#opt-risk');
     if (rk) { rk.textContent = ''; rk.style.display = 'none'; }
@@ -1424,18 +1428,20 @@
       cur.forEach(v => { if (v == null) return; const nav = 1 + v; if (nav > peak) peak = nav; });
       const last = cur[cur.length - 1];
       const curDd = (last != null && peak > 0) ? ((1 + last) / peak - 1) * 100 : null;
-      od.textContent = '回撤幅度：净值距高点 ' + (curDd == null ? '—' : fmtSigned(curDd, 1, '%'));
+      od.hidden = false;
+      od.innerHTML = '<span class="kvl">回撤幅度</span><span class="kvv">净值距高点 ' + (curDd == null ? '—' : fmtSigned(curDd, 1, '%')) + '</span>';
     }
 
     const mg = $('#opt-metrics');
     if (mg) {
       const cell = (k, v, color) => '<div><div class="mk">' + k + '</div><div class="mv"' + (color ? ' style="color:' + color + '"' : '') + '>' + v + '</div></div>';
-      mg.innerHTML = '<div class="mrow">' +
+      mg.innerHTML = '<div class="mrow mrow-1">' +
         cell('累计收益', fmtSigned(st.total_ret, 1, '%'), st.total_ret >= 0 ? UP : DOWN) +
         cell('赔率 PF', fmt(st.pf, 2)) +
-        cell('最大单笔倍数', fmt(st.max_mult, 1) + 'x') +
         cell('最大回撤', fmtSigned(st.mdd, 1, '%'), DOWN) +
-        cell('夏普比率', fmt(st.sharpe, 2)) +
+        cell('夏普比率', fmt(st.sharpe, 2)) + '</div>' +
+        '<div class="mrow mrow-2">' +
+        cell('最大单笔倍数', fmt(st.max_mult, 1) + 'x') +
         cell('单笔最大亏损', fmtSigned(st.worst_trade, 0, ' 元')) +
         cell('交易笔数', st.n_trades + ' 笔') +
         cell('胜率', fmt(st.win_rate, 0) + '%') + '</div>';
@@ -2169,15 +2175,15 @@
     if (ava) {
       let txt = '—', cls = 'flat';
       if (item && item.scores.fast != null) {
-        if (picks.length) {
-          const short = n => n.replace(/ETF$/, '');
-          txt = '持有：' + wcomp.map(c => short(c.n)).join('+');
-          cls = hold ? 'hold' : 'flat';
-        }
-        else { txt = '空仓：全部短融'; }
+        if (picks.length) { txt = '持有'; cls = hold ? 'hold' : 'flat'; }
+        else { txt = '空仓'; }
       }
       ava.textContent = txt;
-      ava.className = 'eds-verdict ' + cls;
+      ava.className = 'eds-verdict hv-verb ' + cls;
+      const as = $('#av-assets');
+      if (as) as.textContent = wcomp.length
+        ? wcomp.map(c => c.n + ' ' + c.w + '%').join('   ·   ')
+        : '全部短融';
     }
     if ($('#alloc-rank')) {
       const max = Math.max.apply(null, A.ranking.map(r => Math.abs(r.score))) || 1;
@@ -2221,15 +2227,14 @@
     const avs = $('#av-signal');
     if (avs && item) {
       avs.innerHTML =
-        'A股信号：周度评分 <b>' + (item.scores.fast > 0 ? '+' : '') + fmt(item.scores.fast, 2) + '</b>，' +
-          (hold ? '本期入选' : (eqPicks.length ? '本期未入选（该部分转短融）' : '本期未入选'));
+        '<span class="kvl">A股信号</span><span class="kvv">周度评分 <b>' + (item.scores.fast > 0 ? '+' : '') + fmt(item.scores.fast, 2) + '</b> · ' +
+          (hold ? '本期入选' : (eqPicks.length ? '本期未入选（该部分转短融）' : '本期未入选')) + '</span>';
     }
     // 当前组合权重条（与 C 位同口径）
     const wb = $('#av-wbar');
     if (wb && wcomp.length) {
       wb.innerHTML = '<div class="wbar-track">' + wcomp.map(c =>
-        '<div class="wbar-seg" style="width:' + c.w + '%;background:' + (COLORS[c.n] || CASH_C) + '">' +
-        '<span>' + c.n + ' ' + c.w + '%</span></div>').join('') + '</div>';
+        '<div class="wbar-seg" style="width:' + c.w + '%;background:' + (COLORS[c.n] || CASH_C) + '"></div>').join('') + '</div>';
     }
     const rk = $('#av-risk');
     if (rk && wcomp.length) {
@@ -2242,9 +2247,11 @@
       });
       const g = st && st.gated;
       const lineR = $('#sig-risk'), lineD = $('#sig-dd');
-      if (lineR) lineR.textContent = '当前敞口：' + parts.join(' + ');
-      if (lineD) lineD.textContent = '回撤幅度：净值距高点 ' +
-        (g && g.cur_dd != null ? fmtSigned(g.cur_dd, 1, '%') : '—');
+      if (lineR) { lineR.hidden = false;
+        lineR.innerHTML = '<span class="kvl">当前敞口</span><span class="kvv">' + parts.join(' + ') + '</span>'; }
+      if (lineD) { lineD.hidden = false;
+        lineD.innerHTML = '<span class="kvl">回撤幅度</span><span class="kvv">净值距高点 ' +
+          (g && g.cur_dd != null ? fmtSigned(g.cur_dd, 1, '%') : '—') + '</span>'; }
       rk.style.display = 'none';
     }
     const mg = $('#av-metrics');
@@ -2252,9 +2259,10 @@
       const g = st.gated;
       const calmar = g.mdd ? (g.cagr / Math.abs(g.mdd)).toFixed(2) : '—';
       const cell = (k, v) => '<div><div class="mk">' + k + '</div><div class="mv">' + v + '</div></div>';
-      mg.innerHTML = '<div class="mrow">' +
+      mg.innerHTML = '<div class="mrow mrow-1">' +
         cell('年化收益', fmtSigned(g.cagr, 1, '%')) + cell('夏普比率', fmt(g.sharpe, 2)) +
-        cell('最大回撤', fmtSigned(g.mdd, 1, '%')) + cell('卡玛', calmar) +
+        cell('最大回撤', fmtSigned(g.mdd, 1, '%')) + cell('卡玛', calmar) + '</div>' +
+        '<div class="mrow mrow-2">' +
         cell('Sortino', g.sortino == null ? '—' : fmt(g.sortino, 2)) +
         cell('年化波动', g.vol == null ? '—' : fmt(g.vol, 1) + '%') +
         cell('最长水下', g.max_uw == null ? '—' : g.max_uw + ' 周') +

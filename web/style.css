@@ -1124,3 +1124,35 @@ footer.foot { border-top: 1px solid var(--line); padding: 34px 0 48px; font-size
 #opt-top .eds-hero-r.hero-sig{ gap:4px !important; }
 #opt-top .opt-trig-line span{ margin:0 !important; }
 #opt-top .opt-trig-line span + span{ margin-top:4px !important; }
+
+/* ===== 策略页 hero · 方案 A ===== */
+.hv-l{ max-width:100%; }
+.hv-row{ display:flex; align-items:baseline; gap:22px; flex-wrap:wrap; margin-top:2px; }
+.hv-verb{ margin:0 !important; line-height:1.02; }
+.hv-assets{ font-size:22px; font-weight:600; color:var(--ink-2); letter-spacing:-.01em;
+            font-variant-numeric:tabular-nums; }
+.hv-bar .wbar-track{ height:6px !important; border-radius:3px; }
+.hv-bar .wbar-seg span{ display:none !important; }
+.hv-r{ gap:14px !important; }
+.kvr{ display:grid; grid-template-columns:88px minmax(0,1fr); gap:14px; align-items:baseline;
+      font-size:14px; line-height:1.8; }
+.kvr .kvl{ font-size:13px; color:var(--faint); white-space:nowrap; }
+.kvr .kvv{ color:var(--muted); }
+.kvr .kvv b{ color:var(--ink); font-weight:700; }
+#av-signal.kvr .kvv{ color:var(--ink); font-size:15px; font-weight:600; }
+/* 指标两档：4 主（20px）+ 4 次（14px 灰） */
+.mrow-1{ grid-template-columns:repeat(4, minmax(0,1fr)) !important; }
+.mrow-2{ grid-template-columns:repeat(4, minmax(0,1fr)) !important; margin-top:14px; padding-top:14px;
+         border-top:1px solid var(--line); }
+.mrow-2 .mv{ font-size:14px !important; color:var(--muted) !important; font-weight:600 !important; }
+.mrow-2 .mk{ font-size:11.5px !important; }
+@media (max-width:820px){
+  .hv-assets{ font-size:17px; }
+  .mrow-1, .mrow-2{ grid-template-columns:repeat(2, minmax(0,1fr)) !important; }
+  .kvr{ grid-template-columns:76px minmax(0,1fr); }
+}
+
+/* kv 行标签列收窄，给值留空间 */
+.kvr{ grid-template-columns:72px minmax(0,1fr) !important; }
+.kvr .kvv{ font-size:14px !important; }
+#av-signal.kvr .kvv{ font-size:15px !important; }
