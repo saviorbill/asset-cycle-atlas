@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""股指期权边缘策略（一种策略、三种触发） · 每日盘后一键信号扫描
+"""股指期权股指期权策略（一种策略、三种触发） · 每日盘后一键信号扫描
 
 用法（建议每个交易日 16:00 后运行，Tushare 结算价更新完毕后）：
   /usr/bin/python3 src/daily_option_signal.py            # 更新行情 + 重算 + 打印信号
@@ -35,7 +35,7 @@ def main():
             ut.update_opt(ut.get_pro())
         except Exception as e:  # noqa: BLE001
             print("[警告] 行情更新失败，沿用本地缓存：%s" % str(e)[:80])
-    print("[2/2] 重算边缘策略与三种触发信号...")
+    print("[2/2] 重算股指期权策略与三种触发信号...")
     out = build_option.main()
 
     pos = out.get("positions", [])
@@ -43,7 +43,7 @@ def main():
     mons = out.get("monitors", [])
 
     print("\n" + "=" * 68)
-    print(" 股指期权边缘策略 · 盘后信号报告（数据截至 %s）" % out["asof"])
+    print(" 股指期权股指期权策略 · 盘后信号报告（数据截至 %s）" % out["asof"])
     print("=" * 68)
     if pend:
         print("【明日待执行买入】")

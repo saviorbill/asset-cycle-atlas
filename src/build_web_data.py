@@ -422,11 +422,11 @@ KLINE_FILES = {
 }
 
 TENCENT_CODES = {
-    "上证指数": "sh000001", "沪深300": "sh000300", "创业板指": "sz399006",
-    "中证500": "sh000905", "中证1000": "sh000852", "科创50": "sh000688",
+    "上证指数": "sh000001", "沪深300": "sh000300", "上证50": "sh000016", "创业板指": "sz399006",
+    "中证500": "sh000905", "中证1000": "sh000852", "中证2000": "sh932000", "科创50": "sh000688",
 }
 EASTMONEY_SECIDS = {
-    "上证指数": "1.000001", "沪深300": "1.000300", "创业板指": "0.399006",
+    "上证指数": "1.000001", "沪深300": "1.000300", "上证50": "1.000016", "创业板指": "0.399006",
     "中证500": "1.000905", "中证1000": "1.000852", "中证2000": "2.932000", "科创50": "1.000688",
 }
 
@@ -494,8 +494,34 @@ def _fetch_tencent_tail(name, days=8):
     return _fetch_eastmoney_tail(name, days)
 
 
+def _fetch_full_history(name):
+    """无本地 Excel 的指数（如上证50）：从东方财富拉取 2005 年以来全历史日线 OHLC。"""
+    import requests
+    secid = EASTMONEY_SECIDS.get(name)
+    if not secid:
+        return None
+    try:
+        r = requests.get("https://push2his.eastmoney.com/api/qt/stock/kline/get",
+                         params={"secid": secid, "fields1": "f1", "fields2": "f51,f52,f53,f54,f55,f56,f57",
+                                 "klt": "101", "fqt": "1", "beg": "20050101", "end": "20500101"},
+                         timeout=20, headers={"User-Agent": "Mozilla/5.0", "Referer": "https://quote.eastmoney.com/"})
+        kl = (r.json().get("data") or {}).get("klines") or []
+        out = {"dates": [], "open": [], "high": [], "low": [], "close": [], "vol": [], "amt": []}
+        for line in _drop_intraday([{"date": x.split(",")[0], "open": float(x.split(",")[1]), "close": float(x.split(",")[2]),
+                                     "high": float(x.split(",")[3]), "low": float(x.split(",")[4]),
+                                     "vol": float(x.split(",")[5]) * 100,
+                                     "amt": float(x.split(",")[6]) if len(x.split(",")) > 6 else None} for x in kl]):
+            out["dates"].append(line["date"]); out["open"].append(round(line["open"], 2))
+            out["high"].append(round(line["high"], 2)); out["low"].append(round(line["low"], 2))
+            out["close"].append(round(line["close"], 2)); out["vol"].append(line["vol"]); out["amt"].append(line["amt"])
+        return out if len(out["dates"]) > 250 else None
+    except Exception as _e:
+        print("全历史拉取失败", name, _e)
+        return None
+
+
 def load_kline():
-    """读取 K 线 Excel（全历史 OHLC）；并用腾讯接口补最新日线。缺文件时用收盘价兜底。"""
+    """读取 K 线 Excel（全历史 OHLC）；并用腾讯接口补最新日线。缺文件时优先拉全历史，再用收盘价兜底。"""
     import openpyxl as _xl
     out = {}
     close_map = {}
@@ -503,7 +529,7 @@ def load_kline():
         try:
             cdf = pd.read_csv(INDEX_CSV)
             cdf["date"] = cdf["date"].astype(str)
-            for _n in KLINE_FILES.keys():
+            for _n in list(KLINE_FILES.keys()) + ["上证50"]:
                 if _n in cdf.columns:
                     sub = cdf[["date", _n]].dropna()
                     sub = sub[sub[_n] > 0]
@@ -518,9 +544,17 @@ def load_kline():
         except Exception:
             return None
 
-    for _name, _f in KLINE_FILES.items():
+    targets = dict(KLINE_FILES)
+    if "上证50" not in targets:
+        targets["上证50"] = os.path.join(KLINE_DIR, "K线导出_000016_日线数据.xlsx")
+    for _name, _f in targets.items():
         try:
             if not os.path.exists(_f):
+                _full = _fetch_full_history(_name)
+                if _full:
+                    out[_name] = _full
+                    print("K线全历史已拉取:", _name, len(_full["dates"]), "行")
+                    continue
                 print("K线文件缺失，用收盘价兜底:", _name)
                 if _name in close_map:
                     _d = sorted(close_map[_name].keys())

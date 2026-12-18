@@ -69,8 +69,22 @@ MARGIN_CSV = os.path.join(APP_DATA, "cache", "margin_full.csv")
 LIMIT_CSV = os.path.join(APP_DATA, "cache", "limit_daily.csv")
 VALUATION_CSV = os.path.join(APP_DATA, "cache", "index_dailybasic.csv")
 
-API_URL = os.environ.get("TUSHARE_API_URL", "http://data.000666.site/dataapi")
-SLEEP = 0.35
+def _load_env_file():
+    fp = os.path.expanduser("~/.ashare_env")
+    if not os.path.exists(fp):
+        return
+    for line in open(fp, encoding="utf-8"):
+        line = line.strip()
+        if line.startswith("export "):
+            line = line[len("export "):].strip()
+        if line and not line.startswith("#") and "=" in line:
+            k, v = line.split("=", 1)
+            os.environ[k.strip()] = v.strip().strip('"').strip("'")
+
+
+_load_env_file()
+API_URL = os.environ.get("TUSHARE_API_URL", "https://tus.sxdata.top/tu_share/")
+SLEEP = 0.62  # 限速：每分钟 ≤100 次（60 / 0.62 ≈ 96.8 次/分，留安全余量）
 RETRY = 5
 
 DAILY_COLS = ["ts_code", "trade_date", "open", "high", "low", "close",
@@ -109,21 +123,34 @@ def get_pro():
     return pro
 
 
+_AUTH_FAILED = False
+
+
 def call(pro, name, **params):
-    """带重试的单次调用；空结果返回 None。"""
+    """带重试的单次调用；空结果返回 None。Token 过期/无效时快速失败，不做无谓重试。"""
+    global _AUTH_FAILED
+    if _AUTH_FAILED:
+        return None
     fn = getattr(pro, name)
     last = None
+    import concurrent.futures
     for attempt in range(RETRY):
         try:
-            df = fn(**params)
+            with concurrent.futures.ThreadPoolExecutor(max_workers=1) as ex:
+                df = ex.submit(fn, **params).result(timeout=30)
             time.sleep(SLEEP)
             if df is None or len(df) == 0:
                 return None
             return df
         except Exception as e:  # 网络/限频/token 错误
             last = e
+            msg = str(e)
+            if any(k in msg for k in ("已过期", "token不对", "Token不对", "无效", "认证失败")):
+                _AUTH_FAILED = True
+                print("   [致命] Tushare 凭证失效（%s），后续接口调用全部跳过。" % msg[:60], flush=True)
+                return None
             wait = 3.0 * (attempt + 1)
-            print("   %s 失败(%s)，%.0fs 后重试" % (name, str(e)[:80], wait), flush=True)
+            print("   %s 失败(%s)，%.0fs 后重试" % (name, msg[:80], wait), flush=True)
             time.sleep(wait)
     print("   %s 多次失败: %s" % (name, str(last)[:120]), flush=True)
     return None
@@ -555,19 +582,47 @@ def update_global(pro):
     print("海外指数补 %d 行 → %s（%d 个指数）" % (len(df), df["trade_date"].max(), df["ts_code"].nunique()), flush=True)
 
 
-PORTFOLIO_ETFS = ["518880.SH", "511260.SH", "513100.SH", "511360.SH",
+PORTFOLIO_ETFS = ["518880.SH", "511260.SH", "513100.SH", "511360.SH", "513390.SH", "518660.SH",
                   # 实盘模拟：股指→可交易 ETF 映射（build_paper.py 用）
                   "510300.SH", "510050.SH", "159915.SZ", "588000.SH",
                   "510500.SH", "512100.SH", "563300.SH", "161226.SZ"]
 
 
+def sector_etf_universe(old):
+    """39 个板块赛道各自历史成交额前 2 的 ETF + GROUP_ETF 默认展示代码，确保板块策略始终用真实 ETF 计价。"""
+    try:
+        from build_sector_strat import SECTOR_GROUPS, GROUP_TO_IND, GROUP_ETF
+        eb = pd.read_csv(os.path.join(DATA_DIR, "etf_basic.csv"))
+        code2grp = {}
+        for _, r in eb.iterrows():
+            nm = str(r["name"])
+            if "ETF" not in nm or "联接" in nm or r["fund_type"] != "股票型":
+                continue
+            if any(x in nm for x in ["港股", "香港", "中韩", "QDII", "恒生", "H股", "中概", "纳斯达克", "标普", "日经", "债", "黄金", "白银", "原油", "期货", "REIT"]):
+                continue
+            for grp, pat in SECTOR_GROUPS:
+                if grp in GROUP_TO_IND and pd.Series([nm]).str.contains(pat, regex=True).iloc[0]:
+                    code2grp[r["ts_code"]] = grp
+                    break
+        amt = old[old["ts_code"].isin(code2grp)].groupby("ts_code")["amount"].median().sort_values(ascending=False)
+        out = set(code for _, code in GROUP_ETF.values())
+        for grp in set(code2grp.values()):
+            cs = [c for c in amt.index if code2grp.get(c) == grp][:2]
+            out.update(cs)
+        return sorted(out)
+    except Exception as e:  # noqa: BLE001
+        print("[warn] 板块 ETF 池构建失败：%s" % e)
+        return []
+
+
 def update_etf(pro):
-    """组合用 ETF 日线增量（黄金/10年国债/纳指/短融）。"""
+    """组合用 ETF + 板块策略高流动性 ETF 日线增量。"""
     fp = os.path.join(DATA_DIR, "alt_etf_daily.csv")
     old = pd.read_csv(fp, dtype={"trade_date": str})
     end = _end_date()
+    codes = sorted(set(PORTFOLIO_ETFS) | set(sector_etf_universe(old)))
     frames = []
-    for code in PORTFOLIO_ETFS:
+    for code in codes:
         last = old.loc[old.ts_code == code, "trade_date"].max()
         start = (pd.Timestamp(last) + pd.Timedelta(days=1)).strftime("%Y%m%d")
         if start > end:

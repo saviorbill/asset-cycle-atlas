@@ -1,24 +1,28 @@
 # -*- coding: utf-8 -*-
-"""开机后自动补齐：16:00 之后、当天还没跑过，就更新数据并重算。
+"""收盘后自动更新（电脑开着即补齐，不依赖固定钟点）：
 
-设计成「幂等 + 补齐」：
-  - 由 launchd 每 30 分钟叫一次，也可以登录时叫一次。
-  - 如果 16:00 之前、或今天已经成功跑过，直接退出（几乎零成本）。
-  - 数据更新失败（断网 / token 过期）不阻塞重算，用现有数据算。
-  - 重算失败不写成功标记，下一次会重试。
-
-台账记录的是「数据日期」，所以晚跑、隔天跑都不会错，只是少几个样本。
+触发方式：由 launchd 每 15 分钟唤醒一次 + 每次登录/开机唤醒一次。
+执行条件（全部满足才真正运行，否则秒退，几乎零成本）：
+  1. 当前时间 ≥ 15:30（A股收盘且行情已入库）；
+  2. 今天是沪深交易日（读 Tushare trade_cal；接口不可用时回退本地交易日历）；
+  3. 今天的成功哨兵（validation/.last_auto_run）尚未写入；
+  4. 无其他更新进程持锁（fcntl 非阻塞文件锁）。
 """
+import fcntl
 import os
 import subprocess
 import sys
 from datetime import datetime
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(ROOT, "src"))
+from config import DATA_DIR, CACHE_DIR  # noqa: E402
+
 PY = "/usr/bin/python3"
-VAL = "/Users/kunrongcai/Desktop/A股数据/validation"
+VAL = os.path.join(DATA_DIR, "validation")
 SENTINEL = os.path.join(VAL, ".last_auto_run")
 LOG = os.path.join(VAL, "auto_run.log")
+LOCK = os.path.join(VAL, ".auto_run.lock")
 
 
 def log(msg):
@@ -41,35 +45,68 @@ def load_env():
     return env
 
 
+def is_trade_day(env):
+    today = datetime.now().strftime("%Y%m%d")
+    try:
+        import tushare as ts
+        pro = ts.pro_api(env.get("TUSHARE_TOKEN", "").strip())
+        url = env.get("TUSHARE_API_URL", "").strip()
+        if url:
+            pro._DataApi__http_url = url
+        df = pro.trade_cal(exchange="SSE", start_date=today, end_date=today)
+        if df is not None and len(df):
+            return int(df.iloc[0]["is_open"]) == 1
+    except Exception as e:
+        log("交易日历接口不可用，回退本地日历：%s" % str(e)[:80])
+    local = os.path.join(DATA_DIR, "ml_data", "trade_cal", "trade_cal_%s.parquet" % today[:4])
+    if os.path.exists(local):
+        import pandas as pd
+        cal = pd.read_parquet(local)
+        col = "cal_date" if "cal_date" in cal.columns else cal.columns[1]
+        op = "is_open" if "is_open" in cal.columns else cal.columns[2]
+        row = cal[cal[col].astype(str) == today]
+        if len(row):
+            return int(row.iloc[0][op]) == 1
+    return datetime.now().weekday() < 5
+
+
 def main():
     now = datetime.now()
-    if now.hour < 16:
+    if (now.hour, now.minute) < (15, 30):
         return
     today = now.strftime("%Y-%m-%d")
-    if os.path.exists(SENTINEL):
-        if open(SENTINEL, encoding="utf-8").read().strip() == today:
-            return
-
-    log("开始：%s" % today)
-    env = load_env()
-
-    # 1) 更新数据（失败不阻塞）
-    r = subprocess.run([PY, os.path.join(ROOT, "src", "update_tushare.py"), "all"],
-                       cwd=ROOT, env=env, capture_output=True, text=True)
-    if r.returncode != 0:
-        log("数据更新失败（沿用现有数据）：%s" % (r.stderr or r.stdout)[-300:])
-
-    # 2) 重算 + 记台账
-    r = subprocess.run([PY, os.path.join(ROOT, "run.py")],
-                       cwd=ROOT, env=env, capture_output=True, text=True)
-    if r.returncode != 0:
-        log("重算失败：%s" % (r.stderr or r.stdout)[-500:])
+    if os.path.exists(SENTINEL) and open(SENTINEL, encoding="utf-8").read().strip() == today:
         return
 
     os.makedirs(VAL, exist_ok=True)
-    with open(SENTINEL, "w", encoding="utf-8") as f:
-        f.write(today)
-    log("完成")
+    with open(LOCK, "w") as lk:
+        try:
+            fcntl.flock(lk, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            return
+        env = load_env()
+        if not is_trade_day(env):
+            log("%s 非交易日，跳过" % today)
+            return
+
+        log("开始：%s" % today)
+        r = subprocess.run([PY, os.path.join(ROOT, "src", "update_tushare.py"), "all"],
+                           cwd=ROOT, env=env, capture_output=True, text=True)
+        if r.returncode != 0:
+            log("数据更新失败（沿用现有数据）：%s" % (r.stderr or r.stdout)[-300:])
+        else:
+            tail = [ln for ln in (r.stdout or "").splitlines() if ln.strip()][-3:]
+            log("数据更新完成：%s" % " ｜ ".join(tail))
+
+        r = subprocess.run([PY, os.path.join(ROOT, "run.py")],
+                           cwd=ROOT, env=env, capture_output=True, text=True)
+        if r.returncode != 0:
+            log("重算失败：%s" % (r.stderr or r.stdout)[-500:])
+            return
+
+        with open(SENTINEL, "w", encoding="utf-8") as f:
+            f.write(today)
+        log("完成：%s" % today)
 
 
 if __name__ == "__main__":

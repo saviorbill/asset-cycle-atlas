@@ -48,9 +48,35 @@ def read_global(code):
     return _TUSHARE_CACHE.get(tc)
 
 
+def read_eastmoney_sti():
+    """东财富时新加坡海峡时报（secid=100.STI），与 Choice xlsx 同口径（2026-11-18 收盘 5054.89 完全一致）。"""
+    import json
+    import urllib.request
+    url = ("https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=100.STI"
+           "&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f53&klt=101&fqt=1&beg=20261101&end=20991231")
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0", "Referer": "https://quote.eastmoney.com/"})
+    raw = json.loads(urllib.request.urlopen(req, timeout=10).read().decode("utf-8"))
+    klines = ((raw or {}).get("data") or {}).get("klines") or []
+    if not klines:
+        return None
+    rows = [(pd.Timestamp(k.split(",")[0]), float(k.split(",")[1])) for k in klines]
+    return pd.Series(dict(rows)).sort_index()
+
+
 def load_index(code):
     x = read_xlsx(code)
     g = read_global(code)
+    if code == "STI":
+        try:
+            em = read_eastmoney_sti()
+            if em is not None and len(em):
+                if x is None or not len(x):
+                    return em
+                tail = em[em.index > x.index[-1]]
+                if len(tail):
+                    return pd.concat([x, tail])
+        except Exception:
+            pass
     if x is None or not len(x):
         return g
     if g is None or not len(g):

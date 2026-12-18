@@ -10,11 +10,15 @@ import subprocess
 from datetime import datetime
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-LOG = "/Users/kunrongcai/Desktop/A股数据/validation/launcher.log"
+import sys
+sys.path.insert(0, os.path.join(ROOT, "src"))
+from config import DATA_DIR  # noqa: E402
+LOG = os.path.join(DATA_DIR, "validation", "launcher.log")
 
 
 def log(msg):
     try:
+        os.makedirs(os.path.dirname(LOG), exist_ok=True)
         with open(LOG, "a", encoding="utf-8") as f:
             f.write("[%s] %s\n" % (datetime.now().strftime("%Y-%m-%d %H:%M:%S"), msg))
     except Exception:
@@ -23,7 +27,7 @@ def log(msg):
 
 def main():
     try:
-        os.listdir(os.path.join("/Users/kunrongcai/Desktop/A股数据", "validation"))
+        os.makedirs(os.path.join(DATA_DIR, "validation"), exist_ok=True)
     except Exception as e:
         log("读不到输出目录（TCC 未授权）：%s" % e)
         return

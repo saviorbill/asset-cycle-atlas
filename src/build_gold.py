@@ -25,6 +25,7 @@ import pandas as pd
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
 from config import DATA_DIR, APP_DATA  # noqa: E402
+from metal_stage import metal_stage_series  # noqa: E402
 import fred  # noqa: E402
 
 OUT = os.path.join(ROOT, "web", "gold.js")
@@ -169,9 +170,9 @@ def main():
     feats = [
         ("deficit_yoy", "CRD", +1, "财政赤字 MA12 同比", deficit.rolling(52, min_periods=40).mean().pct_change(52)),
         ("int_exp_yoy", "CRD", +1, "利息支出占比同比", (int_exp / revenue).pct_change(52)),
-        ("real_rate", "RAT", -1, "10Y 实际利率 13 周变化", dfii.diff(13)),
-        ("ff_gap", "RAT", +1, "市场隐含宽松（2Y−联邦基金利率）", -(dgs2 - ff)),
-        ("be_infl", "RAT", +1, "盈亏平衡通胀 13 周变化", t10yie.diff(13)),
+        ("real_rate", "RAT", -1, "美国 10Y 实际利率 13 周变化", dfii.diff(13)),
+        ("ff_gap", "RAT", +1, "美国宽松预期（2Y 国债−联邦基金利率）", -(dgs2 - ff)),
+        ("be_infl", "RAT", +1, "美国 10Y 盈亏平衡通胀 13 周变化", t10yie.diff(13)),
         ("usd_yoy", "FX", -1, "广义美元指数同比", usd.pct_change(52)),
         ("haven_fx", "FX", +1, "避险货币（日元/瑞郎）走强", -((jpy.pct_change(52) + chf.pct_change(52)) / 2)),
         ("fin_stress", "RSK", +1, "金融压力指数", stl),
@@ -290,8 +291,29 @@ def main():
             break
     m_state = state == cur_state2
     hist_fwd = fwd13[m_state].dropna()
+    st_comb, st_main_s, st_sub_s = metal_stage_series(gw, dims, kind="gold")
+    st_val = st_comb.dropna()
+    cur_stage = st_val.iloc[-1]
+    cur_main, cur_sub = cur_stage.split(" · ", 1)
+    prev_stage = st_val.iloc[-2] if len(st_val) >= 2 else cur_stage
+    prev_main, prev_sub = prev_stage.split(" · ", 1)
+    weeks_st = 0
+    for i in range(len(st_comb) - 1, -1, -1):
+        if st_comb.iloc[i] == cur_stage:
+            weeks_st += 1
+        else:
+            break
+    m_st = st_comb == cur_stage
+    if int(m_st.sum()) < 30:
+        m_st = st_main_s == cur_main
+    hist_st = fwd13[m_st].dropna()
     pos = dict(
         phase=cur_phase, state=cur_state2, weeks=weeks_in,
+        main=cur_main, sub=cur_sub, prev_main=prev_main, prev_sub=prev_sub, stage_weeks=weeks_st,
+        stage_n=int(m_st.sum()),
+        stage_fwd_med=round(float(hist_st.median()) * 100, 1) if len(hist_st) > 10 else None,
+        stage_fwd_win=round(float((hist_st > 0).mean()) * 100, 0) if len(hist_st) > 10 else None,
+        band=[dict(d=d.strftime("%Y-%m-%d"), m=v) for d, v in st_main_s.dropna().iloc[-520:].items()],
         val_pct=round(float(val_pct_s.iloc[-1]) * 100, 0) if pd.notna(val_pct_s.iloc[-1]) else None,
         dd_now=round(float((gw.iloc[-1] / gw.rolling(520, min_periods=156).max().iloc[-1] - 1)) * 100, 1),
         hist_n=int(m_state.sum()),

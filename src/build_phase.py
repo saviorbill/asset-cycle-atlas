@@ -105,6 +105,19 @@ def confirm_labels(raw, need=2):
     return out
 
 
+def price_stage_series(s):
+    """纯价格相位（与 A 股定位同规则，供黄金/白银等无人工牛熊段标的统一术语）：
+    收盘 vs 52 周均线 + 26 周动量 ±3% 定牛/熊/震荡，13 周动量与距 52 周高点分子状态，连续 2 周确认。"""
+    ma52 = s.rolling(52).mean()
+    m26 = s / s.shift(26) - 1
+    m13 = s / s.shift(13) - 1
+    dd52 = s / s.rolling(52).max() - 1
+    raw = [phase_of(s.iloc[i] > ma52.iloc[i], m26.iloc[i], m13.iloc[i], dd52.iloc[i])
+           if pd.notna(ma52.iloc[i]) and pd.notna(m26.iloc[i]) and pd.notna(dd52.iloc[i]) else None
+           for i in range(len(s))]
+    return pd.Series(confirm_labels(raw), index=s.index)
+
+
 def zigzag_segments(d, threshold=0.20, min_ret=15.0):
     """自身价格 ZigZag 分段（20% 反转确认、最小 40 交易日、段幅 ≥15%）。
     用于无专属规范段的指数（中证500/1000/2000/科创50），保证熊市段必为下跌。

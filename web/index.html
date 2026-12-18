@@ -8,7 +8,7 @@
 <meta http-equiv="Expires" content="0" />
 <title>Where are we? · 金融资产周期复盘</title>
 <link rel="preload" href="fonts/noto-serif-sc.woff2" as="font" type="font/woff2" crossorigin />
-<link rel="stylesheet" href="style.css?v=202612152025" />
+<link rel="stylesheet" href="style.css?v=202612190115" />
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%235B8CFF'/%3E%3Cstop offset='1' stop-color='%231E4FD8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='40' height='40' rx='10' fill='url(%23g)'/%3E%3Ccircle cx='20' cy='20' r='11.5' fill='none' stroke='%23FFFFFF' stroke-width='3' stroke-dasharray='61.2 11' stroke-linecap='round'/%3E%3Ccircle cx='30.2' cy='14.7' r='3.2' fill='%23FFFFFF'/%3E%3C/svg%3E" />
 <link rel="icon" type="image/png" sizes="256x256" href="favicon.png?v=202612142340" />
 <link rel="apple-touch-icon" href="favicon.png?v=202612142340" />
@@ -50,12 +50,13 @@
         <button type="button">投资策略 <span class="caret">▾</span></button>
         <div class="menu">
           <a href="#a-share/alloc">指数策略</a>
-          <span class="menu-off">板块策略 <em>未上线</em></span>
+          <a href="#sector">板块策略</a>
           <span class="menu-off">个股策略 <em>未上线</em></span>
           <a href="#cta">CTA策略</a>
-          <a href="#option">期权策略</a>
+          <a href="#option">股指期权策略</a>
         </div>
       </div>
+      <a class="nav-link" data-nav="monitor" href="#monitor">策略检验</a>
     </nav>
     <div class="nav-asof"><span class="dot"></span>数据截至 <b id="asof">—</b></div>
   </div>
@@ -71,6 +72,7 @@
         <div class="kicker">FINANCIAL ASSET CYCLE AND STRATEGY</div>
         <h1 class="h1">History rhymes.<br>Act on it.</h1>
         <p class="hero-sub">从历史中探寻当下及未来</p>
+        <div style="margin-top:20px"><a href="#weekly" class="doc-btn" style="margin-top:0">本周变动总览 →</a></div>
       </div>
       <div class="hero-mark" aria-hidden="true">
         <svg class="cycle-mark" viewBox="0 0 220 220">
@@ -106,11 +108,15 @@
         </svg>
       </div>
     </div>
-    <div class="hero-map" id="world-map"></div>
+    <div class="wrap" style="margin-top:36px;position:relative;z-index:2">
+      <div class="kicker">Global Asset Map</div>
+      <h2 class="h2">全球资产地图</h2>
+    </div>
+    <div class="hero-map" id="world-map" style="margin-top:10px"></div>
     <div class="wrap"><div id="world-list" class="world-list"></div></div>
   </div>
 
-  <div class="wrap" style="margin-top:-6px;text-align:center;position:relative;z-index:5">
+  <div class="wrap" style="margin-top:-38px;text-align:center;position:relative;z-index:5">
     <div style="display:inline-flex;gap:14px">
       <button class="doc-btn" id="corr-btn" type="button" style="float:none;display:inline-block">资产相关性 ＋</button>
       <button class="doc-btn" id="ret-btn" type="button" style="float:none;display:inline-block">收益与风险 ＋</button>
@@ -126,7 +132,6 @@
           <div id="corr-flags10" style="position:absolute;inset:0;pointer-events:none"></div>
         </div>
       </div>
-      <div class="eds-foot" id="corr-note" style="text-align:left"></div>
     </div>
     <div id="ret-doc" hidden style="margin-top:16px;text-align:left">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:12px">
@@ -140,7 +145,24 @@
         </div>
       </div>
       <div id="rr-table" style="overflow-x:auto"></div>
-      <div class="eds-foot" id="rr-note" style="text-align:left"></div>
+    </div>
+  </div>
+
+  <div class="wrap section" id="china-sector-sec" style="padding-top:48px;padding-bottom:40px">
+    <div class="sec-head" style="margin-bottom:8px">
+      <div>
+        <div class="kicker">China Sector Map</div>
+        <h2 class="h2">中国产业地图</h2>
+      </div>
+    </div>
+    <div class="cn-map-stage" id="cn-map-stage">
+      <div id="cn-map"></div>
+      <div id="cn-map-list" class="world-list"></div>
+    </div>
+    <div class="cn-legend">
+      <span><i style="background:var(--up)"></i>重点配置</span>
+      <span><i style="background:#C77D2E"></i>积极关注</span>
+      <span><i style="background:#7A8799"></i>中性 / 偏弱</span>
     </div>
   </div>
 
@@ -325,18 +347,53 @@
   </div>
 </section>
 
+<!-- ================= 本周变动总览 ================= -->
+<section id="view-weekly" hidden>
+  <div class="wrap page-head">
+    <div><div class="kicker">Weekly Changes</div><h2 class="h2">本周变动总览</h2></div>
+    <div class="sec-meta" id="wk-meta">—</div>
+  </div>
+  <div class="wrap" id="wk-view-overview" style="padding-bottom:70px">
+    <section class="eds-sec" style="padding-top:8px">
+      <div class="eds-head"><h3>一、全球主要资产本周变化</h3></div>
+      <div id="wk-asset-chart" class="chart" style="height:520px;margin-top:8px"></div>
+      <div class="seg ph-win" id="wk-asset-tabs" style="margin:10px 0 14px">
+        <button type="button" class="seg-btn on" data-wkgrp="all">全部</button>
+        <button type="button" class="seg-btn" data-wkgrp="a">A股</button>
+        <button type="button" class="seg-btn" data-wkgrp="global">海外</button>
+        <button type="button" class="seg-btn" data-wkgrp="cmdty">商品与加密</button>
+      </div>
+      <div id="wk-asset-table" style="overflow-x:auto"></div>
+    </section>
+
+    <section class="eds-sec">
+      <div class="eds-head"><h3>二、当前观察页变化</h3></div>
+      <div id="wk-watch-table" style="overflow-x:auto;margin-top:8px"></div>
+      <div class="eds-foot">六维总分为周度各维度等权均值；「同阶段后 13 周」为历史同类阶段统计，非收益承诺。</div>
+    </section>
+
+    <section class="eds-sec">
+      <div class="eds-head"><h3>三、不同策略变化</h3></div>
+      <div id="wk-strat-wrap" style="margin-top:8px"></div>
+    </section>
+  </div>
+</section>
+
 <!-- ================= A股 ================= -->
 <section id="view-a" hidden>
   <!-- 定位视图页头：当前定位 + 市场切换功能栏 -->
   <div class="wrap page-head" id="ahead-pos">
     <div>
-      <div class="kicker">Position</div>
-      <h2 class="h2">当前定位</h2>
+      <div class="kicker" id="ahead-kicker">Position</div>
+      <h2 class="h2" id="ahead-title">当前定位</h2>
     </div>
-    <div class="seg" id="mkt-tabs" style="align-self:flex-end">
-      <button class="seg-btn on" type="button">A股</button>
-      <button class="seg-btn" type="button" disabled title="暂未上线">美股</button>
-      <button class="seg-btn" type="button" disabled title="暂未上线">日股</button>
+    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:10px">
+      <div class="wks-seg" id="a-obs-nav">
+        <a href="#a-share" data-aobs="index" class="on">指数</a>
+        <a href="#a-share/sector" data-aobs="sector">板块</a>
+        <a href="#a-share/stock" data-aobs="stock">个股</a>
+      </div>
+      <div class="sec-meta" id="sec-meta" style="font-size:12px"></div>
     </div>
   </div>
 
@@ -364,7 +421,7 @@
           <div class="ph-sub-t" style="margin-top:26px">各指标当前的历史分位（近 10 年）</div>
             <div id="ph-gauges"></div>
             <div class="gauge-hint">近 10 年分位 · 偏高 ≥70% · 偏低 ≤30%</div>
-            <button class="doc-btn" id="ph-gbtn" type="button" style="margin-top:14px">各指标历史走势 ＋</button>
+            <button class="doc-btn" id="ph-gbtn" type="button" style="margin-top:14px">指标说明 ＋</button>
           </div>
         </section>
 
@@ -372,6 +429,32 @@
           <div class="gcharts" id="ph-gcharts"></div>
           <div class="eds-foot" id="ph-grule"></div>
         </div>
+
+        <section class="eds-sec" id="ph-kline-sec" style="padding-top:30px">
+          <div class="eds-head" style="margin-bottom:8px;flex-wrap:nowrap;gap:12px;align-items:center">
+            <h3 style="white-space:nowrap">全历史 K 线 · <span id="ph-kline-name">沪深300</span>当前位置与相似区间</h3>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:nowrap">
+              <div class="seg ph-win" id="ph-kline-range">
+                <button type="button" class="seg-btn" data-krange="1">近1年</button>
+                <button type="button" class="seg-btn" data-krange="3">近3年</button>
+                <button type="button" class="seg-btn on" data-krange="10">近10年</button>
+                <button type="button" class="seg-btn" data-krange="all">全部</button>
+              </div>
+              <div class="seg ph-win" id="ph-kline-win">
+                <button type="button" class="seg-btn" data-pwin="w1">相似1周</button>
+                <button type="button" class="seg-btn" data-pwin="m1">相似1月</button>
+                <button type="button" class="seg-btn on" data-pwin="m3">相似3月</button>
+              </div>
+              <button type="button" class="doc-btn" id="ph-kline-sim-btn" style="margin:0;padding:4px 11px;font-size:12px;white-space:nowrap">高亮相似区间</button>
+            </div>
+          </div>
+          <div id="ph-kline-wrap" style="position:relative">
+            <div id="ph-kline" class="chart" style="height:430px"></div>
+            <div id="ph-kline-ma" style="position:absolute;left:54px;top:2px;z-index:3;pointer-events:none;font-size:11px;font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap"></div>
+            <div id="ph-kline-ohlc" style="display:none;position:absolute;top:26px;z-index:4;pointer-events:none;min-width:138px;padding:8px 10px;border:1px solid #E5EBF3;border-radius:6px;box-shadow:0 6px 18px rgba(10,24,48,.08);background:rgba(255,255,255,.96);font-size:11.5px;line-height:1.85;font-variant-numeric:tabular-nums;color:var(--ink);white-space:nowrap"></div>
+          </div>
+          <div class="hold-legend" id="ph-kline-legend"></div>
+        </section>
 
         <section class="eds-sec">
           <div class="eds-head">
@@ -384,11 +467,11 @@
           </div>
           <div class="bt-split" style="grid-template-columns:1fr 1fr;gap:40px">
             <div>
-              <div class="ph-sub-t" id="ph-cy-t">历轮同类区间走势 · 2005 年以来</div>
+              <div class="ph-sub-t" id="ph-cy-t">历轮熊市对比 · 本轮调整处于什么水平（2005 年以来）</div>
               <div id="ph-cycles" class="chart" style="height:330px"></div>
             </div>
             <div>
-              <div class="ph-sub-t" id="ph-an-t">相似形态对比</div>
+              <div class="ph-sub-t" id="ph-an-t">相似段后续推演 · 未来 3 个月中位收益（对齐到今天 = 0）</div>
               <div id="ph-analog" class="chart" style="height:330px"></div>
             </div>
           </div>
@@ -432,10 +515,11 @@
             <div class="eds-head"><h3>业绩：回测与实盘</h3></div>
             <div id="pp-strip" style="margin:2px 0 10px"></div>
             <div id="alloc-nav" class="chart" style="height:320px"></div>
-            <div id="av-dd" class="chart" style="height:110px"></div>
+            <div id="av-dd-bar" class="dd-bar"></div>
+            <div id="av-dd" class="chart" style="height:120px"></div>
             <div id="alloc-stats" style="margin-top:18px"></div>
             <div class="eds-foot" id="alloc-note" style="margin-top:8px"></div>
-            <button class="doc-btn" id="av-ppbtn" type="button" style="margin-top:12px">实盘成交记录 ＋</button>
+            <button class="doc-btn" id="av-ppbtn" type="button" style="margin-top:12px">实盘持仓记录 ＋</button>
             <div id="av-ppdoc" hidden style="margin-top:12px">
               <div id="pp-trades"></div>
               <div class="eds-foot" id="pp-note"></div>
@@ -529,6 +613,91 @@
         </div>
       </div>
     </div>
+
+    <!-- ===== 子页：A股板块观察 ===== -->
+    <div id="a-sub-sector" hidden>
+      <!-- 1. 20 大主题评分排行 -->
+      <section class="eds-sec" style="padding-top:24px">
+        <div class="eds-head" style="flex-wrap:wrap;gap:12px">
+          <div style="display:flex;align-items:baseline;gap:10px">
+            <h3>板块评分排行</h3><span class="wks-count" id="wks-count">20</span>
+          </div>
+          <a href="#sector" class="doc-btn" style="margin:0;text-decoration:none">查看板块轮动策略 →</a>
+          <div class="wks-table-tools">
+            <input type="search" id="wks-search" placeholder="搜索行业…" style="display:none" />
+            <div class="wks-seg" id="wks-kind">
+              <button type="button" class="on" data-wkskind="themes">20 大主题</button>
+              <button type="button" data-wkskind="industries">110 个行业</button>
+            </div>
+          </div>
+        </div>
+        <div id="wks-table" class="wks-table-wrap"></div>
+        <div id="wks-detail" class="wks-inspector" hidden>
+          <div class="wks-insp-l">
+            <div id="wks-det-title" class="wks-insp-title">—</div>
+            <div id="wks-det-reason" class="wks-insp-reason">—</div>
+            <div id="wks-det-bars" class="wks-dim-bars"></div>
+            <div id="wks-det-stats" class="wks-stat-grid"></div>
+            <div id="wks-det-cat" class="wks-insp-cat"></div>
+          </div>
+          <div class="wks-insp-r">
+            <div class="wks-det-tabs" id="wks-det-tabs">
+              <button type="button" class="on" data-detview="nav">净值 vs 沪深300</button>
+              <button type="button" data-detview="rs">相对强弱</button>
+              <button type="button" data-detview="flow">周度资金流</button>
+            </div>
+            <div id="wks-det-chart" class="chart" style="height:280px"></div>
+          </div>
+        </div>
+        <div class="eds-foot" id="wks-note" style="margin-top:12px"></div>
+        <button class="doc-btn" id="wks-extra-btn" type="button" style="margin-top:10px">相对强度 × 资金趋势分布图 ＋</button>
+        <div id="wks-extra" hidden style="margin-top:14px">
+          <div class="bt-split" style="grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:40px">
+            <div>
+              <div class="ph-sub-t">相对强度 × 资金趋势（近 20 日 · 气泡=成交占比）</div>
+              <div class="wks-legend" style="margin:4px 0">
+                <span><i style="background:var(--up)"></i>重点配置</span>
+                <span><i style="background:#C77D2E"></i>积极关注</span>
+                <span><i style="background:#7A8799"></i>中性/偏弱</span>
+                <span><i class="wks-lg-dash"></i>高拥挤</span>
+              </div>
+              <div id="wks-quad-chart" class="chart" style="height:340px"></div>
+            </div>
+            <div>
+              <div class="ph-sub-t">主力资金净流入 / 净流出（亿元，近 20 日）</div>
+              <div id="wks-flow-list" class="wks-flow-list" style="margin-top:8px"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. 热门概念与政策催化 -->
+      <section class="eds-sec">
+        <div class="eds-head">
+          <h3>热门概念与政策催化</h3>
+          <span class="meta">近 5 个交易日涨停概念 · 近 45 天政策事件</span>
+        </div>
+        <div class="bt-split" style="grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:44px">
+          <div>
+            <div class="ph-sub-t">本周涨停概念活跃榜</div>
+            <div id="wks-concepts" class="wks-concept-list" style="margin-top:8px"></div>
+          </div>
+          <div>
+            <div class="ph-sub-t">政策事件与板块映射（点击板块直达评分）</div>
+            <div id="wks-events" class="wks-timeline" style="margin-top:10px"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ===== 子页：个股（建设中） ===== -->
+    <div id="a-sub-stock" hidden>
+      <section class="eds-sec" style="padding:80px 0 100px;border-top:0">
+        <div class="kicker">Coming Soon</div>
+        <h3 style="font-size:26px;margin:10px 0 8px;letter-spacing:-.01em">个股模块正在建设中</h3>
+        <p class="small" style="max-width:520px;margin:0">后续将接入个股相对强度、资金流与龙虎榜诊断。当前可先切换至「板块」页，查看 20 大主题与 110 个行业的配置价值评分。</p>
+      </section>
+    </div>
   </div>
 
 
@@ -567,7 +736,8 @@
         <div class="eds-head"><h3>业绩：回测与实盘</h3></div>
         <div id="cta-pp-strip" style="margin:2px 0 10px"></div>
         <div id="cta-nav" class="chart" style="height:320px"></div>
-        <div id="cta-dd" class="chart" style="height:110px"></div>
+        <div id="cta-dd-bar" class="dd-bar"></div>
+        <div id="cta-dd" class="chart" style="height:120px"></div>
         <div id="cta-stats" style="margin-top:18px"></div>
         <div class="eds-foot" id="cta-note" style="margin-top:8px"></div>
         <button class="doc-btn" id="cta-ppbtn" type="button" style="margin-top:12px">实盘持仓记录 ＋</button>
@@ -634,7 +804,7 @@
     <div class="wrap" style="padding-bottom:70px">
       <section class="eds-hero" id="opt-top" style="padding:38px 0 22px">
         <div class="eds-hero-l">
-          <div class="kicker">EDGE STRATEGY · 股指期权边缘策略</div>
+          <div class="kicker">OPTIONS · 股指期权策略</div>
           <div class="eds-verdict" id="opt-act" style="font-size:44px">—</div>
           <div class="wbar" id="opt-wbar"></div>
         </div>
@@ -653,10 +823,11 @@
         <div class="eds-head"><h3>业绩：回测与模拟盘</h3></div>
         <div id="opt-pp-strip" style="margin:2px 0 10px"></div>
         <div id="opt-nav" class="chart" style="height:320px"></div>
-        <div id="opt-dd" class="chart" style="height:110px"></div>
+        <div id="opt-dd-bar" class="dd-bar"></div>
+        <div id="opt-dd" class="chart" style="height:120px"></div>
         <div id="opt-stats" style="margin-top:18px"></div>
         <div class="eds-foot" id="opt-note" style="margin-top:8px"></div>
-        <button class="doc-btn" id="opt-ppbtn" type="button" style="margin-top:12px">持仓与待执行指令 ＋</button>
+        <button class="doc-btn" id="opt-ppbtn" type="button" style="margin-top:12px">实盘持仓记录 ＋</button>
         <div id="opt-ppdoc" hidden style="margin-top:12px">
           <div id="opt-pp-trades"></div>
           <div class="eds-foot" id="opt-pp-note"></div>
@@ -686,12 +857,10 @@
 
       <div class="eds-doc" id="opt-doc" hidden>
         <div class="doc-params">
-          <div class="dp"><b>触发一 · 短线急跌反弹</b>中证1000 近 5 日跌幅 ≤−6% 时，次日直接买 15–45 天期、3% 虚值 Call，固定持有 3 个交易日平仓（每次 5% 权利金）。样本外 ML 验证 3 日反抽 AUC 0.738。</div>
-          <div class="dp"><b>触发二 · 急跌错杀修复</b>中证1000 近 20 日跌幅 ≤−12% 且 250 日分位 ≤50% 时，次日直接买 15–45 天期、5% 虚值 Call，固定持有 9 个交易日平仓（每次 5% 权利金）。覆盖 2025-04 关税、2024-02 小盘危机等平台期/深跌错杀。</div>
+          <div class="dp"><b>触发一 · 短线急跌反弹</b>中证1000 近 5 日跌幅 ≤−6% 时，次日直接买 15–45 天期、3% 虚值 Call，固定持有 3 个交易日平仓（每次 5% 权利金）。</div>
+          <div class="dp"><b>触发二 · 急跌错杀修复</b>中证1000 近 20 日跌幅 ≤−12% 且 250 日分位 ≤50% 时，次日直接买 15–45 天期、5% 虚值 Call，固定持有 9 个交易日平仓（每次 5% 权利金）。</div>
           <div class="dp"><b>触发三 · 底部低虚值埋伏</b>中证1000 250 日价格分位 ≤5% 且 20 日跌幅 ≥5% 时，次日直接买 15–45 天期、5% 虚值 Call，固定持有 9 个交易日平仓（每次 1% 权利金）。</div>
-          <div class="dp"><b>为什么用 5% 低虚值而非 15% 高虚值</b>真实回测与 22 年合成检验一致表明：15% 以上高虚值 99% 利润依赖 2024-09 单次政策行情，剔除后几乎零收益；5% 低虚值在日常底部反弹（+10%~18%）中胜率与盈亏比更稳。</div>
-          <div class="dp"><b>高位回避红线</b>当 250 日价格分位 ≥85% 且近 60 日涨幅 ≥30% 时（牛市顶部巨震区），屏蔽所有新开仓信号，不接 2007-05-30、2015-06-19 式主跌段第一刀。</div>
-          <div class="dp"><b>为什么持有 9 天、不能长拿</b>22 年统计显示底部大涨起爆集中在第 5~10 个交易日；中证1000 底部大涨呈脉冲式，60–100 天合约拿到期前 15 天会把固定 20 天的利润全部回吐（+52 万 → −2.9 万）。</div>
+          <div class="dp"><b>高位回避红线</b>当 250 日价格分位 ≥85% 且近 60 日涨幅 ≥30% 时，屏蔽所有新开仓信号。</div>
         </div>
       </div>
 
@@ -718,6 +887,163 @@
       </section>
     </div>
   </section>
+
+  <!-- ===== 板块进攻 Top1 策略（复用 CTA / 期权策略布局模板） ===== -->
+  <section id="view-sector" hidden>
+    <div class="wrap" style="padding-bottom:70px">
+      <section class="eds-hero" id="ss-top" style="padding:38px 0 22px">
+        <div class="eds-hero-l">
+          <div class="kicker">STRATEGY · 板块轮动</div>
+          <div class="eds-verdict" id="ss-act" style="font-size:40px">—</div>
+          <div class="wbar" id="ss-wbar"></div>
+        </div>
+        <div class="eds-hero-r hero-sig" style="display:flex;flex-direction:column;justify-content:center;gap:20px">
+          <div class="kvr" id="ss-signal">—</div>
+          <div class="kvr" id="ss-hold-info">—</div>
+          <div class="kvr" id="ss-hdd">—</div>
+        </div>
+      </section>
+      <div id="ss-metrics"></div>
+
+      <section class="eds-sec" id="ss-s-perf">
+        <div class="eds-head"><h3>业绩：回测与模拟盘</h3></div>
+        <div id="ss-pp-strip" style="margin:2px 0 10px"></div>
+        <div id="ss-nav" class="chart" style="height:320px"></div>
+        <div id="ss-dd-bar" class="dd-bar"></div>
+        <div id="ss-dd" class="chart" style="height:120px"></div>
+        <div id="ss-stats" style="margin-top:18px"></div>
+        <div class="eds-foot" id="ss-note" style="margin-top:8px"></div>
+        <button class="doc-btn" id="ss-ppbtn" type="button" style="margin-top:12px">实盘持仓记录 ＋</button>
+        <div id="ss-ppdoc" hidden style="margin-top:12px">
+          <div id="ss-pp-trades"></div>
+          <div class="eds-foot" id="ss-pp-note" style="margin-top:8px"></div>
+        </div>
+      </section>
+
+      <section class="eds-sec" id="ss-s-how">
+        <div class="eds-head"><h3>策略怎么工作 · 主线定方向，细分选工具</h3><span class="meta">第一层 20大主题选第1名主线 · 第二层 主线内细分 Top2（60%/40%）· 每周五收盘评估</span></div>
+        <div class="bt-split" style="grid-template-columns:300px minmax(0,1fr)">
+          <div>
+            <div class="hrow"><span>第一层 · 主线持仓</span><b>Top1 集中</b></div>
+            <div class="hrow"><span>第二层 · 细分配置</span><b>Top2 · 60/40</b></div>
+            <div class="hrow"><span>评估与调仓频率</span><b>每周五收盘</b></div>
+            <div class="hrow"><span>年化单边换手</span><b id="ss-turn">—</b></div>
+            <div class="eds-foot" id="ss-hline"></div>
+            <button class="doc-btn" id="ss-doc-btn" type="button">规则说明 ＋</button>
+          </div>
+          <div id="ss-score-bar" class="chart" style="height:360px"></div>
+        </div>
+      </section>
+
+      <div class="eds-doc" id="ss-doc" hidden>
+        <div class="doc-params">
+          <div class="dp"><b>第一层：20 大主题定主线</b>进攻得分 = 80% × 120 日相对沪深300超额收益分位 + 20% × 20 日相对超额收益分位，只选排名第 1 的主线。</div>
+          <div class="dp"><b>第二层：主线内细分 Top2（60/40）</b>在该主线内部按同一得分选前 2 名细分板块，分别配置 60% 和 40%；若该主线仅有 1 个细分板块，则配置 60%，其余 40% 持有现金。</div>
+          <div class="dp"><b>估值与收益口径</b>细分 ETF 上市满 120 个交易日且近 20 日日均成交额 ≥0.05 亿元后，按真实 ETF 复权收盘价计算收益（含分红除权，食品饮料仅选用不含白酒的全指食品ETF）；此前使用全 A 个股市值加权的细分行业指数计算。</div>
+          <div class="dp"><b>评估与成交</b>每周五收盘计算信号并按收盘价调仓（尾盘集合竞价可执行，未成交顺延至下周一开盘），单边万五按换手双边扣除成本。</div>
+        </div>
+      </div>
+
+      <section class="eds-sec" id="ss-s-hold">
+        <div class="eds-head"><h3>持仓与调仓</h3><span class="meta">主线 Top1 集中 · 细分 Top2（60/40）· 每周五收盘评估</span></div>
+        <div class="eds-sub" style="border-top:0;padding-top:0;margin-top:0" id="ss-sub-title">当前主线内部细分得分排行</div>
+        <div class="arank" id="ss-rank"></div>
+        <div class="seg ph-win" id="ss-tabs" style="margin-top:24px">
+          <button class="seg-btn on" data-sstab="switches">近期调仓</button>
+          <button class="seg-btn" data-sstab="contrib">板块收益贡献</button>
+          <button class="seg-btn" data-sstab="yearly">分年度收益</button>
+        </div>
+        <div id="sst-switches" style="margin-top:16px"><div id="ss-switches"></div></div>
+        <div id="sst-contrib" hidden style="margin-top:16px"><div id="ss-contrib"></div></div>
+        <div id="sst-yearly" hidden style="margin-top:16px"><div id="ss-yearly"></div></div>
+      </section>
+
+      <section class="eds-sec" id="ss-s-pool">
+        <div class="eds-head"><h3>主线观察池与去弱留强</h3><span class="meta" id="ss-pool-meta">影子信号运行中 · 不直接驱动调仓</span></div>
+        <svg class="pool-flow" viewBox="0 0 1240 182" role="img" aria-label="标的选择与去弱留强流程">
+          <defs>
+            <marker id="pf-arrow" markerWidth="7" markerHeight="5" refX="6" refY="2.5" orient="auto">
+              <polygon points="0 0, 7 2.5, 0 5" fill="#2F6BFF"/>
+            </marker>
+          </defs>
+          <g fill="none" stroke="#2F6BFF" stroke-width="1.2">
+            <line x1="285" y1="88" x2="312" y2="88" marker-end="url(#pf-arrow)"/>
+            <line x1="605" y1="88" x2="632" y2="88" marker-end="url(#pf-arrow)"/>
+            <line x1="925" y1="88" x2="952" y2="88" marker-end="url(#pf-arrow)"/>
+          </g>
+          <g font-family="-apple-system, PingFang SC, sans-serif">
+            <rect x="0" y="6" width="280" height="166" rx="10" fill="#FFFFFF" stroke="#E5EBF3"/>
+            <rect x="18" y="22" width="40" height="24" rx="6" fill="rgba(47,107,255,.08)"/>
+            <text x="38" y="39" fill="#2F6BFF" font-size="12.5" font-weight="700" font-family="ui-monospace, Menlo, monospace" text-anchor="middle">01</text>
+            <text x="262" y="39" fill="#8A97A8" font-size="11" text-anchor="end">每周五</text>
+            <text x="18" y="80" fill="#0A1220" font-size="18" font-weight="700">候选筛选</text>
+            <text x="18" y="108" fill="#5B6979" font-size="13">120/20日相对强度取前5名</text>
+            <text x="18" y="132" fill="#8A97A8" font-size="12.5">集中持有1条主线，不分散</text>
+            <rect x="320" y="6" width="280" height="166" rx="10" fill="#FFFFFF" stroke="#E5EBF3"/>
+            <rect x="338" y="22" width="40" height="24" rx="6" fill="rgba(47,107,255,.08)"/>
+            <text x="358" y="39" fill="#2F6BFF" font-size="12.5" font-weight="700" font-family="ui-monospace, Menlo, monospace" text-anchor="middle">02</text>
+            <text x="582" y="39" fill="#8A97A8" font-size="11" text-anchor="end">每日早晚</text>
+            <text x="338" y="80" fill="#0A1220" font-size="18" font-weight="700">催化确认</text>
+            <text x="338" y="108" fill="#5B6979" font-size="13">宏观政策 · 产业 · 海外映射 · 龙头</text>
+            <text x="338" y="132" fill="#8A97A8" font-size="12.5">方向 × 强度 × 7日半衰累计</text>
+            <rect x="640" y="6" width="280" height="166" rx="10" fill="#FFFFFF" stroke="#E5EBF3"/>
+            <rect x="658" y="22" width="40" height="24" rx="6" fill="rgba(47,107,255,.08)"/>
+            <text x="678" y="39" fill="#2F6BFF" font-size="12.5" font-weight="700" font-family="ui-monospace, Menlo, monospace" text-anchor="middle">03</text>
+            <text x="902" y="39" fill="#8A97A8" font-size="11" text-anchor="end">持有期</text>
+            <text x="658" y="80" fill="#0A1220" font-size="18" font-weight="700">留强持有</text>
+            <text x="658" y="108" fill="#5B6979" font-size="13">催化延续且20日强度未破位</text>
+            <text x="658" y="132" fill="#8A97A8" font-size="12.5">坚定持有，不被日内噪音洗出</text>
+            <rect x="960" y="6" width="280" height="166" rx="10" fill="#FFFFFF" stroke="#E5EBF3"/>
+            <rect x="978" y="22" width="40" height="24" rx="6" fill="rgba(47,107,255,.08)"/>
+            <text x="998" y="39" fill="#2F6BFF" font-size="12.5" font-weight="700" font-family="ui-monospace, Menlo, monospace" text-anchor="middle">04</text>
+            <text x="1222" y="39" fill="#8A97A8" font-size="11" text-anchor="end">周五切换</text>
+            <text x="978" y="80" fill="#0A1220" font-size="18" font-weight="700">去弱替换</text>
+            <text x="978" y="108" fill="#5B6979" font-size="13">利好出尽且20日强度转负</text>
+            <text x="978" y="132" fill="#8A97A8" font-size="12.5">换入催化与价格共振主线</text>
+          </g>
+        </svg>
+        <div class="eds-sub" style="margin-top:24px">主线观察池（动量 Top 5 + 池外催化关注）</div>
+        <div id="ss-pool-table"></div>
+        <div class="eds-sub" style="margin-top:26px">近期重大事件（含海外快讯）</div>
+        <div id="ss-pool-events"></div>
+        <div class="eds-foot" id="ss-pool-note" style="margin-top:14px"></div>
+      </section>
+
+      <section class="eds-sec" id="ss-s-doc">
+        <div class="eds-head"><h3>策略说明与局限</h3></div>
+        <button class="doc-btn" id="ss-mbtn" type="button">规则、成本与已知局限 ＋</button>
+        <div id="ss-mdoc" hidden style="margin-top:16px"><div class="eds-foot" id="ss-method" style="margin-top:0"></div></div>
+      </section>
+    </div>
+  </section>
+
+<!-- ================= 策略体检看板 ================= -->
+<section id="view-monitor" hidden>
+  <div class="wrap" style="padding-bottom:70px">
+    <div class="page-head" style="padding-bottom:14px">
+      <div>
+        <div class="kicker">STRATEGY HEALTH · 滚动样本外监控</div>
+        <h2 class="h2">策略检验</h2>
+      </div>
+    </div>
+    <p class="obs-sub" style="margin:0 0 18px">每日收盘自动对账模拟盘与同期回测 · 每季度评估样本外有效性（样本未满前只记录、不调参）</p>
+
+    <section class="eds-sec" style="padding-top:8px">
+      <div class="eds-head"><h3>四策略对账总览</h3></div>
+      <div id="mon-table" style="overflow-x:auto"></div>
+    </section>
+
+    <section class="eds-sec" style="padding-top:22px">
+      <div class="eds-head"><h3>净值对比 · 近 2 年回测与实盘模拟</h3><span class="meta">粗红线 = 实盘模拟（起点归一）· 点击策略名直达详情</span></div>
+      <div class="mon-grid" id="mon-grid"></div>
+    </section>
+
+    <section class="eds-sec" style="padding-top:22px">
+      <div class="eds-head"><h3>评估纪律与预警线</h3></div>
+      <div class="doc-params" id="mon-rules"></div>
+    </section>
+  </div>
+</section>
 
 <section id="view-us" hidden>
   <div class="wrap page-head">
@@ -751,88 +1077,195 @@
 <section id="view-goods" hidden>
   <div class="wrap page-head">
     <div><div class="kicker">Position</div><h2 class="h2" id="goods-title">当前定位</h2></div>
-    <div class="seg" id="goods-tabs" style="align-self:flex-end">
-      <button class="seg-btn on" type="button" data-gmetal="gold">黄金</button>
-      <button class="seg-btn" type="button" data-gmetal="silver">白银</button>
-      <button class="seg-btn" type="button" disabled title="暂未上线">原油</button>
-    </div>
+    <div class="sec-meta" id="goods-meta">周度更新 · 六维评分</div>
   </div>
   <div class="wrap" style="padding-bottom:70px">
+    <div class="chips ph-sticky" id="goods-chips"></div>
     <div id="goods-gold">
-      <div class="eds-hero" style="padding-top:26px">
+      <section class="eds-hero" style="padding-top:26px">
         <div class="eds-hero-l">
-          <div class="kicker" id="gold-kick">黄金 · 当前定位 · 周度</div>
-          <div id="gold-badge" style="margin:16px 0 10px"></div>
-          <div class="eds-verdict" id="gold-verdict" style="font-size:56px">—</div>
-          <div class="eds-hold" id="gold-hold">—</div>
+          <div class="kicker">市场定位 · 黄金 · 周度</div>
+          <div class="ph-main" id="gold-main">—</div>
+          <div class="eds-verdict flat" id="gold-sub" style="font-size:38px;line-height:1.3;margin-top:10px">—</div>
+          <div class="eds-hold" id="gold-dur">—</div>
           <div class="ph-concl" id="gold-concl"></div>
-          <div id="gold-prog"></div>
+          <div class="eds-foot" id="gold-bear" style="margin-top:2px"></div>
         </div>
         <div class="eds-hero-r">
           <div class="ph-sub-t">历史同期对比 · 同一阶段</div>
           <div id="gold-histstat"></div>
           <div class="ph-sub-t" style="margin-top:26px">各指标当前的历史分位（近 10 年）</div>
           <div id="gold-gauges"></div>
-          <div class="gauge-hint">分位 = 该维度分在近 10 年中的位置；<b>偏高</b>（≥70%）与<b>偏低</b>（≤30%）为历史极端区。</div>
-          <button class="doc-btn" id="gold-gbtn" type="button" style="margin-top:14px">各指标历史走势 ＋</button>
+          <div class="gauge-hint">近 10 年分位 · 偏高 ≥70% · 偏低 ≤30%</div>
+          <button class="doc-btn" id="gold-gbtn" type="button" style="margin-top:14px">指标说明 ＋</button>
         </div>
+      </section>
+
+      <div class="eds-doc" id="gold-gdoc" hidden>
+        <div class="ph-sub-t" style="margin-top:6px">六个维度怎么构建</div>
+        <div class="doc-params" id="gold-dimdoc"></div>
+        <div class="ph-sub-t" style="margin-top:20px">各维度近 10 年历史走势</div>
+        <div class="gcharts" id="gold-gcharts"></div>
+        <div class="eds-foot">阶段规则：长期位置按 10 年价格分位、40 周均线与距高点回撤划分（连续 2 周确认）；当前驱动由货币/避险/趋势刻画。</div>
       </div>
-      <div id="gold-gdoc" hidden style="margin-top:16px"></div>
-      <div class="eds-sub" style="margin-top:22px">完整历史 · 金银叠加 · 关键事件（1971 年 8 月 = 100）</div>
-      <div id="gold-full" class="chart" style="height:330px"></div>
-      
-      <div class="eds-sub" style="margin-top:22px">历史走势对比 · 海外投行一致划分（左：历轮熊市与调整；右：相似形态后续）</div>
-      <div class="bt-split" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
-        <div id="gold-hist" class="chart" style="height:270px"></div>
-        <div id="gold-sim" class="chart" style="height:270px"></div>
+
+      <section class="eds-sec" id="gold-kline-sec" style="padding-top:30px">
+        <div class="eds-head" style="margin-bottom:8px;flex-wrap:nowrap;gap:12px;align-items:center">
+          <h3 style="white-space:nowrap">全历史 K 线 · 黄金当前位置与相似区间</h3>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:nowrap">
+            <div class="seg ph-win" id="gold-kline-range">
+              <button type="button" class="seg-btn" data-krange="1">近1年</button>
+              <button type="button" class="seg-btn" data-krange="3">近3年</button>
+              <button type="button" class="seg-btn on" data-krange="10">近10年</button>
+              <button type="button" class="seg-btn" data-krange="all">全部</button>
+            </div>
+            <div class="seg ph-win" id="gold-kline-win">
+              <button type="button" class="seg-btn on">相似13周</button>
+            </div>
+            <button type="button" class="doc-btn" id="gold-kline-sim-btn" style="margin:0;padding:4px 11px;font-size:12px;white-space:nowrap">高亮相似区间</button>
+          </div>
+        </div>
+        <div id="gold-kline-wrap" style="position:relative">
+          <div id="gold-kline" class="chart" style="height:430px"></div>
+          <div id="gold-kline-ma" style="position:absolute;left:54px;top:2px;z-index:3;pointer-events:none;font-size:11px;font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap"></div>
+          <div id="gold-kline-ohlc" style="display:none;position:absolute;top:26px;z-index:4;pointer-events:none;min-width:138px;padding:8px 10px;border:1px solid #E5EBF3;border-radius:6px;box-shadow:0 6px 18px rgba(10,24,48,.08);background:rgba(255,255,255,.96);font-size:11.5px;line-height:1.85;font-variant-numeric:tabular-nums;color:var(--ink);white-space:nowrap"></div>
+        </div>
+        <div class="hold-legend" id="gold-kline-legend"></div>
+      </section>
+
+      <section class="eds-sec">
+        <div class="eds-head"><h3>历史走势对比</h3><span class="meta">左：历轮回撤深度与时长 · 右：相似段后续收益推演</span></div>
+        <div class="bt-split" style="grid-template-columns:1fr 1fr;gap:40px">
+          <div>
+            <div class="ph-sub-t">历轮大回撤对比 · 本轮调整处于什么水平</div>
+            <div id="gold-hist" class="chart" style="height:330px"></div>
+          </div>
+          <div>
+            <div class="ph-sub-t">相似段后续推演 · 未来 13 周中位收益（对齐到今天 = 0）</div>
+            <div id="gold-sim" class="chart" style="height:330px"></div>
+          </div>
+        </div>
+        <div id="gold-limit"></div>
+      </section>
+
+      <section class="eds-sec">
+        <div class="eds-head"><h3>近 10 年阶段时间带</h3><span class="meta">每周一格 · 长期周期位置</span></div>
+        <div class="hold-strip" id="gold-band"></div>
+        <div class="ph-years" id="gold-years"></div>
+        <div class="hold-legend" id="gold-legend"></div>
+        <div class="eds-foot">深色为趋势/修复等方向明确的子阶段，浅色为调整/震荡阶段；当前所处阶段见上方定位。</div>
+      </section>
+
+      <button class="doc-btn" id="gold-rbtn" type="button" style="margin-top:8px">六维回测与研究明细 ＋</button>
+      <div id="gold-rdoc" hidden style="margin-top:14px">
+        <div class="ph-sub-t">六维择时 vs 买入持有（价值在于控制回撤）</div>
+        <div class="bt-split" style="grid-template-columns:minmax(0,1.55fr) minmax(280px,1fr);margin-top:8px">
+          <div id="gold-chart" class="chart" style="height:290px"></div>
+          <div id="gold-perf"></div>
+        </div>
+        <div class="bt-split" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-top:18px">
+          <div id="gold-dims"></div>
+          <div id="gold-bands"></div>
+        </div>
+        <div class="eds-sub" style="margin-top:22px">完整历史 · 金银叠加 · 关键事件（1971 年 8 月 = 100）</div>
+        <div id="gold-full" class="chart" style="height:290px"></div>
+        <div class="eds-foot" id="gold-note" style="margin-top:14px"></div>
       </div>
-      <div class="eds-sub" style="margin-top:22px">评估框架 · 六维评分</div>
-      <div id="gold-stats"></div>
-      <div class="bt-split" style="grid-template-columns:minmax(0,1fr) 380px;margin-top:14px">
-        <div id="gold-chart" class="chart" style="height:330px"></div>
-        <div id="gold-radar" class="chart" style="height:330px"></div>
-      </div>
-      <div id="gold-dims"></div>
-      <div id="gold-quad"></div>
-      <div class="eds-foot" id="gold-note" style="margin-top:12px"></div>
+
+      <div class="ph-foot">黄金 · 周频六维评分（连续 2 周确认）+ 历史同阶段统计 · 历史规律不构成投资建议</div>
     </div>
-    <div id="goods-silver" hidden">
-      <div class="eds-hero" style="padding-top:26px">
+    <div id="goods-silver" hidden>
+      <section class="eds-hero" style="padding-top:26px">
         <div class="eds-hero-l">
-          <div class="kicker" id="silver-kick">白银 · 当前定位 · 周度</div>
-          <div id="silver-badge" style="margin:16px 0 10px"></div>
-          <div class="eds-verdict" id="silver-verdict" style="font-size:56px">—</div>
-          <div class="eds-hold" id="silver-hold">—</div>
+          <div class="kicker">市场定位 · 白银 · 周度</div>
+          <div class="ph-main" id="silver-main">—</div>
+          <div class="eds-verdict flat" id="silver-sub" style="font-size:38px;line-height:1.3;margin-top:10px">—</div>
+          <div class="eds-hold" id="silver-dur">—</div>
           <div class="ph-concl" id="silver-concl"></div>
-          <div id="silver-prog"></div>
+          <div class="eds-foot" id="silver-bear" style="margin-top:2px"></div>
         </div>
         <div class="eds-hero-r">
           <div class="ph-sub-t">历史同期对比 · 同一阶段</div>
           <div id="silver-histstat"></div>
           <div class="ph-sub-t" style="margin-top:26px">各指标当前的历史分位（近 10 年）</div>
           <div id="silver-gauges"></div>
-          <div class="gauge-hint">分位 = 该维度分在近 10 年中的位置；<b>偏高</b>（≥70%）与<b>偏低</b>（≤30%）为历史极端区。</div>
-          <button class="doc-btn" id="silver-gbtn" type="button" style="margin-top:14px">各指标历史走势 ＋</button>
+          <div class="gauge-hint">近 10 年分位 · 偏高 ≥70% · 偏低 ≤30%</div>
+          <button class="doc-btn" id="silver-gbtn" type="button" style="margin-top:14px">指标说明 ＋</button>
         </div>
+      </section>
+
+      <div class="eds-doc" id="silver-gdoc" hidden>
+        <div class="ph-sub-t" style="margin-top:6px">六个维度怎么构建</div>
+        <div class="doc-params" id="silver-dimdoc"></div>
+        <div class="ph-sub-t" style="margin-top:20px">各维度近 10 年历史走势</div>
+        <div class="gcharts" id="silver-gcharts"></div>
+        <div class="eds-foot">阶段规则：长期位置按 10 年价格分位、40 周均线与距高点回撤划分（连续 2 周确认）；当前驱动由货币/避险/趋势（白银为金银比与工业需求）刻画。</div>
       </div>
-      <div id="silver-gdoc" hidden style="margin-top:16px"></div>
-      <div class="eds-sub" style="margin-top:22px">完整历史 · 金银叠加 · 关键事件（1971 年 8 月 = 100）</div>
-      <div id="silver-full" class="chart" style="height:330px"></div>
-      
-      <div class="eds-sub" style="margin-top:22px">历史走势对比 · 海外投行一致划分（左：历轮熊市与调整；右：相似形态后续）</div>
-      <div class="bt-split" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
-        <div id="silver-hist" class="chart" style="height:270px"></div>
-        <div id="silver-sim" class="chart" style="height:270px"></div>
+
+      <section class="eds-sec" id="silver-kline-sec" style="padding-top:30px">
+        <div class="eds-head" style="margin-bottom:8px;flex-wrap:nowrap;gap:12px;align-items:center">
+          <h3 style="white-space:nowrap">全历史 K 线 · 白银当前位置与相似区间</h3>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:nowrap">
+            <div class="seg ph-win" id="silver-kline-range">
+              <button type="button" class="seg-btn" data-krange="1">近1年</button>
+              <button type="button" class="seg-btn" data-krange="3">近3年</button>
+              <button type="button" class="seg-btn on" data-krange="10">近10年</button>
+              <button type="button" class="seg-btn" data-krange="all">全部</button>
+            </div>
+            <div class="seg ph-win" id="silver-kline-win">
+              <button type="button" class="seg-btn on">相似13周</button>
+            </div>
+            <button type="button" class="doc-btn" id="silver-kline-sim-btn" style="margin:0;padding:4px 11px;font-size:12px;white-space:nowrap">高亮相似区间</button>
+          </div>
+        </div>
+        <div id="silver-kline-wrap" style="position:relative">
+          <div id="silver-kline" class="chart" style="height:430px"></div>
+          <div id="silver-kline-ma" style="position:absolute;left:54px;top:2px;z-index:3;pointer-events:none;font-size:11px;font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap"></div>
+          <div id="silver-kline-ohlc" style="display:none;position:absolute;top:26px;z-index:4;pointer-events:none;min-width:138px;padding:8px 10px;border:1px solid #E5EBF3;border-radius:6px;box-shadow:0 6px 18px rgba(10,24,48,.08);background:rgba(255,255,255,.96);font-size:11.5px;line-height:1.85;font-variant-numeric:tabular-nums;color:var(--ink);white-space:nowrap"></div>
+        </div>
+        <div class="hold-legend" id="silver-kline-legend"></div>
+      </section>
+
+      <section class="eds-sec">
+        <div class="eds-head"><h3>历史走势对比</h3><span class="meta">左：历轮回撤深度与时长 · 右：相似段后续收益推演</span></div>
+        <div class="bt-split" style="grid-template-columns:1fr 1fr;gap:40px">
+          <div>
+            <div class="ph-sub-t">历轮大回撤对比 · 本轮调整处于什么水平</div>
+            <div id="silver-hist" class="chart" style="height:330px"></div>
+          </div>
+          <div>
+            <div class="ph-sub-t">相似段后续推演 · 未来 13 周中位收益（对齐到今天 = 0）</div>
+            <div id="silver-sim" class="chart" style="height:330px"></div>
+          </div>
+        </div>
+        <div id="silver-limit"></div>
+      </section>
+
+      <section class="eds-sec">
+        <div class="eds-head"><h3>近 10 年阶段时间带</h3><span class="meta">每周一格 · 长期周期位置</span></div>
+        <div class="hold-strip" id="silver-band"></div>
+        <div class="ph-years" id="silver-years"></div>
+        <div class="hold-legend" id="silver-legend"></div>
+        <div class="eds-foot">深色为趋势/修复等方向明确的子阶段，浅色为调整/震荡阶段；当前所处阶段见上方定位。</div>
+      </section>
+
+      <button class="doc-btn" id="silver-rbtn" type="button" style="margin-top:8px">六维回测与研究明细 ＋</button>
+      <div id="silver-rdoc" hidden style="margin-top:14px">
+        <div class="ph-sub-t">六维择时 vs 买入持有（价值在于控制回撤）</div>
+        <div class="bt-split" style="grid-template-columns:minmax(0,1.55fr) minmax(280px,1fr);margin-top:8px">
+          <div id="silver-chart" class="chart" style="height:290px"></div>
+          <div id="silver-perf"></div>
+        </div>
+        <div class="bt-split" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-top:18px">
+          <div id="silver-dims"></div>
+          <div id="silver-bands"></div>
+        </div>
+        <div class="eds-sub" style="margin-top:22px">完整历史 · 金银叠加 · 关键事件（1971 年 8 月 = 100）</div>
+        <div id="silver-full" class="chart" style="height:290px"></div>
+        <div class="eds-foot" id="silver-note" style="margin-top:14px"></div>
       </div>
-      <div class="eds-sub" style="margin-top:22px">评估框架 · 六维评分</div>
-      <div id="silver-stats"></div>
-      <div class="bt-split" style="grid-template-columns:minmax(0,1fr) 380px;margin-top:14px">
-        <div id="silver-chart" class="chart" style="height:330px"></div>
-        <div id="silver-radar" class="chart" style="height:330px"></div>
-      </div>
-      <div id="silver-dims"></div>
-      <div id="silver-quad"></div>
-      <div class="eds-foot" id="silver-note" style="margin-top:12px"></div>
+
+      <div class="ph-foot">白银 · 周频六维评分（连续 2 周确认）+ 历史同阶段统计 · 历史规律不构成投资建议</div>
     </div>
   </div>
 </section>
@@ -874,23 +1307,29 @@
 
 <script src="echarts.min.js"></script>
 <script src="data-overlay.js?v=2026121301"></script>
-<script src="corr.js?v=2026121301"></script>
+<script src="corr.js?v=2026121703"></script>
 <script src="riskret.js?v=2026121301"></script>
-<script src="home.js?v=202612151641"></script>
-<script src="btc.js?v=202612151641"></script>
+<script src="home.js?v=202612190018"></script>
+<script src="btc.js?v=202612190018"></script>
 <script src="regime_ic.js?v=2026120301"></script>
 <script src="factorlab.js?v=202612101007"></script>
 <script src="sixdim.js?v=2026121102"></script>
-<script src="cta.js?v=2026121301"></script>
+<script src="cta.js?v=2026121604"></script>
   <script src="alloc.js?v=2026121110"></script>
-<script src="option.js?v=2026121209"></script>
+<script src="option.js?v=2026121605"></script>
 <script src="ptl.js?v=2026121102"></script>
 <script src="phase.js?v=2026120402"></script>
 <script src="global.js?v=2026121301"></script>
-<script src="gold.js?v=202612140800"></script>
-<script src="silver.js?v=202612140800"></script>
+<script src="gold.js?v=2026121618"></script>
+<script src="silver.js?v=2026121618"></script>
+<script src="metal_kline.js?v=2026121703"></script>
 <script src="paper.js?v=2026121102"></script>
 <script src="astate.js?v=2026120101"></script>
-<script src="app.js?v=202612151800"></script>
+<script src="weekly_changes.js?v=2026121618"></script>
+<script src="sectors_city.js?v=2026121619"></script>
+<script src="sector_strat.js?v=2026121805"></script>
+<script src="strategy_monitor.js?v=2026121801"></script>
+<script src="catalyst_pool.js?v=2026121802"></script>
+<script src="app.js?v=2026121826"></script>
 </body>
 </html>

@@ -19,22 +19,20 @@ import pandas as pd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
-from config import DATA_DIR, APP_DATA  # noqa: E402
+from config import DATA_DIR, APP_DATA, CACHE_DIR  # noqa: E402
 
 WEB = os.path.join(ROOT, "web")
 STATE = os.path.join(APP_DATA, "paper_state.json")
 OUT = os.path.join(WEB, "paper.js")
 INIT_CAP = 1_000_000.0
 COST = 0.0005
-CASH_CODE = "511360.SH"
-NAME2CODE = {
+DEFAULT_NAME2CODE = {
     "沪深300": "510300.SH", "上证50": "510050.SH", "创业板指": "159915.SZ", "科创50": "588000.SH",
     "中证500": "510500.SH", "中证1000": "512100.SH", "中证2000": "563300.SH",
     "黄金ETF": "518880.SH", "国债ETF": "511260.SH", "纳指ETF": "513100.SH", "白银": "161226.SZ",
+    "短融ETF": "511360.SH",
 }
 EQ_NAMES = {"沪深300", "上证50", "创业板指", "科创50", "中证500", "中证1000", "中证2000"}
-CODE2NAME = {v: k for k, v in NAME2CODE.items()}
-CODE2NAME[CASH_CODE] = "短融ETF"
 
 
 def load_js(name, var):
@@ -42,13 +40,26 @@ def load_js(name, var):
     return json.loads(re.search(r"window\.WAW\.%s=(\{.*\});" % var, s, re.S).group(1))
 
 
-def load_px():
+def resolve_codes():
+    m = dict(DEFAULT_NAME2CODE)
+    try:
+        m.update(load_js("alloc.js", "alloc").get("etf_codes") or {})
+    except Exception:
+        pass
+    return m
+
+
+def load_px(codes):
     d = pd.read_csv(os.path.join(DATA_DIR, "alt_etf_daily.csv"),
                     usecols=["ts_code", "trade_date", "open", "close"])
+    extra_pq = os.path.join(CACHE_DIR, "selected_etf_daily.parquet")
+    if os.path.exists(extra_pq):
+        ex = pd.read_parquet(extra_pq, columns=["ts_code", "trade_date", "open", "close"])
+        d = pd.concat([d, ex], ignore_index=True)
     d["trade_date"] = pd.to_datetime(d["trade_date"].astype(str))
     px = {}
     for c, g in d.groupby("ts_code"):
-        px[c] = g.drop_duplicates("trade_date").set_index("trade_date").sort_index()
+        px[c] = g.drop_duplicates("trade_date", keep="last").set_index("trade_date").sort_index()
     return px
 
 
@@ -57,10 +68,11 @@ def next_monday(d):
     return d + timedelta(days=(7 - d.weekday()) % 7 or 7)
 
 
-def target_weights():
+def target_weights(codes):
     """从 alloc/sixdim 读最新目标权重（Top2 各半；股指腿在闸门关闭时换短融）。"""
     A = load_js("alloc.js", "alloc")
     S = load_js("sixdim.js", "sixdim")
+    cash_code = codes["短融ETF"]
     i300 = next(x for x in S["indices"] if x["key"] == "沪深300")
     # 分级闸门（与 build_alloc 一致）：≥0 满仓权益；-0.5~0 减半；<-0.5 清零，清出的部分换短融
     f300 = i300["scores"]["fast"] or 0
@@ -69,16 +81,19 @@ def target_weights():
     tw = {}
     for p in picks:
         if p in EQ_NAMES:
-            tw[NAME2CODE[p]] = tw.get(NAME2CODE[p], 0) + 0.5 * gpos
+            tw[codes[p]] = tw.get(codes[p], 0) + 0.5 * gpos
             if gpos < 1:
-                tw[CASH_CODE] = tw.get(CASH_CODE, 0) + 0.5 * (1 - gpos)
+                tw[cash_code] = tw.get(cash_code, 0) + 0.5 * (1 - gpos)
         else:
-            tw[NAME2CODE[p]] = tw.get(NAME2CODE[p], 0) + 0.5
+            tw[codes[p]] = tw.get(codes[p], 0) + 0.5
     return tw, A["asof"], bool(gpos >= 1), picks
 
 
 def main():
-    px = load_px()
+    codes = resolve_codes()
+    code2name = {v: k for k, v in codes.items()}
+    cash_code = codes["短融ETF"]
+    px = load_px(codes)
     data_max = max(df.index.max() for df in px.values())
 
     if os.path.exists(STATE):
@@ -99,7 +114,7 @@ def main():
                 st["cash"] += leg["shares"] * p * (1 - COST)
                 st["positions"].pop(leg["code"], None)
                 st["trades"].append(dict(d=str(ed.date()), side="卖出", code=leg["code"],
-                                         name=CODE2NAME.get(leg["code"], leg["code"]),
+                                         name=code2name.get(leg["code"], leg["code"]),
                                          px=round(p, 3), shares=int(leg["shares"])))
             nav_now = st["cash"] + sum(sh * float(px[c].loc[ed, "open"])
                                        for c, sh in st["positions"].items() if ed in px[c].index)
@@ -115,7 +130,7 @@ def main():
                         st["cash"] -= sh * p * (1 + COST)
                         st["positions"][code] = st["positions"].get(code, 0) + sh
                         st["trades"].append(dict(d=str(ed.date()), side="买入", code=code,
-                                                 name=CODE2NAME.get(code, code),
+                                                 name=code2name.get(code, code),
                                                  px=round(p, 3), shares=int(sh)))
             if st["inception"] is None:
                 st["inception"] = str(ed.date())
@@ -123,7 +138,7 @@ def main():
 
     # ---------- 2. 逐日估值 ----------
     # 现金利息：余款按短融 ETF 日收益计息（逆回购/货币基金近似）
-    cash_ser = px[CASH_CODE]["close"] if CASH_CODE in px else None
+    cash_ser = px[cash_code]["close"] if cash_code in px else None
     cash_ret = cash_ser.pct_change() if cash_ser is not None else None
 
     if st["positions"] or st["inception"]:
@@ -148,11 +163,11 @@ def main():
                 st["nav"].append(dict(d=ds, nav=round(v / INIT_CAP, 4)))
 
     # ---------- 3. 最新信号 → 挂单 ----------
-    tw, asof, gate_on, picks = target_weights()
-    if asof != st.get("last_signal_asof"):
+    tw, asof, gate_on, picks = target_weights(codes)
+    cur_codes = set(st["positions"].keys())
+    tgt_codes = set(tw.keys())
+    if asof != st.get("last_signal_asof") or (st.get("pending") is None and cur_codes != tgt_codes):
         exec_date = str(next_monday(asof).date())
-        cur_codes = set(st["positions"].keys())
-        tgt_codes = set(tw.keys())
         # 与当前持仓（按代码集合）不同才挂单；权重漂移不折腾
         need = cur_codes != tgt_codes or (not cur_codes and tw)
         if need:
@@ -172,19 +187,20 @@ def main():
         tot = cur_nav * INIT_CAP
         for c, sh in st["positions"].items():
             v = sh * float(px[c]["close"].asof(last_d))
-            pos_view.append(dict(name=CODE2NAME.get(c, c), code=c, w=round(v / tot * 100, 1),
+            pos_view.append(dict(name=code2name.get(c, c), code=c, w=round(v / tot * 100, 1),
                                  val=round(v)))
+    etf_leg_txt = "、".join("%s %s" % (k, v) for k, v in codes.items() if k != "短融ETF")
     out = dict(
         inception=st["inception"], cash=round(st["cash"]), nav=cur_nav,
         nav_history=nav[-520:], positions=pos_view, pending=st.get("pending"),
         trades=st["trades"][-40:], gate_on=gate_on, signal_asof=asof,
         picks=picks, init_cap=INIT_CAP,
         method="实盘模拟：每周五收盘评分（与策略页同口径），下周一开盘价成交，双边万五已扣。"
-               "按整数份额下单（不允许碎股），不足 1 份的余款留在现金并按短融ETF(511360)日收益计息。"
-               "可交易标的：股指 510300/510050/159915/588000/510500/512100/563300、"
-               "黄金 518880、国债 511260、纳指 513100、白银 161226。"
+               "按整数份额下单（不允许碎股），不足 1 份的余款留在现金并按短融ETF(%s)日收益计息。"
+               "可交易标的：%s。"
+               "ETF 选择遵循规模适中、综合费率最低、跟踪误差较低、溢价率最低（src/select_etf.py）。"
                "闸门分级：沪深300 周度评分 ≥0 满仓权益、−0.5~0 减半、<−0.5 清零（清出部分换短融）。"
-               "虚拟本金 100 万，净值按收盘价逐日估值。",
+               "虚拟本金 100 万，净值按收盘价逐日估值。" % (cash_code, etf_leg_txt),
     )
     js = "window.WAW = window.WAW || {};\nwindow.WAW.paper=%s;" % json.dumps(out, ensure_ascii=False, separators=(",", ":"))
     open(OUT, "w", encoding="utf-8").write(js)

@@ -27,6 +27,13 @@ TOP_K = 8
 PER_SECTOR = 2
 BUFFER = 8
 VERSION = "top8_v1"
+SYM_CN = {
+    "AU.SHF": "黄金", "AG.SHF": "白银", "CU.SHF": "沪铜", "AL.SHF": "沪铝", "ZN.SHF": "沪锌",
+    "RB.SHF": "螺纹钢", "BU.SHF": "沥青", "RU.SHF": "橡胶", "I.DCE": "铁矿石", "J.DCE": "焦炭",
+    "JM.DCE": "焦煤", "L.DCE": "塑料", "A.DCE": "豆一", "M.DCE": "豆粕", "Y.DCE": "豆油",
+    "P.DCE": "棕榈油", "C.DCE": "玉米", "LH.DCE": "生猪", "MA.ZCE": "甲醇", "SR.ZCE": "白糖",
+    "TA.ZCE": "PTA", "CF.ZCE": "棉花", "LC.GFE": "碳酸锂", "PS.GFE": "多晶硅", "SC.INE": "原油",
+}
 
 
 def next_monday(d):
@@ -34,8 +41,9 @@ def next_monday(d):
 
 
 def compute_cta(data, carry, target_vol=TARGET_VOL):
+    latest_day = max(df.index.max() for df in data.values())
     cal = pd.DatetimeIndex(sorted(set().union(*[set(d.index) for d in data.values()])))
-    cal = cal[(cal >= "2011-06-01") & (cal <= "2026-11-30")]
+    cal = cal[(cal >= "2011-06-01") & (cal <= latest_day)]
     rets = pd.DataFrame(0.0, index=cal, columns=data.keys())
     signed_units = pd.DataFrame(0.0, index=cal, columns=data.keys())
     raw_w = pd.DataFrame(0.0, index=cal, columns=data.keys())
@@ -43,7 +51,6 @@ def compute_cta(data, carry, target_vol=TARGET_VOL):
     traded = pd.DataFrame(False, index=cal, columns=data.keys())
     sec_map = {k: k.split("_")[0] for k in data}
     sig_rows = []
-    latest_day = max(df.index.max() for df in data.values())
 
     for k, df in data.items():
         ens = sum(donchian_state(df, wi, wo) for wi, wo in WINDOWS)
@@ -67,7 +74,7 @@ def compute_cta(data, carry, target_vol=TARGET_VOL):
         dir_s = "多" if c_last > 0 else ("空" if c_last < 0 else "空仓")
         if u_last == 0 and c_last != 0:
             dir_s = "观察"
-        sig_rows.append(dict(sym=sym, sector=sec_map[k], dir=dir_s, votes=int(abs(ens.iloc[-1])),
+        sig_rows.append(dict(sym=sym, name_cn=SYM_CN.get(sym, sym), sector=sec_map[k], dir=dir_s, votes=int(abs(ens.iloc[-1])),
                              base_weight=u_last, score=float(scores[k].iloc[-1]),
                              atr=round(float(df.atr_pct.iloc[-1]) * 100, 2),
                              er=round(float(er120.iloc[-1]), 3) if pd.notna(er120.iloc[-1]) else None,
@@ -76,6 +83,7 @@ def compute_cta(data, carry, target_vol=TARGET_VOL):
 
     # 周五优选 Top K（单板块≤PER_SECTOR，已持有者缓冲带+BUFFER）
     is_fri = cal.dayofweek == 4
+    fri_pools = []
     for i in range(len(cal)):
         if not is_fri[i] and i > 0:
             keep = pd.Series([raw_w.iloc[i - 1][k] > 0 and signed_units.iloc[i][k] != 0 for k in data], index=data.keys())
@@ -101,6 +109,8 @@ def compute_cta(data, carry, target_vol=TARGET_VOL):
                 cnt[s] = cnt.get(s, 0) + 1
             scale = pd.Series(0.0, index=data.keys())
             scale.loc[chosen] = 1.0
+            fri_pools.append((cal[i].strftime("%Y-%m-%d"),
+                              {k: int(np.sign(signed_units.iloc[i][k])) for k in chosen}))
         if i == 0:
             scale[:] = 0.0
         signed_units.iloc[i] = signed_units.iloc[i] * scale
@@ -147,7 +157,13 @@ def compute_cta(data, carry, target_vol=TARGET_VOL):
             weights_now[k] = float(r["weight"]) / 100.0 * (1 if r["dir"] == "多" else -1)
         else:
             r["weight"] = 0.0
-    return daily_ret, sig_rows, weights_now, latest_day
+    live_snap = (latest_day.strftime("%Y-%m-%d"),
+                 {k: int(np.sign(signed_units.iloc[-1][k])) for k in chosen_last if signed_units.iloc[-1][k] != 0})
+    if fri_pools and fri_pools[-1][0] == live_snap[0]:
+        fri_pools[-1] = live_snap
+    else:
+        fri_pools.append(live_snap)
+    return daily_ret, sig_rows, weights_now, latest_day, fri_pools[-3:]
 
 
 def max_uw(nav):
@@ -218,7 +234,7 @@ def update_paper(data, weights_now, sig_rows, latest_day):
         abs(pos.get(k, 0) - weights_now.get(k, 0)) > 0.005 for k in set(pos) | set(weights_now))
     if pending is None and (changed or (not pos and weights_now)):
         note = ("建仓 " if not pos else "调仓 ") + "、".join(
-            "%s%s" % (k.split("_", 1)[1].split(".")[0], "多" if w > 0 else "空")
+            "%s%s" % (SYM_CN.get(k.split("_", 1)[1], k.split("_", 1)[1].split(".")[0]), "多" if w > 0 else "空")
             for k, w in sorted(weights_now.items(), key=lambda x: -abs(x[1])))
         pending = dict(exec_date=exec_d, note=note, weights=weights_now)
 
@@ -234,7 +250,7 @@ def update_paper(data, weights_now, sig_rows, latest_day):
 def main():
     data = load_continuous()
     carry = load_carry_panel()
-    daily_ret, sig_rows, weights_now, latest_day = compute_cta(data, carry, TARGET_VOL)
+    daily_ret, sig_rows, weights_now, latest_day, pool_history = compute_cta(data, carry, TARGET_VOL)
     r0, _, _ = run_turtle(data, pyramid=True, long_short=True)
 
     alloc = json.loads(re.search(r"window.WAW.alloc=(\{.*\});",
@@ -280,7 +296,7 @@ def main():
         asof=latest_day.strftime("%Y-%m-%d"), target_vol=int(TARGET_VOL * 100),
         dates=dates, backtest=dict(cta=cum_cta, blend50=cum_blend, classic=cum_s2,
                                    stats=stats, yearly=yearly),
-        signals=sig_rows, blend_stats=p_blend,
+        signals=sig_rows, blend_stats=p_blend, pool_history=pool_history,
         universe=(pd.read_csv(os.path.join(APP_DATA, "cta_universe.csv")).to_dict("records")
                   if os.path.exists(os.path.join(APP_DATA, "cta_universe.csv")) else []),
         paper=paper,

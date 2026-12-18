@@ -160,15 +160,6 @@ def main():
         risk_parts.append(z(cs - cs.shift(4)))
     risk = pd.concat(risk_parts, axis=1).mean(axis=1, skipna=True) if risk_parts else None
 
-    slow_parts = []
-    if "FEDFUNDS" in fr:
-        slow_parts.append(-z(fr["FEDFUNDS"], 260))
-    if "INDPRO" in fr:
-        slow_parts.append(z(fr["INDPRO"] / fr["INDPRO"].shift(52) - 1, 260))
-    if "PCOPPUSDM" in fr:
-        slow_parts.append(z(fr["PCOPPUSDM"] / fr["PCOPPUSDM"].shift(52) - 1, 260))
-    glb_slow = pd.concat(slow_parts, axis=1).mean(axis=1, skipna=True) if slow_parts else None
-
     # 市场环境（全A，作为共同背景展示）
     mw = m.set_index("date").resample("W-FRI").last().reindex(wd)
     def pct100(x, win=156):
@@ -269,7 +260,7 @@ def main():
         sh = to_weekly(shares[name], wd) if name in shares else None
         am = to_weekly(amount[name], wd) if name in amount else None
 
-        fast, slow = [], []
+        fast = []
         fast += [
             ("mom13", "TEC", +1, s / s.shift(13) - 1),
             ("ma52", "TEC", +1, s / s.rolling(52).mean() - 1),
@@ -302,26 +293,15 @@ def main():
                 if cid in fp.columns:
                     fast += [(cid, dim, sgn, fp[cid].reindex(wd))]
 
-        # 慢频
-        val_pe = val_pb = None
+        # 真实估值（周度）
+        val_pe = None
         if val_df is not None:
             sub = val_df[val_df.ts_code == VAL_CODE.get(name)]
             if len(sub) > 250:
                 sub = sub.sort_values("trade_date").set_index("trade_date")
                 val_pe = pd.to_numeric(sub["pe"], errors="coerce")
-                val_pb = pd.to_numeric(sub["pb"], errors="coerce")
         if val_pe is not None:
             fast += [("pe_f", "BAS", -1, to_weekly(val_pe, wd))]
-            slow += [("pe_s", "BAS", -1, to_weekly(val_pe, wd)),
-                     ("pb_s", "BAS", -1, to_weekly(val_pb, wd))]
-        else:
-            slow += [("val10", "BAS", -1, s.rolling(520, min_periods=156).rank(pct=True) - 0.5)]
-        if sh is not None:
-            slow += [("share13", "CAP", +1, sh / sh.shift(13) - 1)]
-        if glb_slow is not None:
-            bs = beta_to(glb_slow)
-            slow += [("glb_s", "GLB", +1, glb_slow * (bs.clip(0.2, 1.2) if bs is not None else 1))]
-        slow += [("pol_s", "POL", +1, pol_s * (bpol.clip(0, 1) if bpol is not None else 1))]
 
         # 市场状态（用于分状态加权）：13 周涨跌 ±3%，波动分位 80% 以上为高波动
         r13 = s / s.shift(13) - 1
@@ -344,16 +324,7 @@ def main():
                 _w = _w * 0.5          # 挑战者权重打折
             ww[iid] = _w.rename(iid)
 
-        zz_s, ww_s = {}, {}
-        for iid, dim, sign, ser in slow:
-            zz_s[iid] = (z(ser, 260) * sign).rename(iid)
         f13 = s.shift(-13) / s - 1
-        ww_s_df = state_weights(pd.DataFrame(zz_s), f13, regime)
-        for iid in zz_s:
-            _w = ww_s_df[iid]
-            if iid in CHALLENGERS:
-                _w = _w * 0.5
-            ww_s[iid] = _w.rename(iid)
 
         def dim_score(zdf, wdf, dims, dim):
             ids = [i for i, d, _, _ in dims if d == dim]
@@ -366,30 +337,26 @@ def main():
             return num / den
 
         fdim = {d: dim_score(zz, ww, fast, d) for d in DIMS}
-        sdim = {d: dim_score(zz_s, ww_s, slow, d) for d in SLOW_DIMS}
         F = pd.concat([v for v in fdim.values() if v is not None], axis=1).mean(axis=1, skipna=True)
-        S = pd.concat([v for v in sdim.values() if v is not None], axis=1).mean(axis=1, skipna=True)
-        C = pd.concat([F, S], axis=1).mean(axis=1, skipna=True)
-        cov = pd.concat([v.notna() for v in list(fdim.values()) + list(sdim.values()) if v is not None],
-                        axis=1).sum(axis=1) / (len(DIMS) + len(SLOW_DIMS))
+        C = F
+        cov = pd.concat([v.notna() for v in fdim.values() if v is not None],
+                        axis=1).sum(axis=1) / len(DIMS)
 
         # 指标状态（滚动 IC 均值，最近 26 周）
-        def ind_rows(zdf, wdf, dims, icdf=None):
+        def ind_rows(zdf, wdf, dims):
             out = []
             for iid, dim, sign, _ in dims:
                 zl = zdf[iid]
                 if pd.isna(zl.iloc[-1]):
                     continue
-                # 当前权重 = 最近一周的原始权重归一化前的值
                 out.append(dict(id=iid, name=LABELS.get(iid, iid), dim=dim, chal=(iid in CHALLENGERS),
                                 z=round(float(zl.iloc[-1]), 2),
                                 w=round(float(wdf[iid].iloc[-1]), 3),
                                 status=None))
             return out
         det_fast = ind_rows(zz, ww, fast)
-        det_slow = ind_rows(zz_s, ww_s, slow)
         # 状态：最近 26 周 IC 均值
-        for row, zdf, wdf, fwd in [(r, zz, ww, f4) for r in det_fast] + [(r, zz_s, ww_s, f13) for r in det_slow]:
+        for row, zdf, wdf, fwd in [(r, zz, ww, f4) for r in det_fast]:
             iid = row["id"]
             ic = zdf[iid].rolling(104, min_periods=52).corr(fwd).shift(4 if fwd is f4 else 13)
             ic = ic.replace([np.inf, -np.inf], np.nan)
@@ -424,7 +391,6 @@ def main():
 
         radar = dict(
             fast=dict(cur=snap(fdim), prev=snap(fdim, -2), avg=avg(fdim)),
-            slow=dict(cur=snap(sdim), prev=snap(sdim, -2), avg=avg(sdim)),
         )
 
         # 回测 10 年：分档 + 规则净值
@@ -466,7 +432,6 @@ def main():
                         benchmark=[round(float(x), 3) for x in (navb.reindex(tail) / navb.reindex(tail).iloc[0] - 1)])
 
         bt_fast = backtest(F, f4, 4)
-        bt_slow = backtest(S, f13, 13)
         if name == "沪深300":
             F.to_frame("fast").to_parquet(os.path.join(CACHE_DIR, "fast_hs300.parquet"))
 
@@ -485,8 +450,7 @@ def main():
             return dict(ic=ic,
                         cagr=None if np.isnan(cagr) else round(float(cagr) * 100, 1),
                         sharpe=None if vola == 0 else round(float(rr.mean() * 52 / vola), 2))
-        corr_fs = None if F.notna().sum() < 104 or S.notna().sum() < 104 else round(float(F.corr(S)), 2)
-        diag = dict(corr=corr_fs, fast=quick(F), slow=quick(S), combo=quick(C))
+        diag = dict(fast=quick(F), combo=quick(C))
 
         # 状态内分布
         idx_dates = states[states == cur_state].index
@@ -559,37 +523,24 @@ def main():
                 mom13=None if pd.isna(mom.iloc[-1]) else round(float(mom.iloc[-1]) * 100, 1),
                 vol_pct=None if pd.isna(vpct.iloc[-1]) else round(float(vpct.iloc[-1]) * 100)),
             scores=dict(fast=None if pd.isna(F.iloc[-1]) else round(float(F.iloc[-1]), 2),
-                        slow=None if pd.isna(S.iloc[-1]) else round(float(S.iloc[-1]), 2),
                         combined=None if pd.isna(C.iloc[-1]) else round(float(C.iloc[-1]), 2),
-                        conflict=None if pd.isna((F - S).iloc[-1]) else round(float((F - S).abs().iloc[-1]), 2),
                         coverage=round(float(cov.iloc[-1]), 2)),
-            dims=dict(fast=snap(fdim), slow=snap(sdim)),
+            dims=dict(fast=snap(fdim)),
             radar=radar, dist=dist, fan=fan, n_state=int(len(idx_dates)),
             dist_score=dist_score, fan_score=fan_score, score_band=score_band,
-            detail=dict(fast=det_fast, slow=det_slow),
-            backtest=dict(fast=bt_fast, slow=bt_slow),
-            equity_pct=None if pd.isna(S.iloc[-1]) else round(float(np.clip(50 + 50 * S.iloc[-1], 0, 100))),
+            detail=dict(fast=det_fast),
+            backtest=dict(fast=bt_fast),
             regime=None if pd.isna(regime.iloc[-1]) else str(regime.iloc[-1]),
             confidence=("低" if (diag.get("combo") or {}).get("ic") is None or ((diag.get("combo") or {}).get("ic") or -9) < 0.05
                         else ("高" if ((diag.get("combo") or {}).get("ic") or 0) >= 0.1 else "中")),
             diag=diag,
         ))
 
-    # 战术权重：快频 > 0.10 才入选，权重 ∝ (快频 − 0.10)；都不达标则 100% 现金
-    TH = 0.10
-    fs = [(r["key"], r["scores"]["fast"]) for r in results]
-    conf = {r["key"]: r.get("confidence") for r in results}
-    tw = {k: (round(min(40.0, max(0.0, ((v if v is not None else -9) - TH) * 100)), 1)
-              if conf.get(k) != "低" else 0.0) for k, v in fs}
-    cash = round(100 - sum(tw.values()), 1)
-
     payload = dict(
         asof=m["date"].max().strftime("%Y-%m-%d"),
-        indices=[dict(r, tactic_weight=tw.get(r["key"])) for r in results],
-        market_env=env, tactic_cash=cash, tactic_threshold=TH,
-        method=dict(horizons=list(HZ.keys()), dims=DIM_CN,
-                    position="战略权益仓位 = 50% + 50% × 慢频分（限制 0–100%）",
-                    tactic="战术权重 = max(0, 快频分 − 0.10) × 100，单个指数上限 40%；置信度为低的指数不参与；其余为现金"),
+        indices=results,
+        market_env=env,
+        method=dict(horizons=list(HZ.keys()), dims=DIM_CN),
     )
 
     def clean(o):
@@ -614,9 +565,8 @@ def main():
         f.write(";\n")
     print("V2 %s：%d 个指数" % (payload["asof"], len(results)))
     for r in results:
-        print("  %-6s 快 %+.2f 慢 %+.2f 综合 %+.2f 权益仓位 %s%% 状态 %s 覆盖 %.0f%%" % (
-            r["name"], r["scores"]["fast"] or 0, r["scores"]["slow"] or 0, r["scores"]["combined"] or 0,
-            r["equity_pct"], r["state"]["key"], r["scores"]["coverage"] * 100))
+        print("  %-6s 周度评分 %+.2f 状态 %s 置信 %s 覆盖 %.0f%%" % (
+            r["name"], r["scores"]["fast"] or 0, r["state"]["key"], r["confidence"], r["scores"]["coverage"] * 100))
     print("→ %s（%.0f KB）" % (OUT, os.path.getsize(OUT) / 1024))
 
 

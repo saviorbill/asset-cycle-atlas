@@ -64,9 +64,9 @@ def main():
         except Exception as e:  # noqa: BLE001
             print("[warn] %s 构建失败：%s" % (name, str(e)[:60]))
     ret = pd.concat(frames, axis=1)
-    # 板块聚类排序：发达股指 → 新兴股指 → 商品 → 加密（让矩阵块结构可读，顶级机构制图惯例）
-    ORDER = ["标普500", "德国DAX", "法国CAC40", "英国富时100", "加拿大TSX",
-             "日经225", "澳洲ASX200", "韩国综合", "印度SENSEX", "恒生指数", "沪深300",
+    # 区域聚类排序：北美（美、加）→ 欧洲 → 亚太 → 其他市场 → 商品 → 加密
+    ORDER = ["标普500", "加拿大TSX", "德国DAX", "法国CAC40", "英国富时100",
+             "日经225", "韩国综合", "印度SENSEX", "恒生指数", "沪深300", "澳洲ASX200",
              "巴西IBOV",
              "黄金", "白银", "布伦特原油", "比特币"]
     assets = [a for a in ORDER if a in ret.columns] + [c for c in ret.columns if c not in ORDER]

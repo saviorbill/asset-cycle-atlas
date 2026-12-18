@@ -131,12 +131,12 @@ def calc_row(s, start, end, rf, ppy=252):
 def load_rf(end):
     fp = os.path.join(APP_DATA, "cgb_1y_daily.csv")
     df = pd.read_csv(fp, parse_dates=["date"]).set_index("date")["y1"] if os.path.exists(fp) else None
-    if df is None or df.index.max() < end - pd.Timedelta(days=5):
+    if df is None or df.empty or pd.isna(df.index.max()) or df.index.max() < end - pd.Timedelta(days=5):
         try:
             import time
             import akshare as ak
-            frames = [df.rename("y1")] if df is not None else []
-            y0 = 2016 if df is None else df.index.max().year
+            frames = [df.rename("y1")] if (df is not None and not df.empty) else []
+            y0 = 2016 if (df is None or df.empty or pd.isna(df.index.max())) else df.index.max().year
             for y in range(y0, end.year + 1):
                 d = ak.bond_china_yield(start_date="%d0101" % y, end_date="%d1231" % y)
                 sub = d[d["曲线名称"].str.contains("国债")][["日期", "1年"]].copy()
@@ -150,6 +150,9 @@ def load_rf(end):
             df.to_csv(fp)
         except Exception as e:  # noqa: BLE001
             print("[warn] 国债收益率更新失败，沿用缓存：%s" % str(e)[:60])
+    if df is None or df.empty:
+        print("[warn] 无国债收益率缓存，无风险利率暂按 1.5%% 常数处理")
+        df = pd.Series(1.5, index=pd.date_range("2005-01-01", end, freq="B"), name="y1")
     return df
 
 

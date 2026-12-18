@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
-"""边缘策略（一种策略、三种触发方式）→ web/option.js
+"""股指期权策略（一种策略、三种触发方式）→ web/option.js
 
 策略组合（本金 50 万，固定金额下注、不滚复利，次日结算价成交，成本 2 元/张 + 万 2 滑点）：
   1. rebound     触发一·短线急跌反弹：5 日跌幅 ≤−6% → 15–45 天期 3% 虚值 Call，持有 3 个交易日（DTE≤15 提前平），每次 5%（25,000 元）
   2. panic_fix   触发二·急跌错杀修复：20 日跌幅 ≤−12% 且 250 日分位 ≤50% → 15–45 天期 5% 虚值 Call，持有 9 个交易日，每次 5%（25,000 元）
   3. lottery     触发三·底部低虚值埋伏：250 日分位 ≤5% 且 20 日跌 ≥5% → 15–45 天期 5% 虚值 Call，持有 9 个交易日，每次 1%（5,000 元）
-  边缘策略 = rebound + panic_fix + lottery；同一触发同一时刻最多 1 笔持仓；
+  股指期权策略 = rebound + panic_fix + lottery；同一触发同一时刻最多 1 笔持仓；
   高位回避红线：250 日分位 ≥85% 且 60 日涨幅 ≥30% 时，屏蔽所有新开仓信号（防牛市顶部接飞刀）。
   同时输出剔除 2024-08/09（9·24 行情）后的各触发与组合业绩，供页面透明对照。
 """
@@ -132,7 +132,7 @@ def build_contract_matrix(ctxs):
                 actual_otm = (row.K / S - 1) * 100.0
                 be = ((row.K + px) / S - 1) * 100.0
                 if bname == "近月" and 1.5 <= actual_otm <= 6.0:
-                    fit = "边缘策略主力区（触发一/二/三）"
+                    fit = "股指期权策略主力区（触发一/二/三）"
                 elif bname == "近月" and actual_otm >= 9.0:
                     fit = "高虚值区（非本策略，Theta 损耗大）"
                 elif bname in ("次近月", "季月") and actual_otm <= 6.0:
@@ -334,7 +334,7 @@ def main():
             pass
 
     out = dict(
-        name="边缘策略", asof=asof.strftime("%Y-%m-%d"), eq0=EQ0, dates=dates, curves=weekly_curves,
+        name="股指期权策略", asof=asof.strftime("%Y-%m-%d"), eq0=EQ0, dates=dates, curves=weekly_curves,
         stats=stats, ex924=ex924, monitors=monitors, positions=list(current_pos.values()), pending=pending_orders,
         yearly=yearly, paper=paper, idx_series=idx_series, surge_924=surge_924,
         contract_matrix=build_contract_matrix(ctxs),
@@ -346,7 +346,7 @@ def main():
             dict(key="lottery", name="触发三 · 底部低虚值埋伏", budget="1%（5,000 元）", color="#2F6BFF",
                  rule="中证1000 250 日分位 ≤5% 且 20 日跌 ≥5%，次日直接买", contract="15–45 天期 · 5% 虚值 Call", hold="9 个交易日"),
         ],
-        method=("边缘策略：一种策略、三种触发方式，共用 50 万本金，固定金额下注、不滚复利；信号次日按结算价成交，"
+        method=("股指期权策略：一种策略、三种触发方式，共用 50 万本金，固定金额下注、不滚复利；信号次日按结算价成交，"
                 "成本 2 元/张 + 万 2 滑点；同一触发同一时刻最多 1 笔。"
                 "高位回避红线：250 日分位 ≥85% 且 60 日涨幅 ≥30% 时屏蔽所有新开仓。"
                 "回测起点受期权上市时间限制：中证1000（MO）2022-07-22 起、沪深300（IO）2019-12-23 起。"
@@ -364,7 +364,7 @@ def main():
     js = "window.WAW = window.WAW || {};\nwindow.WAW.option=%s;\n" % json.dumps(
         out, ensure_ascii=False, separators=(",", ":"), default=str)
     open(OUT, "w", encoding="utf-8").write(js)
-    print("边缘策略数据 → %s（%.0f KB）｜ 截至 %s" % (OUT, os.path.getsize(OUT) / 1024, out["asof"]))
+    print("股指期权策略数据 → %s（%.0f KB）｜ 截至 %s" % (OUT, os.path.getsize(OUT) / 1024, out["asof"]))
     for k in ("combo", "rebound", "panic_fix", "lottery"):
         st = stats[k]
         ex = ex924[k]

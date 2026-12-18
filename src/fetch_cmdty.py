@@ -31,6 +31,9 @@ def main():
         b = ut.call(pro, "fut_basic", exchange=ex, fut_type="1")
         if b is not None:
             basics.append(b)
+    if not basics:
+        print("[warn] 期货基础信息拉取失败（Tushare 不可用），保留本地缓存继续。", flush=True)
+        return
     pd.concat(basics, ignore_index=True).to_parquet(os.path.join(OUT, "fut_basic_cmdty.parquet"), index=False)
     print("合约基础信息已缓存", flush=True)
 

@@ -20,16 +20,18 @@ import pandas as pd
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
 from config import INDEX_CSV, CACHE_DIR, DATA_DIR, APP_DATA  # noqa: E402
+from select_etf import get_etf_code, get_etf_meta  # noqa: E402
 
 PANEL = os.path.join(CACHE_DIR, "factor_panel.parquet")
 OUT = os.path.join(ROOT, "web", "alloc.js")
 
 EQ = ["沪深300", "上证50", "创业板指", "科创50", "中证500", "中证1000", "中证2000"]
-ALT = {"黄金ETF": "518880.SH", "国债ETF": "511260.SH", "纳指ETF": "513100.SH"}
+FALLBACK_ALT = {"黄金ETF": "518880.SH", "国债ETF": "511260.SH", "纳指ETF": "513100.SH"}
+ALT = {n: get_etf_code(n) for n in FALLBACK_ALT}
 # 商品期货 ETF（2019-12 上市起纳入统一池，无 PE 自动按其余三特征打分；WAW_ALLOC_CMDTY=0 可回退 11 资产池）
 CMDTY_ETF = {"豆粕ETF": "159985.SZ", "有色ETF": "159980.SZ", "能化ETF": "159981.SZ"}
 # 大类资产：黄金 + 10 年国债 + 纳指（唯一低相关海外权益；标普/白银经评估增量为负或为零，见 AGENTS.md）
-CASH_CODE = "511360.SH"   # 短融ETF：空仓信号清出的股票仓位的现金替代（不进打分池，避免零波动霸榜）
+CASH_CODE = get_etf_code("短融ETF")   # 短融ETF：空仓信号清出的股票仓位的现金替代（不进打分池，避免零波动霸榜）
 UNIVERSE = EQ + list(ALT)
 # 特征与方向先验：+ 越大越该配。相对强度用 52 周涨幅的池内分位（12 个月动量，
 # 稳健性检验：39–52 周为平台区，夏普 0.81–0.83；13 周窗口与 RSI 均更差，见 AGENTS.md）。
@@ -39,6 +41,19 @@ FEATS = [("pe_pct_", -1, "PE 分位（便宜优先）"),
 RPS_N = 52
 TOP_N = 2
 COST = 0.0005          # 单边万五
+
+
+def load_etf_ret(etf_df, extra_df, code, fb_code):
+    """读取 ETF 日收益；若四维筛选切换了新 ETF，则用原默认 ETF 收益回填其上市前历史。"""
+    g_fb = etf_df[etf_df.ts_code == fb_code].drop_duplicates("trade_date").sort_values("trade_date")
+    r_fb = g_fb.set_index("trade_date")["pct_chg"].astype(float) / 100
+    if code == fb_code or extra_df is None:
+        return r_fb
+    g_new = extra_df[extra_df.ts_code == code].drop_duplicates("trade_date").sort_values("trade_date")
+    if g_new.empty:
+        return r_fb
+    r_new = g_new.set_index("trade_date")["pct_chg"].astype(float) / 100
+    return pd.concat([r_fb[r_fb.index < r_new.index[0]], r_new])
 
 
 def cs_z(df):
@@ -76,9 +91,13 @@ def main():
     cols = {c: px[c].resample("W-FRI").last().reindex(wd).ffill() for c in EQ}
     etf = pd.read_csv(os.path.join(DATA_DIR, "alt_etf_daily.csv"), usecols=["ts_code", "trade_date", "close", "pct_chg"])
     etf["trade_date"] = pd.to_datetime(etf["trade_date"].astype(str))
+    extra_pq = os.path.join(CACHE_DIR, "selected_etf_daily.parquet")
+    extra_etf = None
+    if os.path.exists(extra_pq):
+        extra_etf = pd.read_parquet(extra_pq, columns=["ts_code", "trade_date", "close", "pct_chg"])
+        extra_etf["trade_date"] = pd.to_datetime(extra_etf["trade_date"].astype(str))
     for n, code in ALT.items():
-        g = etf[etf.ts_code == code].drop_duplicates("trade_date").sort_values("trade_date")
-        r = g.set_index("trade_date")["pct_chg"].astype(float) / 100
+        r = load_etf_ret(etf, extra_etf, code, FALLBACK_ALT[n])
         nav = (1 + r.fillna(0)).cumprod()   # 复权净值：close 在份额拆分日有假跳空（513100 2022-01 一拆五）
         cols[n] = nav.resample("W-FRI").last().reindex(wd).ffill()
     UNIVERSE = EQ + list(ALT)
@@ -124,8 +143,7 @@ def main():
     BUFFER = TOP_N + 2
     cash_ret_w = None
     if POS_CASH:
-        _cg = etf[etf.ts_code == CASH_CODE].drop_duplicates("trade_date").sort_values("trade_date")
-        cash_ret_w = (1 + _cg.set_index("trade_date")["pct_chg"].astype(float).fillna(0) / 100).cumprod() \
+        cash_ret_w = (1 + load_etf_ret(etf, extra_etf, CASH_CODE, "511360.SH").fillna(0)).cumprod() \
             .resample("W-FRI").last().reindex(wd).ffill().pct_change().fillna(0)
     holds_list = []
     cur_holds = []
@@ -174,8 +192,7 @@ def main():
         # 分级闸门：评分≥0 满仓权益；-0.5~0 减半；<-0.5 清零（比硬清零少误伤，回测 15.5%/夏普 1.42）
         gpos = pd.Series(np.where(gate >= 0, 1.0, np.where(gate >= -0.5, 0.5, 0.0)),
                          index=gate.index).shift(1)
-        _cg2 = etf[etf.ts_code == CASH_CODE].drop_duplicates("trade_date").sort_values("trade_date")
-        cash_ret = (1 + _cg2.set_index("trade_date")["pct_chg"].astype(float).fillna(0) / 100).cumprod() \
+        cash_ret = (1 + load_etf_ret(etf, extra_etf, CASH_CODE, "511360.SH").fillna(0)).cumprod() \
             .resample("W-FRI").last().reindex(wd).ffill().pct_change().fillna(0)
         alt_cols = [c for c in UNIVERSE if c not in EQ]
         weq = w_l[EQ].mul(gpos, axis=0)
@@ -310,6 +327,8 @@ def main():
 
     payload = dict(
         asof=wd[-1].strftime("%Y-%m-%d"),
+        etf_codes={**ALT, "短融ETF": CASH_CODE},
+        etf_meta=get_etf_meta(),
         universe=UNIVERSE, top_n=TOP_N,
         rank_ic=rank_ic, rank_ic_recent=rank_ic_recent,
         turnover=round(float(turnover.mean()) * 52, 1),
