@@ -55,16 +55,22 @@ def compare_strategy(key, name, route, dates, bt_cum, live_rows, bt_mdd_full, bt
 
     corr = te = None
     lv_valid = lv[lv.index <= bt_s.index[-1] + pd.Timedelta(days=7)] if len(lv) else lv
-    if len(lv_valid) >= 9:
-        bt_al = bt_s.reindex(lv_valid.index, method="ffill").dropna()
-        common = bt_al.index.intersection(lv_valid.index)
-        if len(common) >= 9:
-            r_bt = bt_al.loc[common].pct_change().dropna()
-            r_lv = lv_valid.loc[common].pct_change().dropna()
-            rc = pd.concat([r_bt, r_lv], axis=1, keys=["bt", "lv"]).dropna()
-            if len(rc) >= 8 and rc["bt"].std() > 1e-9 and rc["lv"].std() > 1e-9:
-                corr = round(float(rc["bt"].corr(rc["lv"])), 2)
-                te = round(float((rc["lv"] - rc["bt"]).std() * np.sqrt(ppy) * 100), 2)
+    if len(lv_valid) >= 2:
+        if ppy <= 52:
+            # 周频策略：按周五对齐后需满 8 个周度收益才评估跟踪相关性，避免日度噪音误报
+            bt_w = bt_s.resample("W-FRI").last()
+            lv_w = lv_valid.resample("W-FRI").last()
+            common = bt_w.index.intersection(lv_w.index)
+            rc = pd.concat([bt_w.loc[common].pct_change(), lv_w.loc[common].pct_change()],
+                           axis=1, keys=["bt", "lv"]).dropna() if len(common) >= 2 else pd.DataFrame()
+        else:
+            bt_al = bt_s.reindex(lv_valid.index, method="ffill").dropna()
+            common = bt_al.index.intersection(lv_valid.index)
+            rc = pd.concat([bt_al.loc[common].pct_change(), lv_valid.loc[common].pct_change()],
+                           axis=1, keys=["bt", "lv"]).dropna() if len(common) >= 2 else pd.DataFrame()
+        if len(rc) >= 8 and rc["bt"].std() > 1e-9 and rc["lv"].std() > 1e-9:
+            corr = round(float(rc["bt"].corr(rc["lv"])), 2)
+            te = round(float((rc["lv"] - rc["bt"]).std() * np.sqrt(ppy) * 100), 2)
 
     live_ret = round(float(lv.iloc[-1] / lv.iloc[0] - 1) * 100, 2) if len(lv) >= 2 else 0.0
     lv_mdd = float((lv / lv.cummax() - 1.0).min() * 100) if len(lv) >= 2 else 0.0

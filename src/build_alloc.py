@@ -1,14 +1,14 @@
 # -*- coding: utf-8 -*-
-"""P2 · 跨指数配置（L2）：8 指数截面排序 → web/alloc.js
+"""P2 · 跨风格配置（L2）：4 大 A 股风格 + 黄金/国债/纳指/白银 截面排序 → web/alloc.js
 
 设计原则：
-- 截面问题，不做单指数时序预测：每周对 8 个指数按 4 个特征打截面 z 分，
-  等权合成配置分，选 前 2 名 等权持有；
-- 特征与方向全部来自先验理论（动量/估值/位置/波动），不拟合任何参数，
-  因此整条回测路径无样本内成分；信号滞后 1 周，含双边万五成本敏感性；
-- 闸门联动：沪深300 快频分 ≥0 满仓权益、-0.5~0 减半、<-0.5 清零（L1 决定做多少，L2 决定买什么）。
+- 用 4 个低相关、可 ETF 交易的风格指数（红利低波 / 创成长 / 创业板指 / 中证1000）替代高重叠的 7 宽基；
+- 截面三因子等权 z 分：52 周相对强度（动量）+ 13 周低波 + 距 3 年高点（位置），不套用宽基 PE 分位；
+- 组合：前 2 名各半仓，跌出前 4 才换仓；信号滞后 1 周，双边万五成本；
+- L1 闸门：沪深300 周度评分 ≥0 满仓权益、-0.5~0 减半、<-0.5 清零（清出部分换短融ETF）；
+- QDII 风控：纳指ETF 近 20 日平均溢价率 > 12% 时暂停买入/调入，切换至下一名资产（避免额度溢价均值回归损耗）。
 
-输出 web/alloc.js：asof, ranking[], picks, backtest{...}, rank_ic
+输出 web/alloc.js：asof, ranking[], picks, backtest{...}, rank_ic, qdii
 """
 import json
 import os
@@ -25,19 +25,14 @@ from select_etf import get_etf_code, get_etf_meta  # noqa: E402
 PANEL = os.path.join(CACHE_DIR, "factor_panel.parquet")
 OUT = os.path.join(ROOT, "web", "alloc.js")
 
-EQ = ["沪深300", "上证50", "创业板指", "科创50", "中证500", "中证1000", "中证2000"]
+LOCAL_IDX = ["创业板指", "中证1000"]
+STYLE_IDX = {"红利低波": "H30269.CSI", "创成长": "399296.SZ"}
+STYLE_ETF = {"红利低波": "512890.SH", "创成长": "159967.SZ"}
+EQ = ["红利低波", "创成长", "创业板指", "中证1000"]
 FALLBACK_ALT = {"黄金ETF": "518880.SH", "国债ETF": "511260.SH", "纳指ETF": "513100.SH"}
 ALT = {n: get_etf_code(n) for n in FALLBACK_ALT}
-# 商品期货 ETF（2019-12 上市起纳入统一池，无 PE 自动按其余三特征打分；WAW_ALLOC_CMDTY=0 可回退 11 资产池）
-CMDTY_ETF = {"豆粕ETF": "159985.SZ", "有色ETF": "159980.SZ", "能化ETF": "159981.SZ"}
-# 大类资产：黄金 + 10 年国债 + 纳指（唯一低相关海外权益；标普/白银经评估增量为负或为零，见 AGENTS.md）
-CASH_CODE = get_etf_code("短融ETF")   # 短融ETF：空仓信号清出的股票仓位的现金替代（不进打分池，避免零波动霸榜）
-UNIVERSE = EQ + list(ALT)
-# 特征与方向先验：+ 越大越该配。相对强度用 52 周涨幅的池内分位（12 个月动量，
-# 稳健性检验：39–52 周为平台区，夏普 0.81–0.83；13 周窗口与 RSI 均更差，见 AGENTS.md）。
-# 债/金无 PE（NaN 自动剔除），其余三特征与股指同口径。
-FEATS = [("pe_pct_", -1, "PE 分位（便宜优先）"),
-         ("dd156_", +1, "距 3 年高点"), ("vol13_", -1, "13 周波动（低波优先）")]
+CASH_CODE = get_etf_code("短融ETF")
+QDII_PREM_TH = 0.12
 RPS_N = 52
 TOP_N = 2
 COST = 0.0005          # 单边万五
@@ -54,6 +49,81 @@ def load_etf_ret(etf_df, extra_df, code, fb_code):
         return r_fb
     r_new = g_new.set_index("trade_date")["pct_chg"].astype(float) / 100
     return pd.concat([r_fb[r_fb.index < r_new.index[0]], r_new])
+
+
+def load_style_weekly(wd, etf, extra_etf):
+    """读取长历史风格指数（缓存 + 增量更新），ETF 上市后拼接真实 ETF 复权收益（含分红）。"""
+    cache_fp = os.path.join(CACHE_DIR, "style_indices_daily.parquet")
+    sidx = pd.read_parquet(cache_fp) if os.path.exists(cache_fp) else pd.DataFrame()
+    try:
+        import update_tushare as ut
+        pro = ut.get_pro()
+        frames = [sidx] if len(sidx) else []
+        for nm, code in STYLE_IDX.items():
+            sub = sidx[sidx["ts_code"] == code] if len(sidx) else pd.DataFrame()
+            start = "20050101" if sub.empty else (pd.Timestamp(str(sub["trade_date"].max())) + pd.Timedelta(days=1)).strftime("%Y%m%d")
+            if start <= pd.Timestamp.today().strftime("%Y%m%d"):
+                df = ut.call(pro, "index_daily", ts_code=code, start_date=start)
+                if df is not None and len(df):
+                    df["name"] = nm
+                    frames.append(df[["ts_code", "name", "trade_date", "close"]])
+        if frames:
+            sidx = pd.concat(frames, ignore_index=True).drop_duplicates(["ts_code", "trade_date"], keep="last")
+            sidx.to_parquet(cache_fp, index=False)
+    except Exception as e:  # noqa: BLE001
+        print("[warn] 风格指数增量更新跳过（沿用缓存）：%s" % str(e)[:80])
+    sidx = sidx.copy()
+    sidx["dt"] = pd.to_datetime(sidx["trade_date"].astype(str))
+    spx = sidx.pivot(index="dt", columns="name", values="close").sort_index()
+    out = {}
+    for nm, code in STYLE_ETF.items():
+        g = etf[etf.ts_code == code].drop_duplicates("trade_date").sort_values("trade_date")
+        r_etf = g.set_index("trade_date")["pct_chg"].astype(float) / 100
+        s_etf = (1 + r_etf.fillna(0)).cumprod().resample("W-FRI").last().reindex(wd)
+        r_idx = spx[nm].resample("W-FRI").last().reindex(wd).ffill().pct_change()
+        first = s_etf.first_valid_index()
+        r_all = pd.concat([r_idx[r_idx.index < first], s_etf.pct_change().loc[first:]]) if first is not None else r_idx
+        out[nm] = (1 + r_all.fillna(0)).cumprod()
+    return pd.DataFrame(out)
+
+
+def load_nasdaq_prem(wd):
+    """纳指ETF 20 日平均溢价率（close/unit_nav − 1，缓存 + 增量更新），用于 QDII 额度风控。"""
+    cache_fp = os.path.join(CACHE_DIR, "nasdaq_premium_daily.parquet")
+    prem = pd.read_parquet(cache_fp) if os.path.exists(cache_fp) else pd.DataFrame()
+    try:
+        import update_tushare as ut
+        pro = ut.get_pro()
+        frames = [prem] if len(prem) else []
+        ed = pd.read_csv(os.path.join(DATA_DIR, "alt_etf_daily.csv"), usecols=["ts_code", "trade_date", "close"])
+        extra_pq = os.path.join(CACHE_DIR, "selected_etf_daily.parquet")
+        if os.path.exists(extra_pq):
+            ed = pd.concat([ed, pd.read_parquet(extra_pq, columns=["ts_code", "trade_date", "close"])], ignore_index=True)
+        ed = ed.drop_duplicates(["ts_code", "trade_date"], keep="last")
+        for code in ["513100.SH", "513390.SH"]:
+            sub = prem[prem["ts_code"] == code] if len(prem) else pd.DataFrame()
+            start = "20150101" if sub.empty else (pd.Timestamp(str(sub["trade_date"].max())) + pd.Timedelta(days=1)).strftime("%Y%m%d")
+            if start <= pd.Timestamp.today().strftime("%Y%m%d"):
+                nv = ut.call(pro, "fund_nav", ts_code=code, start_date=start)
+                if nv is not None and len(nv):
+                    sub_ed = ed[ed["ts_code"] == code].copy()
+                    sub_ed["trade_date"] = sub_ed["trade_date"].astype(str)
+                    m = sub_ed.merge(nv[["nav_date", "unit_nav"]], left_on="trade_date", right_on="nav_date")
+                    m = m.dropna(subset=["close", "unit_nav"])
+                    m = m[m["unit_nav"] > 0]
+                    frames.append(pd.DataFrame({"ts_code": code, "trade_date": m["trade_date"].astype(str),
+                                                "prem": m["close"].astype(float) / m["unit_nav"].astype(float) - 1}))
+        if frames:
+            prem = pd.concat(frames, ignore_index=True).drop_duplicates(["ts_code", "trade_date"], keep="last")
+            prem.to_parquet(cache_fp, index=False)
+    except Exception as e:  # noqa: BLE001
+        print("[warn] 纳指溢价更新跳过（沿用缓存）：%s" % str(e)[:80])
+    if prem.empty:
+        return pd.Series(0.0, index=wd), pd.Series(0.0, index=wd)
+    prem["dt"] = pd.to_datetime(prem["trade_date"].astype(str))
+    s = prem.sort_values("dt").drop_duplicates("dt", keep="last").set_index("dt")["prem"]
+    s20 = s.rolling(20, min_periods=10).mean().resample("W-FRI").last().reindex(wd).ffill()
+    return s.resample("W-FRI").last().reindex(wd).ffill(), s20
 
 
 def cs_z(df):
@@ -88,7 +158,7 @@ def main():
     wd = panel.index
     px = pd.read_csv(INDEX_CSV, parse_dates=["date"]).set_index("date")
     px = px[px > 0]
-    cols = {c: px[c].resample("W-FRI").last().reindex(wd).ffill() for c in EQ}
+    cols = {c: px[c].resample("W-FRI").last().reindex(wd).ffill() for c in LOCAL_IDX + ["沪深300"]}
     etf = pd.read_csv(os.path.join(DATA_DIR, "alt_etf_daily.csv"), usecols=["ts_code", "trade_date", "close", "pct_chg"])
     etf["trade_date"] = pd.to_datetime(etf["trade_date"].astype(str))
     extra_pq = os.path.join(CACHE_DIR, "selected_etf_daily.parquet")
@@ -100,33 +170,20 @@ def main():
         r = load_etf_ret(etf, extra_etf, code, FALLBACK_ALT[n])
         nav = (1 + r.fillna(0)).cumprod()   # 复权净值：close 在份额拆分日有假跳空（513100 2022-01 一拆五）
         cols[n] = nav.resample("W-FRI").last().reindex(wd).ffill()
-    UNIVERSE = EQ + list(ALT)
-    # 白银（伦敦银现货，2006 起）：2026-12-06 对比回测后正式入池（年化 +2.6、夏普 +0.11，
-    # 持仓仅 6/520 周、集中于主升浪——截面动量的机会主义持有；可交易工具为 161226 LOF/期货，存在跟踪误差）
     sv = pd.read_csv(os.path.join(APP_DATA, "silver_daily.csv"), parse_dates=["date"]).set_index("date")["close"]
     cols["白银"] = pd.to_numeric(sv, errors="coerce").resample("W-FRI").last().reindex(wd).ffill()
-    UNIVERSE = UNIVERSE + ["白银"]
-    if os.environ.get("WAW_ALLOC_CMDTY", "0") == "1":
-        for n, code in CMDTY_ETF.items():
-            g = etf[etf.ts_code == code].drop_duplicates("trade_date").sort_values("trade_date")
-            r = g.set_index("trade_date")["pct_chg"].astype(float) / 100
-            cols[n] = (1 + r.fillna(0)).cumprod().resample("W-FRI").last().reindex(wd).ffill()
-        UNIVERSE = UNIVERSE + list(CMDTY_ETF)
+    for n, s in load_style_weekly(wd, etf, extra_etf).items():
+        cols[n] = s
+    UNIVERSE = EQ + list(ALT) + ["白银"]
+    prem_last, prem20 = load_nasdaq_prem(wd)
     pw = pd.DataFrame(cols)
     ret = pw.pct_change()
 
-    # 配置分：截面 z 等权（52 周相对强度 + 逐特征 NaN 安全合成，至少 3 个特征可用）
-    rps = pw.pct_change(RPS_N).rank(axis=1, pct=True) - 0.5
-    dd156 = pw / pw.rolling(156, min_periods=52).max() - 1
-    vol13 = ret.rolling(13).std() * np.sqrt(52)
-    parts = [cs_z(rps).reindex(columns=UNIVERSE),
-             cs_z(vol13).reindex(columns=UNIVERSE) * -1,
-             cs_z(dd156).reindex(columns=UNIVERSE)]
-    pe_cols = [c for c in panel.columns if c.startswith("pe_pct_") and c[7:] in UNIVERSE]
-    if pe_cols:
-        pe = panel[pe_cols].copy()
-        pe.columns = [c[7:] for c in pe_cols]
-        parts.append((cs_z(pe) * -1).reindex(columns=UNIVERSE))
+    # 配置分：截面 z 等权（52 周相对强度 + 13 周低波 + 距 3 年高点，风格指数不套用宽基 PE 分位）
+    rps = pw[UNIVERSE].pct_change(RPS_N).rank(axis=1, pct=True) - 0.5
+    dd156 = pw[UNIVERSE] / pw[UNIVERSE].rolling(156, min_periods=52).max() - 1
+    vol13 = pw[UNIVERSE].pct_change().rolling(13).std() * np.sqrt(52)
+    parts = [cs_z(rps), cs_z(vol13) * -1, cs_z(dd156)]
     tot = cnt = None
     for p in parts:
         tot = p.fillna(0) if tot is None else tot + p.fillna(0)
@@ -134,6 +191,10 @@ def main():
     score = tot / cnt.replace(0, np.nan)
     score[cnt < 3] = np.nan
     score = score.where(score.notna().sum(axis=1) >= 5)
+
+    # QDII 额度风控：纳指ETF 20 日平均溢价 > 12% 时暂停买入/调入（滞后 1 周，无未来函数）
+    qdii_blocked = (prem20.shift(1) > QDII_PREM_TH).reindex(wd).fillna(False)
+    score.loc[qdii_blocked, "纳指ETF"] = np.nan
 
     # 组合：TopN 等权 + 排名缓冲（持有的指数跌出前 BUFFER 名才换出），滞后 1 周
     # WAW_ALLOC_TOPN>2（实验）：只选得分 > 0 的资产、每个固定 1/N 权重、空位配短融（现金）
@@ -173,7 +234,7 @@ def main():
         port = port + (1 - w_l.sum(axis=1)).fillna(0) * cash_ret_w
     turnover = (w_l - w_l.shift(1)).abs().sum(axis=1) / 2
     port_net = port - turnover * COST * 2
-    bench_eq = ret[EQ].mean(axis=1)                   # 7 股指等权（股市基准）
+    bench_eq = ret[EQ].mean(axis=1)                   # 4 大 A 股风格等权（股市基准）
     bench300 = ret["沪深300"]
 
     # 起点：分数有效且满 10 年窗口
@@ -274,21 +335,21 @@ def main():
     navp = (1 + port_net.fillna(0)).cumprod()
     nave = (1 + bench_eq.fillna(0)).cumprod()
     idx_nav = {}
-    for c in UNIVERSE:
+    for c in UNIVERSE + ["沪深300"]:
         nav = (1 + ret[c][sl].fillna(0)).cumprod()
         idx_nav[c] = [round(float(x), 3) for x in (nav.reindex(tail) / nav.reindex(tail).iloc[0] - 1)]
 
-    cur = score.iloc[-1].dropna().sort_values(ascending=False)
+    cur = score.iloc[-1].sort_values(ascending=False, na_position="last")
     ranking = []
     for name, v in cur.items():
         comps = {"52 周相对强度": round(float(rps.iloc[-1].get(name, float("nan"))), 2),
                  "距 3 年高点": round(float(dd156.iloc[-1][name]), 2),
                  "13 周波动": round(float(vol13.iloc[-1][name]), 2)}
-        pecol = "pe_pct_" + name
-        if pecol in panel.columns and not pd.isna(panel[pecol].iloc[-1]):
-            comps["PE 分位"] = round(float(panel[pecol].iloc[-1]), 2)
-        ranking.append(dict(name=name, score=round(float(v), 2),
-                            pick=bool(name in holds_list[-1]), comps=comps))
+        if name == "纳指ETF":
+            comps["20 日溢价率"] = round(float(prem20.iloc[-1]) * 100, 2)
+        ranking.append(dict(name=name, score=(None if pd.isna(v) else round(float(v), 2)),
+                            pick=bool(name in holds_list[-1]), comps=comps,
+                            note=("溢价>12%暂停" if (name == "纳指ETF" and bool(qdii_blocked.iloc[-1])) else "")))
 
     yearly = []
     for y, grp in port_net.groupby(port_net.index.year):
@@ -327,8 +388,11 @@ def main():
 
     payload = dict(
         asof=wd[-1].strftime("%Y-%m-%d"),
-        etf_codes={**ALT, "短融ETF": CASH_CODE},
+        etf_codes={**STYLE_ETF, "创业板指": "159915.SZ", "中证1000": "512100.SH",
+                   **ALT, "白银": "161226.SZ", "短融ETF": CASH_CODE},
         etf_meta=get_etf_meta(),
+        qdii=dict(code=ALT["纳指ETF"], prem20=round(float(prem20.iloc[-1]) * 100, 2),
+                  threshold=QDII_PREM_TH * 100, blocked=bool(qdii_blocked.iloc[-1])),
         universe=UNIVERSE, top_n=TOP_N,
         rank_ic=rank_ic, rank_ic_recent=rank_ic_recent,
         turnover=round(float(turnover.mean()) * 52, 1),
@@ -353,7 +417,11 @@ def main():
                     / (1 + port_gated).cumprod().reindex(tail).iloc[0] - 1)]
                    if port_gated is not None else None),
             yearly=yearly),
-        method=("%d 资产（7 股指 + 黄金 + 10年国债 + 纳指 + 白银现货）·" % len(UNIVERSE) + "52 周相对强度 + PE 分位（仅股指）+ 距高点 + 低波 · 前 2 名 各半仓 · 跌出前 4 才换仓 · 评分 ≥0 满仓权益、−0.5~0 减半、<−0.5 清零（清出部分换短融）· 双边万五已扣。"),
+        method=("%d 资产（红利低波 + 创成长 + 创业板指 + 中证1000 + 黄金 + 10年国债 + 纳指 + 白银）·" % len(UNIVERSE)
+                + "52 周相对强度 + 距 3 年高点 + 13 周低波 · 前 2 名 各半仓 · 跌出前 4 才换仓 · "
+                + "沪深300 评分 ≥0 满仓权益、−0.5~0 减半、<−0.5 清零（清出部分换短融）· "
+                + "纳指 20 日平均溢价 >12%% 暂停买入（本期溢价 %+.2f%%，%s）· 双边万五已扣。" % (
+                    float(prem20.iloc[-1]) * 100, "已触发过滤" if bool(qdii_blocked.iloc[-1]) else "未触发")),
     )
 
     def clean(o):
@@ -381,11 +449,13 @@ def main():
     if port_gated is not None:
         gt = perf(port_gated)
         print("前 2 名×闸门：年化 %+.1f%% 夏普 %.2f 回撤 %.1f%%" % (gt["cagr"], gt["sharpe"], gt["mdd"]))
-    print("8 指数等权：年化 %+.1f%% 夏普 %.2f 回撤 %.1f%%" % (be["cagr"], be["sharpe"], be["mdd"]))
+    print("4 风格等权：年化 %+.1f%% 夏普 %.2f 回撤 %.1f%%" % (be["cagr"], be["sharpe"], be["mdd"]))
     print("沪深300：  年化 %+.1f%% 夏普 %.2f 回撤 %.1f%%" % (b3["cagr"], b3["sharpe"], b3["mdd"]))
-    print("当前 Top%d：%s" % (TOP_N, "、".join(r["name"] for r in ranking if r["pick"])))
+    print("当前 Top%d：%s ｜ 纳指20日溢价 %+.2f%%（%s）" % (
+        TOP_N, "、".join(r["name"] for r in ranking if r["pick"]), float(prem20.iloc[-1]) * 100,
+        "已触发>12%过滤" if bool(qdii_blocked.iloc[-1]) else "未触发"))
     for r in ranking:
-        print("  %-6s %+.2f %s" % (r["name"], r["score"], "◀" if r["pick"] else ""))
+        print("  %-6s %s %s" % (r["name"], ("%+.2f" % r["score"]) if r["score"] is not None else "  —  ", "◀" if r["pick"] else r["note"]))
     print("→ %s（%.0f KB）" % (OUT, os.path.getsize(OUT) / 1024))
 
 

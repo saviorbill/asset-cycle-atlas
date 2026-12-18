@@ -3660,19 +3660,25 @@
     const A = W.alloc;
     if (!A || !A.ranking) return;
     const picks = A.ranking.filter(r => r.pick).map(r => r.name);
-    const hold = item && item.scores.fast != null && item.scores.fast >= 0;
-    const ALTS = ['黄金ETF', '国债ETF', '纳指ETF'];
-    const COLORS = { '沪深300': '#0A1830', '上证50': '#2F6BFF', '中证500': '#D23B3B', '中证1000': '#E8A33D',
-                     '中证2000': '#0E9F6E', '创业板指': '#7A5AF8', '科创50': '#C64F8C',
-                     '黄金ETF': '#B08D57', '国债ETF': '#5B8C7A', '纳指ETF': '#0E7C86', '短融ETF': '#9AA5B1' };
+    const f300 = item && item.scores.fast != null ? item.scores.fast : 0;
+    const gpos = f300 >= 0 ? 1 : (f300 >= -0.5 ? 0.5 : 0);
+    const hold = gpos >= 1;
+    const ALTS = ['黄金ETF', '国债ETF', '纳指ETF', '白银'];
+    const COLORS = { '红利低波': '#3D7A6A', '创成长': '#D23B3B', '创业板指': '#7A5AF8', '中证1000': '#E8A33D',
+                     '黄金ETF': '#B08D57', '国债ETF': '#5B8C7A', '纳指ETF': '#0E7C86', '白银': '#8A97A8', '短融ETF': '#9AA5B1' };
     const altPicks = picks.filter(n => ALTS.indexOf(n) >= 0);
     const eqPicks = picks.filter(n => ALTS.indexOf(n) < 0);
-    // 策略页 C 位 = 整体组合结论。先算实际权重（前 2 名 各半仓；A股评分<0 时 A股部分转短融），
-    // 持有 / 减配（A股转短融、组合保留其他资产）/ 空仓（全部转短融）
+    // 策略页 C 位 = 整体组合结论（前 2 名 各半仓；A股风格按沪深300分级闸门 ≥0满仓 / −0.5~0减半 / <−0.5清零转短融）
     const CASH_C = '#9AA5B1';
-    const wcomp = picks.map(n => {
+    const wcomp = [];
+    picks.forEach(n => {
       const isEq = ALTS.indexOf(n) < 0;
-      return { n: (!hold && isEq) ? '短融ETF' : n, w: 50 };
+      if (isEq && gpos < 1) {
+        if (gpos > 0) wcomp.push({ n: n, w: 50 * gpos, tag: '（减半）' });
+        wcomp.push({ n: '短融ETF', w: 50 * (1 - gpos) });
+      } else {
+        wcomp.push({ n: n, w: 50 });
+      }
     });
     const ava = $('#av-act');
     if (ava) {
@@ -3692,16 +3698,17 @@
         : '全部短融';
     }
     if ($('#alloc-rank')) {
-      const max = Math.max.apply(null, A.ranking.map(r => Math.abs(r.score))) || 1;
+      const valid = A.ranking.filter(r => r.score != null);
+      const max = Math.max.apply(null, valid.map(r => Math.abs(r.score))) || 1;
       $('#alloc-rank').innerHTML = A.ranking.map(r => {
-        const w = Math.round(Math.abs(r.score) / max * 50);
-        const bar = r.score >= 0
+        const w = r.score == null ? 0 : Math.round(Math.abs(r.score) / max * 50);
+        const bar = r.score == null ? '' : (r.score >= 0
           ? '<i class="pos" style="left:50%;width:' + w + '%"></i>'
-          : '<i class="neg" style="left:' + (50 - w) + '%;width:' + w + '%"></i>';
+          : '<i class="neg" style="left:' + (50 - w) + '%;width:' + w + '%"></i>');
         return '<div class="arow' + (r.pick ? ' on' : '') + '"><span class="nm">' + r.name + '</span>' +
           '<span class="abar"><u></u>' + bar + '</span>' +
-          '<span class="sc">' + (r.score > 0 ? '+' : '') + fmt(r.score, 2) + '</span>' +
-          '<span class="bd">' + (r.pick ? '配置' : '') + '</span></div>';
+          '<span class="sc">' + (r.score != null && r.score > 0 ? '+' : '') + fmt(r.score, 2) + '</span>' +
+          '<span class="bd">' + (r.pick ? '配置' : (r.note || '')) + '</span></div>';
       }).join('');
     }
 
@@ -3713,7 +3720,7 @@
       const cellOf = (w, slot) => {
         const n = w.h[slot];
         if (!n) return { c: '#EEF2F8', t: '' };
-        const isEq = ['黄金ETF', '国债ETF'].indexOf(n) < 0;
+        const isEq = ALTS.indexOf(n) < 0;
         if (w.g === 0 && isEq) return { c: COLORS['短融ETF'], t: n + '（A股信号空仓，已转短融）' };
         return { c: COLORS[n] || '#999', t: n };
       };
@@ -3734,19 +3741,18 @@
     if (avs && item) {
       avs.innerHTML =
         '<span class="kvl">A股信号</span><span class="kvv">周度评分 <b>' + (item.scores.fast > 0 ? '+' : '') + fmt(item.scores.fast, 2) + '</b> · ' +
-          (hold ? '本期入选' : (eqPicks.length ? '本期未入选（该部分转短融）' : '本期未入选')) + '</span>';
+          (hold ? '本期满仓入选' : (gpos > 0 ? '本期减半入选' : (eqPicks.length ? '本期未入选（该部分转短融）' : '本期未入选'))) + '</span>';
     }
     // 当前组合权重条（与 C 位同口径）
     const wb = $('#av-wbar');
     if (wb && wcomp.length) {
-      const ETF_CODES = Object.assign({ '沪深300': '510300.SH', '上证50': '510050.SH', '中证500': '510500.SH', '中证1000': '512100.SH',
-        '中证2000': '563300.SH', '创业板指': '159915.SZ', '科创50': '588000.SH', '黄金ETF': '518880.SH',
-        '国债ETF': '511260.SH', '纳指ETF': '513100.SH', '短融ETF': '511360.SH' }, A.etf_codes || {});
+      const ETF_CODES = Object.assign({ '红利低波': '512890.SH', '创成长': '159967.SZ', '创业板指': '159915.SZ', '中证1000': '512100.SH',
+        '黄金ETF': '518660.SH', '国债ETF': '511260.SH', '纳指ETF': '513390.SH', '白银': '161226.SZ', '短融ETF': '511360.SH' }, A.etf_codes || {});
       wb.innerHTML = '<div class="wbar-track">' + wcomp.map(c =>
         '<div class="wbar-seg" style="width:' + c.w + '%;background:' + (COLORS[c.n] || CASH_C) + '"></div>').join('') + '</div>' +
         '<div class="eds-foot wbar-legend" style="margin-top:8px">' +
-          wcomp.map(c => '<span style="color:' + (COLORS[c.n] || CASH_C) + '">■</span> ' + c.n + ' ' + c.w + '%' +
-            (ETF_CODES[c.n] ? '（' + ETF_CODES[c.n] + '）' : '')).join(' · ') +
+          wcomp.map(c => '<span style="white-space:nowrap"><span style="color:' + (COLORS[c.n] || CASH_C) + '">■</span> ' + c.n + ' ' + c.w + '%' +
+            (ETF_CODES[c.n] ? '（' + ETF_CODES[c.n] + '）' : '') + '</span>').join(' · ') +
         '</div>';
     }
     const rk = $('#av-risk');
@@ -3794,7 +3800,7 @@
     if (yr && A.backtest.yearly) {
       const yc = v => v == null ? '<td>—</td>' : '<td style="color:' + (v >= 0 ? UP : DOWN) + '">' + fmtSigned(v, 1, '%') + '</td>';
       yr.innerHTML = '<table class="ind-table" style="max-width:820px"><tr><th class="l">年份</th><th>本建议</th>' +
-        '<th>超额 vs 等权</th><th>年内最大回撤</th><th>满仓轮动</th><th>7 股指等权</th></tr>' +
+        '<th>超额 vs 等权</th><th>年内最大回撤</th><th>满仓轮动</th><th>4 风格等权</th></tr>' +
         A.backtest.yearly.map(r => '<tr><td class="l">' + r.year + '</td>' + yc(r.gated) + yc(r.ex) +
           (r.mdd == null ? '<td>—</td>' : '<td>' + fmtSigned(r.mdd, 1, '%') + '</td>') +
           yc(r.ret) + yc(r.bench) + '</tr>').join('') + '</table>';
@@ -3811,9 +3817,8 @@
     }
     const am = $('#av-method');
     if (am) {
-      am.innerHTML = A.method + '<br>特征与方向全部来自先验、无拟合参数。已知局限：债+金历史持仓占比约七成半，组合性质偏稳健，' +
-        '收益部分依赖 2016–2026 黄金与债券牛市，黄金转熊时回报会回落；短融ETF 2020-09 上市前按零收益现金处理；' +
-        '原油（南方原油 501018）经评估入池变差（展期损耗+高波动），未纳入；信号切换不计成本。历史业绩不代表未来。';
+      am.innerHTML = A.method + '<br>特征与方向全部来自先验、无拟合参数。已知局限：红利低波与创成长 ETF 2019 年上市，上市前以对应指数收益代理（未含股息再投资，红利类实际全收益略高）；' +
+        '白银现货存在跟踪误差（可交易工具为 161226 LOF）；组合收益部分依赖 2016–2026 黄金与债券牛市；短融ETF 2020-09 上市前按零收益现金处理。历史业绩不代表未来。';
     }
     renderPaper();
 
@@ -3822,7 +3827,7 @@
         '</td><td>' + fmt(d.sharpe, 2) + '</td><td style="color:' + DOWN + '">' + fmtSigned(d.mdd, 1, '%') + '</td><td>' + (d.vol == null ? '—' : fmt(d.vol, 1) + '%') + '</td></tr>';
       $('#alloc-stats').innerHTML = '<table class="ind-table stats-tbl"><tr><th class="l"></th><th>年化</th><th>夏普</th><th>最大回撤</th><th>年化波动</th></tr>' +
         row('本建议（A股空仓转短融）', st.gated) + row('满仓轮动', st.strategy) +
-        row('7 指数等权', st.equal_weight) + row('沪深300', st.hs300) + '</table>';
+        row('4 风格等权', st.equal_weight) + row('沪深300', st.hs300) + '</table>';
     }
     const allocVisible = $('#a-view-alloc') && !$('#a-view-alloc').hidden;
     // 策略构建区的图表与表格只在策略页可见时渲染（隐藏容器 echarts 宽度为 0）
@@ -3895,7 +3900,9 @@
       }, '本建议回撤', A.backtest.gated, A.backtest.dates, '周');
     }
     if ($('#alloc-note')) {
-      $('#alloc-note').textContent = '';
+      $('#alloc-note').textContent = (A.qdii && A.qdii.blocked)
+        ? ('QDII 风控：纳指ETF 20 日平均溢价 ' + fmtSigned(A.qdii.prem20, 2, '%') + ' 超过 ' + A.qdii.threshold + '% 阈值，本期暂停买入，切换至下一名资产。')
+        : (A.qdii ? ('纳指ETF 20 日平均溢价 ' + fmtSigned(A.qdii.prem20, 2, '%') + '（阈值 ' + A.qdii.threshold + '%，未触发过滤）。') : '');
     }
   }
 

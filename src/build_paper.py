@@ -27,12 +27,11 @@ OUT = os.path.join(WEB, "paper.js")
 INIT_CAP = 1_000_000.0
 COST = 0.0005
 DEFAULT_NAME2CODE = {
-    "沪深300": "510300.SH", "上证50": "510050.SH", "创业板指": "159915.SZ", "科创50": "588000.SH",
-    "中证500": "510500.SH", "中证1000": "512100.SH", "中证2000": "563300.SH",
+    "红利低波": "512890.SH", "创成长": "159967.SZ", "创业板指": "159915.SZ", "中证1000": "512100.SH",
     "黄金ETF": "518880.SH", "国债ETF": "511260.SH", "纳指ETF": "513100.SH", "白银": "161226.SZ",
     "短融ETF": "511360.SH",
 }
-EQ_NAMES = {"沪深300", "上证50", "创业板指", "科创50", "中证500", "中证1000", "中证2000"}
+EQ_NAMES = {"红利低波", "创成长", "创业板指", "中证1000"}
 
 
 def load_js(name, var):
@@ -162,18 +161,22 @@ def main():
                     v += sh * float(s.asof(d))
                 st["nav"].append(dict(d=ds, nav=round(v / INIT_CAP, 4)))
 
-    # ---------- 3. 最新信号 → 挂单 ----------
+    # ---------- 3. 最新信号 → 挂单（未成交挂单在目标权重变化时同步刷新） ----------
     tw, asof, gate_on, picks = target_weights(codes)
     cur_codes = set(st["positions"].keys())
     tgt_codes = set(tw.keys())
-    if asof != st.get("last_signal_asof") or (st.get("pending") is None and cur_codes != tgt_codes):
+    old_pdg = st.get("pending")
+    pdg_stale = old_pdg is not None and {k: round(float(v), 6) for k, v in old_pdg.get("target", {}).items()} != \
+        {k: round(float(v), 6) for k, v in tw.items()}
+    if asof != st.get("last_signal_asof") or pdg_stale or (old_pdg is None and cur_codes != tgt_codes):
         exec_date = str(next_monday(asof).date())
         # 与当前持仓（按代码集合）不同才挂单；权重漂移不折腾
         need = cur_codes != tgt_codes or (not cur_codes and tw)
         if need:
             sell = [dict(code=c, shares=sh) for c, sh in st["positions"].items() if c not in tgt_codes]
+            tgt_txt = " + ".join("%s %.0f%%" % (code2name.get(c, c), w * 100) for c, w in tw.items())
             st["pending"] = dict(signal_date=asof, exec_date=exec_date, target=tw, sell=sell,
-                                 note="评分 %s，调仓至 %s" % (asof, " + ".join(picks)))
+                                 note="评分 %s，调仓至 %s" % (asof, tgt_txt))
         st["last_signal_asof"] = asof
 
     json.dump(st, open(STATE, "w", encoding="utf-8"), ensure_ascii=False, indent=1)

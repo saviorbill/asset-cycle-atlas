@@ -583,9 +583,8 @@ def update_global(pro):
 
 
 PORTFOLIO_ETFS = ["518880.SH", "511260.SH", "513100.SH", "511360.SH", "513390.SH", "518660.SH",
-                  # 实盘模拟：股指→可交易 ETF 映射（build_paper.py 用）
-                  "510300.SH", "510050.SH", "159915.SZ", "588000.SH",
-                  "510500.SH", "512100.SH", "563300.SH", "161226.SZ"]
+                  # 实盘模拟：风格指数→可交易 ETF 映射（build_alloc / build_paper.py 用）
+                  "512890.SH", "159967.SZ", "159915.SZ", "512100.SH", "161226.SZ"]
 
 
 def sector_etf_universe(old):
