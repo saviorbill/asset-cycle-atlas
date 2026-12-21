@@ -2917,7 +2917,7 @@
         '<tr><td class="l">' + (P.pending ? P.pending.exec_date : C.asof) + '</td><td class="l">#' + (r.rank || '—') + ' ' + (r.name_cn || r.sym) + ' <span style="color:var(--faint);font-size:11.5px">' + r.sym + '</span></td><td>' + r.dir +
         '</td><td>' + r.weight + '%</td><td>' + (r.carry == null ? '—' : fmtSigned(r.carry, 1, '%')) + '</td></tr>').join('') + '</table>';
     const pn = $('#cta-pp-note');
-    if (pn) pn.textContent = '按综合分优选 前 8 名（单板块最多 2 个、排名缓冲带 +8），下一交易日开盘价成交；每日按信号调整方向与单位，模拟盘按日结算连续复权收益，暂不计合约乘数取整。';
+    if (pn) pn.textContent = '每周五收盘确定方向与单位、按综合分优选 前 8 名（单板块最多 2 个、排名缓冲带 +8），下一交易日开盘价成交；仓位风控每日调整；模拟盘按日结算连续复权收益，暂不计合约乘数取整。';
 
     const tv = $('#cta-tvol'); if (tv) tv.textContent = C.target_vol + '%';
     const gr = $('#cta-gross'); if (gr) gr.textContent = fmt(gross, 1) + '%';
@@ -2954,7 +2954,7 @@
         '<div class="eds-foot">单板块合计敞口不超过组合总单位的 1/3（组合风控上限）</div>';
     }
     const sw = $('#cta-switches');
-    if (sw) sw.innerHTML = '<div class="eds-foot">按综合分优选 前 8 名（单板块≤2），已持有品种跌出前 16 名或趋势转弱才换出；下一交易日开盘执行。</div>';
+    if (sw) sw.innerHTML = '<div class="eds-foot">方向与单位每周五确定；按综合分优选 前 8 名（单板块≤2），已持有品种跌出前 16 名或趋势转弱才换出；下一交易日开盘执行。</div>';
     const yr = $('#cta-yearly');
     if (yr && C.backtest.yearly) {
       const yc = v => '<td style="color:' + (v >= 0 ? UP : DOWN) + '">' + fmtSigned(v, 1, '%') + '</td>';
@@ -2963,7 +2963,7 @@
     }
     const cm = $('#cta-method');
     if (cm) cm.innerHTML = C.method + '<br>已知局限：回测按名义权重计算，未按合约乘数取整手数（黄金、原油等单手名义本金较大，小资金需替代工具）；'
-      '未模拟涨跌停无法平仓的尾部风险；模拟盘按下一交易日开盘价成交，历史业绩不代表未来表现。';
+      '未模拟涨跌停无法平仓的尾部风险；模拟盘按下一交易日开盘价成交、按日结算，历史业绩不代表未来表现。';
 
     const ec = chart('cta-exposure');
     if (ec) {

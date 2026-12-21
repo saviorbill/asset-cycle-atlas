@@ -748,7 +748,7 @@
       </section>
 
       <section class="eds-sec" id="cta-s-how">
-        <div class="eds-head"><h3>策略怎么工作 · 多周期趋势与风控</h3><span class="meta">三通道投票定方向（≥2 同向），基差与板块预算定仓位</span></div>
+        <div class="eds-head"><h3>策略怎么工作 · 多周期趋势与风控</h3><span class="meta">方向与单位每周五确定 · 仓位风控每日调整</span></div>
         <div class="bt-split" style="grid-template-columns:300px minmax(0,1fr)">
           <div>
             <div class="hrow"><span>组合目标波动</span><b id="cta-tvol">15%</b></div>
@@ -763,10 +763,11 @@
 
       <div class="eds-doc" id="cta-doc" hidden>
         <div class="doc-params">
-          <div class="dp"><b>多周期通道</b>20/10、55/20、120/60 三组唐奇安通道投票；至少 2 组同向才开仓，3 组一致满仓单位，2 组一致半单位；全部转弱即平仓。</div>
+          <div class="dp"><b>方向与单位 · 每周五</b>20/10、55/20、120/60 三组唐奇安通道投票：至少 2 组同向才开仓，3 组一致满单位、2 组一致 2/3 单位；全部转弱即平仓。每周五收盘确定下周方向与基础单位，下一交易日开盘执行，周内不变。</div>
           <div class="dp"><b>趋势效率过滤</b>120 日趋势效率比 ER = |净涨跌| / 路径总长，低于 0.08 视为震荡市，不开新仓。</div>
           <div class="dp"><b>基差复合</b>主力与次近月合约年化基差：贴水与趋势同向满仓，升水反向半仓，规避换月损耗。</div>
-          <div class="dp"><b>组合风控</b>单单位风险 1% ATR（名义本金≤25% 权益），单板块敞口≤1/3，组合按 15% 目标波动缩放，总敞口≤3.5 倍。</div>
+          <div class="dp"><b>品种池 · 每周五</b>按综合分优选前 8 名，单板块最多 2 个；已持有品种排名跌出前 16 名或趋势转弱才换出。</div>
+          <div class="dp"><b>仓位风控 · 每日</b>单单位风险 1% ATR（名义本金≤25% 权益），单板块敞口≤1/3，组合按 15% 目标波动缩放，总敞口≤3.5 倍；每日按最新数据重算。</div>
         </div>
       </div>
 
@@ -1314,7 +1315,7 @@
 <script src="regime_ic.js?v=2026120301"></script>
 <script src="factorlab.js?v=202612101007"></script>
 <script src="sixdim.js?v=2026121901"></script>
-<script src="cta.js?v=2026122101"></script>
+<script src="cta.js?v=2026122102"></script>
   <script src="alloc.js?v=2026121901"></script>
 <script src="option.js?v=2026121605"></script>
 <script src="ptl.js?v=2026121102"></script>
@@ -1330,6 +1331,6 @@
 <script src="sector_strat.js?v=2026121901"></script>
 <script src="strategy_monitor.js?v=2026121901"></script>
 <script src="catalyst_pool.js?v=2026121901"></script>
-<script src="app.js?v=2026122103"></script>
+<script src="app.js?v=2026122104"></script>
 </body>
 </html>
