@@ -2752,7 +2752,7 @@
     let longest = { startIdx: 0, endIdx: 0, len: 0 };
     nav.forEach((v, i) => {
       if (v >= peak - 1e-12) {
-        if (curUwPeak !== null && i - curUwPeak > longest.len) longest = { startIdx: curUwPeak, endIdx: i, len: i - curUwPeak };
+        if (curUwPeak !== null && i - curUwPeak - 1 > longest.len) longest = { startIdx: curUwPeak, endIdx: i, len: i - curUwPeak - 1 };
         curUwPeak = null;
         peak = v; peakIdx = i;
         dd.push(0);
@@ -2776,7 +2776,7 @@
     if (!win || which === 'none') return { silent: true, label: { show: false }, data: [] };
     const isUw = which === 'uw';
     const sIdx = isUw ? win.longest.startIdx : win.mdd.peakIdx;
-    const eIdx = isUw ? win.longest.endIdx : (win.mdd.recIdx != null ? win.mdd.recIdx : win.mdd.troughIdx);
+    const eIdx = isUw ? win.longest.endIdx : win.mdd.troughIdx;
     return { silent: true, label: { show: false },
       data: [[{ xAxis: dates[sIdx], itemStyle: { color: isUw ? 'rgba(199,125,46,.09)' : 'rgba(196,69,69,.06)' } }, { xAxis: dates[eIdx] }]] };
   }
@@ -2823,10 +2823,9 @@
     const bar = document.getElementById(ddId + '-bar');
     if (bar) {
       const M = win.mdd, L = win.longest;
-      const mEnd = M.recIdx != null ? M.recIdx : M.troughIdx;
       bar.innerHTML = '<span class="dd-t">动态回撤 · 悬停查看区间</span><div class="dd-chips">' +
         '<button type="button" class="dd-chip on" data-win="mdd"><i style="background:#C44545"></i>最大回撤 ' + fmtSigned(M.depth, 1, '%') +
-          ' <span>' + dates[M.peakIdx].slice(0, 7) + ' ~ ' + dates[mEnd].slice(0, 7) + '</span></button>' +
+          ' <span>' + dates[M.peakIdx].slice(0, 7) + ' ~ ' + dates[M.troughIdx].slice(0, 7) + '</span></button>' +
         '<button type="button" class="dd-chip" data-win="uw"><i style="background:#C77D2E"></i>最长水下 ' + L.len + ' ' + unit +
           ' <span>' + dates[L.startIdx].slice(0, 7) + ' ~ ' + dates[L.endIdx].slice(0, 7) + '</span></button></div>';
       Array.from(bar.querySelectorAll('.dd-chip')).forEach(b => {
@@ -3020,7 +3019,7 @@
         yAxis: { type: 'value', scale: true, axisLabel: { color: FAINT, fontSize: 10, formatter: v => (v * 100).toFixed(0) + '%' },
           splitLine: { lineStyle: { color: GRID } }, axisLine: { show: false } },
         series: series,
-      }, '本策略回撤', C.backtest.cta, C.dates, '交易日');
+      }, '本策略回撤', C.backtest.cta, C.dates, '周');
     }
     const cs = $('#cta-stats');
     if (cs) {
@@ -3262,10 +3261,18 @@
       let xdates = S.dates;
       if ((P.history || []).length > 1) {
         const base = 1 + B.strat[B.strat.length - 1];
-        series.push({ name: '实盘模拟', type: 'line', showSymbol: true, symbolSize: 4,
-          data: new Array(xdates.length - 1).fill(null).concat([B.strat[B.strat.length - 1]]).concat(P.history.slice(1).map(r => +(base * r.nav - 1).toFixed(4))),
-          lineStyle: { width: 3.2, color: '#D23B3B' }, itemStyle: { color: '#D23B3B' }, emphasis: { disabled: true } });
+        const paperData = new Array(xdates.length - 1).fill(null)
+          .concat([B.strat[B.strat.length - 1]])
+          .concat(P.history.slice(1).map(r => +(base * r.nav - 1).toFixed(4)));
+        const liveStart = P.history[0] && P.history[0].d;
         xdates = xdates.concat(P.history.slice(1).map(r => r.d));
+        let liveIdx = liveStart ? xdates.indexOf(liveStart) : -1;
+        if (liveIdx < 0) liveIdx = xdates.length - P.history.slice(1).length - 1;
+        series.push({ name: '实盘模拟', type: 'line', showSymbol: true, symbolSize: 4, data: paperData,
+          lineStyle: { width: 3.2, color: '#D23B3B' }, itemStyle: { color: '#D23B3B' }, emphasis: { disabled: true },
+          markLine: { silent: true, symbol: 'none', label: { show: true, formatter: '实盘起点', position: 'insideEndTop', rotate: 0, align: 'right', distance: 6, color: '#D23B3B', fontSize: 10 },
+            lineStyle: { color: '#D23B3B', type: 'dashed', width: 1 },
+            data: [{ xAxis: liveIdx }] } });
       }
       mountPerfPair('ss-nav', 'ss-dd', {
         animation: false,
@@ -3537,7 +3544,7 @@
         yAxis: { type: 'value', scale: true, axisLabel: { color: FAINT, fontSize: 10, formatter: v => (v * 100).toFixed(0) + '%' },
           splitLine: { lineStyle: { color: GRID } }, axisLine: { show: false } },
         series: series,
-      }, '组合回撤', O.curves.combo, O.dates, '交易日');
+      }, '组合回撤', O.curves.combo, O.dates, '周');
     }
 
     const ic = chart('opt-idx-chart');
