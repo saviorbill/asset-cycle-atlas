@@ -36,8 +36,12 @@ SYM_CN = {
 }
 
 
-def next_monday(d):
-    return (d + pd.Timedelta(days=(7 - d.dayofweek) % 7)).strftime("%Y-%m-%d")
+def next_trading_day(d):
+    """下一个交易日（跳过周末；遇节假日由成交时的 after=df[df.index>=ex_d] 兜底到首个有行情的交易日）。"""
+    nxt = d + pd.Timedelta(days=1)
+    while nxt.dayofweek >= 5:
+        nxt += pd.Timedelta(days=1)
+    return nxt.strftime("%Y-%m-%d")
 
 
 def compute_cta(data, carry, target_vol=TARGET_VOL):
@@ -139,11 +143,11 @@ def compute_cta(data, carry, target_vol=TARGET_VOL):
     turnover = raw_w.diff().abs().where(traded, 0.0).sum(axis=1) * COST * vol_scale
     daily_ret = port_ret - turnover + 0.015 / 244.0
 
-    # 当前周五截面：前 8 名 名单与权重
-    last_fri = cal[is_fri][-1]
-    chosen_last = [k for k in data if raw_w.loc[last_fri, k] > 0]
+    # 当前截面（最新交易日，日频）：前 8 名 名单与权重
+    last_d = cal[-1]
+    chosen_last = [k for k in data if raw_w.loc[last_d, k] > 0]
     # 按综合分排序赋名次
-    chosen_sorted = sorted(chosen_last, key=lambda k: -scores.loc[last_fri, k])
+    chosen_sorted = sorted(chosen_last, key=lambda k: -scores.loc[last_d, k])
     last_vs = float(vol_scale.iloc[-1])
     last_ss = {sec: float(sec_scale.iloc[-1][sec]) for sec in sec_scale.columns}
     weights_now = {}
@@ -152,8 +156,8 @@ def compute_cta(data, carry, target_vol=TARGET_VOL):
         if k in chosen_sorted:
             r["rank"] = chosen_sorted.index(k) + 1
             r["in_pool"] = True
-            r["dir"] = "多" if signed_units.loc[last_fri, k] > 0 else "空"
-            r["weight"] = round(float(raw_w.loc[last_fri, k] * min(last_vs, 2.5)) * 100, 1)
+            r["dir"] = "多" if signed_units.loc[last_d, k] > 0 else "空"
+            r["weight"] = round(float(raw_w.loc[last_d, k] * min(last_vs, 2.5)) * 100, 1)
             weights_now[k] = float(r["weight"]) / 100.0 * (1 if r["dir"] == "多" else -1)
         else:
             r["weight"] = 0.0
@@ -175,7 +179,7 @@ def max_uw(nav):
 
 
 def update_paper(data, weights_now, sig_rows, latest_day):
-    """周五出信号、下周一开盘成交的模拟盘。"""
+    """每日收盘出信号、下一交易日开盘成交的模拟盘（日频调仓）。"""
     old = json.loads(open(STATE_FP).read()) if os.path.exists(STATE_FP) else {}
     if old.get("version") != VERSION:
         old = dict(version=VERSION, nav=1.0, date=None, weights={}, history=[], pending=None, trades=[])
@@ -184,7 +188,7 @@ def update_paper(data, weights_now, sig_rows, latest_day):
     pending = old.get("pending")
     pos = old.get("weights", {})
     last_d = pd.Timestamp(old["date"]) if old.get("date") else None
-    exec_d = next_monday(latest_day)
+    exec_d = next_trading_day(latest_day)
 
     # 已有持仓：结算 last_d → latest_day
     if pos and last_d is not None and latest_day > last_d:
@@ -229,7 +233,7 @@ def update_paper(data, weights_now, sig_rows, latest_day):
             pending = None
             last_d = latest_day
 
-    # 生成下周一待执行调仓单（目标与当前持仓有实质差异时）
+    # 生成下一交易日待执行调仓单（目标与当前持仓有实质差异时）
     changed = (set(pos.keys()) != set(weights_now.keys())) or any(
         abs(pos.get(k, 0) - weights_now.get(k, 0)) > 0.005 for k in set(pos) | set(weights_now))
     if pending is None and (changed or (not pos and weights_now)):
@@ -255,22 +259,21 @@ def main():
 
     alloc = json.loads(re.search(r"window.WAW.alloc=(\{.*\});",
                                  open(os.path.join(ROOT, "web", "alloc.js")).read(), re.S).group(1))
-    dates = alloc["backtest"]["dates"]
-    wk_idx = pd.to_datetime(dates)
-
-    def to_cum(daily_series):
-        wk = (1 + daily_series).resample("W-FRI").prod() - 1
-        nav = (1 + wk).cumprod()
-        return [round(float(x), 3) for x in (nav.reindex(wk_idx).ffill() / float(nav.asof(wk_idx[0])) - 1.0).values]
-
-    cum_cta = to_cum(daily_ret)
-    cum_s2 = to_cum(r0)
+    wk_idx = pd.to_datetime(alloc["backtest"]["dates"])   # alloc（轮动）本身是周频，仅用于混合线
+    # 日频序列（2012-01-01 起，与统计口径一致）
+    dd = daily_ret.loc["2012-01-01":].dropna()
+    dates = [d.strftime("%Y-%m-%d") for d in dd.index]
+    cum_cta = [round(float(x), 3) for x in ((1 + dd).cumprod() - 1).values]
+    r0_d = r0.reindex(dd.index).fillna(0.0)
+    cum_s2 = [round(float(x), 3) for x in ((1 + r0_d).cumprod() - 1).values]
     wk_cta = (1 + daily_ret).resample("W-FRI").prod() - 1
     wk_alloc = (1 + pd.Series(alloc["backtest"]["gated"], index=wk_idx, dtype=float)).pct_change(fill_method=None).fillna(0)
     blend_wk = 0.5 * wk_alloc + 0.5 * wk_cta.reindex(wk_idx).fillna(0)
-    cum_blend = [round(float(x), 3) for x in ((1 + blend_wk).cumprod() - 1).values]
+    nav_blend = (1 + blend_wk).cumprod()
+    nb = nav_blend.reindex(dd.index).ffill()
+    cum_blend = [None if pd.isna(x) else round(float(x - 1), 3) for x in nb.values]
 
-    p_cta = perf(daily_ret.loc["2012-01-01":"2026-11-30"])
+    p_cta = perf(daily_ret.loc["2012-01-01":])
     b_x = blend_wk.dropna()
     b_nav = (1 + b_x).cumprod()
     b_vol = float(b_x.std() * np.sqrt(52))
@@ -285,7 +288,7 @@ def main():
                  blend_cagr=p_blend["cagr"], blend_sharpe=p_blend["sharpe"], blend_mdd=p_blend["mdd"])
 
     yearly = []
-    for y, grp in daily_ret.loc["2012-01-01":"2026-11-30"].groupby(daily_ret.loc["2012-01-01":"2026-11-30"].index.year):
+    for y, grp in daily_ret.loc["2012-01-01":].groupby(daily_ret.loc["2012-01-01":].index.year):
         if len(grp) >= 20:
             bw = blend_wk[blend_wk.index.year == y]
             yearly.append(dict(year=int(y), ret=round(float(((1 + grp).prod() - 1) * 100), 1),
@@ -301,7 +304,7 @@ def main():
                   if os.path.exists(os.path.join(APP_DATA, "cta_universe.csv")) else []),
         paper=paper,
         method="25 个商品期货主力连续复权 · 20 日/10 日、55 日/20 日、120 日/60 日三组通道投票（≥2 通道同向开仓）· 120 日趋势效率比≥0.08 趋势过滤 · "
-               "基差同向满仓/反向半仓 · 周五按综合分优选 前 8 名（单板块≤2、缓冲带+8）· 板块敞口≤1/3 · "
+               "基差同向满仓/反向半仓 · 周五按综合分优选 前 8 名（单板块≤2、缓冲带+8）· 每日按信号调整方向与单位（日频调仓）· 板块敞口≤1/3 · "
                "组合目标波动 15%（总敞口≤3.5 倍）· 双边万四成本已扣。",
     )
     with open(OUT, "w", encoding="utf-8") as f:
@@ -310,7 +313,7 @@ def main():
         f.write(";\n")
     print("CTA Top8 数据 → %s（%.0f KB）" % (OUT, os.path.getsize(OUT) / 1024))
     print("回测 stats:", stats)
-    print("下周一待执行:", paper["pending"]["exec_date"] if paper["pending"] else None,
+    print("下一交易日待执行:", paper["pending"]["exec_date"] if paper["pending"] else None,
           [(r["rank"], r["sym"], r["dir"], r["weight"]) for r in sig_rows if r["in_pool"]])
 
 

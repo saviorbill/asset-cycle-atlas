@@ -2917,7 +2917,7 @@
         '<tr><td class="l">' + (P.pending ? P.pending.exec_date : C.asof) + '</td><td class="l">#' + (r.rank || '—') + ' ' + (r.name_cn || r.sym) + ' <span style="color:var(--faint);font-size:11.5px">' + r.sym + '</span></td><td>' + r.dir +
         '</td><td>' + r.weight + '%</td><td>' + (r.carry == null ? '—' : fmtSigned(r.carry, 1, '%')) + '</td></tr>').join('') + '</table>';
     const pn = $('#cta-pp-note');
-    if (pn) pn.textContent = '按综合分优选 前 8 名（单板块最多 2 个、排名缓冲带 +8），下周一开盘价成交；模拟盘逐周结算连续复权收益，暂不计合约乘数取整。';
+    if (pn) pn.textContent = '按综合分优选 前 8 名（单板块最多 2 个、排名缓冲带 +8），下一交易日开盘价成交；每日按信号调整方向与单位，模拟盘按日结算连续复权收益，暂不计合约乘数取整。';
 
     const tv = $('#cta-tvol'); if (tv) tv.textContent = C.target_vol + '%';
     const gr = $('#cta-gross'); if (gr) gr.textContent = fmt(gross, 1) + '%';
@@ -2954,7 +2954,7 @@
         '<div class="eds-foot">单板块合计敞口不超过组合总单位的 1/3（组合风控上限）</div>';
     }
     const sw = $('#cta-switches');
-    if (sw) sw.innerHTML = '<div class="eds-foot">按综合分优选 前 8 名（单板块≤2），已持有品种跌出前 16 名或趋势转弱才换出；下周一开盘执行。</div>';
+    if (sw) sw.innerHTML = '<div class="eds-foot">按综合分优选 前 8 名（单板块≤2），已持有品种跌出前 16 名或趋势转弱才换出；下一交易日开盘执行。</div>';
     const yr = $('#cta-yearly');
     if (yr && C.backtest.yearly) {
       const yc = v => '<td style="color:' + (v >= 0 ? UP : DOWN) + '">' + fmtSigned(v, 1, '%') + '</td>';
@@ -2963,7 +2963,7 @@
     }
     const cm = $('#cta-method');
     if (cm) cm.innerHTML = C.method + '<br>已知局限：回测按名义权重计算，未按合约乘数取整手数（黄金、原油等单手名义本金较大，小资金需替代工具）；'
-      '未模拟涨跌停无法平仓的尾部风险；模拟盘按下周一开盘价成交，历史业绩不代表未来表现。';
+      '未模拟涨跌停无法平仓的尾部风险；模拟盘按下一交易日开盘价成交，历史业绩不代表未来表现。';
 
     const ec = chart('cta-exposure');
     if (ec) {
@@ -2998,15 +2998,29 @@
       let xdates = C.dates;
       if ((P.history || []).length > 1) {
         const base = 1 + C.backtest.cta[C.backtest.cta.length - 1];
-        const paperData = new Array(xdates.length - 1).fill(null)
-          .concat([C.backtest.cta[C.backtest.cta.length - 1]])
-          .concat(P.history.slice(1).map(r => +(base * r.nav - 1).toFixed(4)));
-        xdates = xdates.concat(P.history.slice(1).map(r => r.d));
+        const pts = P.history.filter(r => r && r.d);
+        const firstIdx = pts.length ? xdates.indexOf(pts[0].d) : -1;
+        let paperData, startIdx;
+        if (firstIdx >= 0) {
+          // 日频图：实盘日期已在坐标轴上 → 按日期对齐
+          paperData = new Array(xdates.length).fill(null);
+          pts.forEach(r => {
+            const i = xdates.indexOf(r.d);
+            if (i >= 0) paperData[i] = +(base * r.nav - 1).toFixed(4);
+          });
+          startIdx = firstIdx;
+        } else {
+          paperData = new Array(xdates.length - 1).fill(null)
+            .concat([C.backtest.cta[C.backtest.cta.length - 1]])
+            .concat(pts.slice(1).map(r => +(base * r.nav - 1).toFixed(4)));
+          xdates = xdates.concat(pts.slice(1).map(r => r.d));
+          startIdx = xdates.length - pts.slice(1).length - 1;
+        }
         series.push({ name: '实盘模拟', type: 'line', data: paperData, showSymbol: true, symbolSize: 4,
           lineStyle: { width: 3.2, color: '#D23B3B' }, itemStyle: { color: '#D23B3B' }, emphasis: { disabled: true },
           markLine: { silent: true, symbol: 'none', label: { show: true, formatter: '实盘起点', position: 'insideEndTop', rotate: 0, align: 'right', distance: 6, color: '#D23B3B', fontSize: 10 },
             lineStyle: { color: '#D23B3B', type: 'dashed', width: 1 },
-            data: [{ xAxis: xdates.length - P.history.slice(1).length - 1 }] } });
+            data: [{ xAxis: startIdx }] } });
         sel['实盘模拟'] = true;
       }
       mountPerfPair('cta-nav', 'cta-dd', {
@@ -3019,7 +3033,7 @@
         yAxis: { type: 'value', scale: true, axisLabel: { color: FAINT, fontSize: 10, formatter: v => (v * 100).toFixed(0) + '%' },
           splitLine: { lineStyle: { color: GRID } }, axisLine: { show: false } },
         series: series,
-      }, '本策略回撤', C.backtest.cta, C.dates, '周');
+      }, '本策略回撤', C.backtest.cta, C.dates, '交易日');
     }
     const cs = $('#cta-stats');
     if (cs) {
