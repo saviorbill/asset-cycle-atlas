@@ -89,7 +89,7 @@ def main():
     c10 = tail.corr(min_periods=200)
     mat10 = [[None if pd.isna(v) else round(float(v), 2) for v in row] for row in c10.values]
     out = dict(assets=assets, years=[y for y in years if str(y) in mat], mat=mat, mat10=mat10, pairs=pairs_out,
-               note="世界地图资产池（台湾加权/新加坡无本地数据源，未纳入）；周收益对数差分，日历年分组，"
+               note="世界地图主要资产池；周收益对数差分，日历年分组，"
                     "pairwise-complete 皮尔逊相关，年有效周数<30 记空。比特币 2017 年起有数据。")
     js = "window.WAW = window.WAW || {};\nwindow.WAW.corr=%s;" % json.dumps(out, ensure_ascii=False, separators=(",", ":"))
     open(OUT, "w", encoding="utf-8").write(js)

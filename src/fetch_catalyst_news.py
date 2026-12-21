@@ -140,7 +140,7 @@ def main(backfill_days=7):
     seen = set(old["title"].astype(str).str.strip()) if len(old) else set()
 
     fetched = []
-    for src, label in [("wallstreetcn", "华尔街见闻"), ("sina", "新浪财经")]:
+    for src, label in [("wallstreetcn", "海外快讯"), ("sina", "国内快讯")]:
         df = ut.call(pro, "news", src=src, start_date=start_dt.strftime("%Y-%m-%d %H:%M:%S"),
                      end_date=now.strftime("%Y-%m-%d") + " 23:59:59")
         if df is not None and len(df):
@@ -151,7 +151,7 @@ def main(backfill_days=7):
                  end_date=now.strftime("%Y-%m-%d") + " 23:59:59")
     if mj is not None and len(mj):
         for _, r in mj.iterrows():
-            fetched.append(dict(dt=str(r.get("pub_time", ""))[:10], src=str(r.get("src", "长篇新闻")),
+            fetched.append(dict(dt=str(r.get("pub_time", ""))[:10], src="公开资讯",
                                 title=str(r.get("title", "")), content=str(r.get("title", "")), url=str(r.get("url", ""))))
     cctv = ut.call(pro, "cctv_news", date=now.strftime("%Y%m%d"))
     if cctv is not None and len(cctv):

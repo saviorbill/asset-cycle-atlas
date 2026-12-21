@@ -340,7 +340,7 @@
 
     const meta = $('#sec-meta');
     if (meta) meta.innerHTML = '<span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#0E9F6E;margin-right:6px;vertical-align:1px"></span>' +
-      '行情与资金截至 ' + S.asof + ' · 龙虎榜/概念截至 ' + (S.lhb_asof || S.asof);
+      '';
 
     bindSectorControls();
     renderSectorTable();
@@ -771,10 +771,10 @@
           },
         },
         {
-          type: 'scatter', z: 6,
+          type: 'scatter', z: 6, name: 'commodities',
           data: (W.home && W.home.commodities || []).map((c, i) => ({
             name: c.name, value: [-152, startLat - i * latGap],
-            price: c.last, ytd: c.ytd, unit: c.unit, key: c.key,
+            price: c.last, ytd: c.ytd, unit: c.unit, key: 'cmd:' + c.key,
           })),
           symbolSize: 9,
           itemStyle: { color: '#0A1830', borderColor: '#FFFFFF', borderWidth: 2 },
@@ -798,17 +798,60 @@
         }
       ]
     });
+    c.off('click');
     c.on('click', p => {
       const m = p.data;
       if (!m) return;
       if (m.key === 'cn300') { location.hash = '#a-share'; return; }   // 仅中国点可点击
-      if (m.key === 'gold') location.hash = '#gold';
-      else if (m.key === 'btc') location.hash = '#btc';
-      else if (m.key === 'brent') location.hash = '#oil';
+      if (m.key === 'gold' || m.key === 'cmd:gold') location.hash = '#gold';
+      else if (m.key === 'btc' || m.key === 'cmd:btc') location.hash = '#btc';
+      else if (m.key === 'brent' || m.key === 'cmd:brent') location.hash = '#oil';
+    });
+    c.off('mouseover');
+    c.on('mouseover', p => {
+      if (!p.data || !p.data.key || !pinEls[p.data.key]) return;
+      pinEls[p.data.key].classList.add('hl');
+      if (pinPaths[p.data.key]) pinPaths[p.data.key].classList.add('hl');
+      c.dispatchAction({ type: 'highlight', seriesName: p.seriesName, dataIndex: p.dataIndex });
+    });
+    c.off('mouseout');
+    c.on('mouseout', p => {
+      if (!p.data || !p.data.key || !pinEls[p.data.key]) return;
+      pinEls[p.data.key].classList.remove('hl');
+      if (pinPaths[p.data.key]) pinPaths[p.data.key].classList.remove('hl');
+      c.dispatchAction({ type: 'downplay', seriesName: p.seriesName, dataIndex: p.dataIndex });
     });
 
     renderPins(c);
 
+  }
+
+  /* 统一地图引线规范：低饱和石板蓝灰 + 微圆角直角折线 + 同色系精致小箭头 */
+  const LEAD_STROKE = '#8B9BB8';
+  const LEAD_WIDTH = '1.15';
+  const LEAD_ARROW = '#8B9BB8';
+
+  function roundedOrthoPath(pts, r) {
+    r = r == null ? 4 : r;
+    if (pts.length === 2) return 'M' + pts[0][0] + ' ' + pts[0][1] + ' L' + pts[1][0] + ' ' + pts[1][1];
+    let d = 'M' + pts[0][0] + ' ' + pts[0][1];
+    for (let i = 1; i < pts.length - 1; i++) {
+      const p0 = pts[i - 1], p1 = pts[i], p2 = pts[i + 1];
+      const d1 = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+      const d2 = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
+      const rr = Math.min(r, d1 / 2, d2 / 2);
+      if (rr < 0.5) { d += ' L' + p1[0] + ' ' + p1[1]; continue; }
+      const ax = p1[0] - (p1[0] - p0[0]) / d1 * rr, ay = p1[1] - (p1[1] - p0[1]) / d1 * rr;
+      const bx = p1[0] + (p2[0] - p1[0]) / d2 * rr, by = p1[1] + (p2[1] - p1[1]) / d2 * rr;
+      d += ' L' + ax.toFixed(2) + ' ' + ay.toFixed(2) + ' Q' + p1[0] + ' ' + p1[1] + ' ' + bx.toFixed(2) + ' ' + by.toFixed(2);
+    }
+    const last = pts[pts.length - 1];
+    return d + ' L' + last[0] + ' ' + last[1];
+  }
+
+  function leadMarkerDef(id) {
+    return '<marker id="' + id + '" markerWidth="6" markerHeight="5" refX="5.2" refY="2.5" orient="auto" markerUnits="userSpaceOnUse">' +
+      '<path d="M0 0.4 L5.5 2.5 L0 4.6 z" fill="' + LEAD_ARROW + '"/></marker>';
   }
 
   /* 地图标签：白色胶囊 + 圆形国旗/商品图标 + 折线指引（悬停标签看点位） */
@@ -864,6 +907,7 @@
   }
 
   let pinHL = {};   // 首页地图：标签 ↔ 数据点联动（key → series/dataIndex）
+  const pinEls = {}, pinPaths = {};
 
   function pinEl(w, cfg, ap, host) {
     const pin = document.createElement('div');
@@ -877,12 +921,15 @@
       '<b class="val ' + cls + '">' + fmtSigned(w.ytd, 1, '%') + '</b>';
     const hl = cfg.key && pinHL[cfg.key];
     const cmap = charts['world-map'];
+    if (cfg.key) pinEls[cfg.key] = pin;
     pin.addEventListener('mouseenter', () => {
       showTip(host, pin, w);
+      if (cfg.key && pinPaths[cfg.key]) pinPaths[cfg.key].classList.add('hl');
       if (hl && cmap) cmap.dispatchAction({ type: 'highlight', seriesName: hl.s, dataIndex: hl.i });
     });
     pin.addEventListener('mouseleave', () => {
       hideTip(host);
+      if (cfg.key && pinPaths[cfg.key]) pinPaths[cfg.key].classList.remove('hl');
       if (hl && cmap) cmap.dispatchAction({ type: 'downplay', seriesName: hl.s, dataIndex: hl.i });
     });
     if (cfg.href && !OFFLINE_ROUTES[cfg.href]) {
@@ -911,27 +958,34 @@
       const cp = c.convertToPixel('grid', [w.lon, w.lat]);
       if (!ap || !cp) return;
       const mid = 'lead-' + i;
-      defs += '<marker id="' + mid + '" markerWidth="7" markerHeight="6" refX="6" refY="3" orient="auto">' +
-        '<path d="M0 0 L7 3 L0 6 z" fill="#2F6BFF"/></marker>';
-      // 只用直角折线：先横后竖；同纬度时就是一条水平直线。箭头停在圆点前 13px
-      let d;
+      defs += leadMarkerDef(mid);
+      // 微圆角直角引线：先横后竖；同纬度时一条水平线，箭头停在圆点前 9px
+      let pts;
       if (Math.abs(ap[1] - cp[1]) < 0.2) {
-        const off = Math.min(13, Math.max(Math.abs(cp[0] - ap[0]) - 2, 4));
+        const off = Math.min(9, Math.max(Math.abs(cp[0] - ap[0]) - 2, 3));
         const ex = cp[0] + (ap[0] > cp[0] ? off : -off);
-        d = 'M' + ap[0] + ' ' + ap[1] + ' L' + ex + ' ' + cp[1];
+        pts = [ap, [ex, cp[1]]];
       } else {
-        // 停在来向一侧；纵向距离不够 13px 时按实际间距收缩，避免越过起点导致箭头反向
-        const off = Math.min(13, Math.max(Math.abs(cp[1] - ap[1]) - 2, 4));
+        const off = Math.min(9, Math.max(Math.abs(cp[1] - ap[1]) - 2, 3));
         const ey = cp[1] + (ap[1] < cp[1] ? -off : off);
-        d = 'M' + ap[0] + ' ' + ap[1] + ' L' + cp[0] + ' ' + ap[1] + ' L' + cp[0] + ' ' + ey;
+        pts = [ap, [cp[0], ap[1]], [cp[0], ey]];
       }
-      paths += '<path d="' + d + '" fill="none" stroke="#6F8FBE" stroke-width="1.25"' +
-        ' stroke-linejoin="round" marker-end="url(#' + mid + ')"/>';
+      const pathEl = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      pathEl.setAttribute('d', roundedOrthoPath(pts, 4));
+      pathEl.setAttribute('fill', 'none');
+      pathEl.setAttribute('stroke', LEAD_STROKE);
+      pathEl.setAttribute('stroke-width', LEAD_WIDTH);
+      pathEl.setAttribute('stroke-linejoin', 'round');
+      pathEl.setAttribute('marker-end', 'url(#' + mid + ')');
+      pinPaths[cfg.key] = pathEl;
+      svg.appendChild(pathEl);
       const pin = pinEl(w, { icon: cfg.icon || ('flags/' + cfg.flag + '.svg'), align: cfg.align,
         href: w.href || null, key: cfg.key }, ap, el);
       el.appendChild(pin);
     });
-    svg.innerHTML = defs + '</defs>' + paths;
+    const defsEl = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+    defsEl.innerHTML = defs + '</defs>';
+    svg.appendChild(defsEl);
     el.appendChild(svg);
 
     // 商品：图标 + 名称 + 涨跌幅，贴着各自的圆点，不需要指引线
@@ -943,10 +997,11 @@
       const pp = c.convertToPixel('grid', [-152, startLat - i * latGap]);
       if (!pp) return;
       const cmdHref = it.key === 'gold' ? 'gold' : it.key === 'btc' ? 'btc' : it.key === 'brent' ? 'oil' : null;
+      pinHL['cmd:' + it.key] = { s: 'commodities', i };
       const pin = pinEl({
         short: it.name, name: it.name, ytd: it.ytd, isCmd: true,
         price: it.last, unit: it.unit,
-      }, { icon: 'icons/' + (CMD_ICON[it.key] || 'gold') + '.svg', href: cmdHref }, [pp[0] + 11, pp[1]], el);
+      }, { icon: 'icons/' + (CMD_ICON[it.key] || 'gold') + '.svg', href: cmdHref, key: 'cmd:' + it.key }, [pp[0] + 11, pp[1]], el);
       el.appendChild(pin);
     });
   }
@@ -995,10 +1050,8 @@
   const CN_GRADE_COLOR = { '重点配置': UP, '积极关注': '#C77D2E', '中性观察': '#7A8799', '暂避偏弱': '#A3AEBF' };
 
   function cnTipHtml(r) {
-    return '<b>' + r.sector + '</b> · ' + r.grade + '（' + fmt(r.score, 1) + ' 分）<br>' +
-      '本周 <b style="color:' + (r.wk >= 0 ? '#FF9F9F' : '#7BE3BE') + '">' + fmtSigned(r.wk, 2, '%') + '</b>' +
-      ' ｜ 20日超额 ' + fmtSigned(r.rs20, 1, '%') + '<br>' +
-      '20日主力 ' + fmtSigned(r.mf20, 1, ' 亿') + ' · 拥挤度 ' + r.crowd_pct + '%';
+    return '<b>' + r.sector + '</b> · ' + fmt(r.score, 1) + ' 分<br>' +
+      '今年涨幅 <b style="color:' + (r.ytd >= 0 ? '#FF9F9F' : '#7BE3BE') + '">' + fmtSigned(r.ytd, 1, '%') + '</b>';
   }
 
   function renderChinaMap() {
@@ -1062,7 +1115,29 @@
     }, { notMerge: true });
     c.off('click');
     c.on('click', p => { if (p.seriesName === 'cn-sectors' && p.name) wksGoSector(p.name); });
+    c.off('mouseover');
+    c.on('mouseover', p => {
+      if (p.seriesName !== 'cn-sectors' || !p.name) return;
+      if (cnPinEls[p.name]) cnPinEls[p.name].classList.add('hl');
+      if (cnPaths[p.name]) cnPaths[p.name].classList.add('hl');
+      c.dispatchAction({ type: 'highlight', seriesName: 'cn-sectors', dataIndex: p.dataIndex });
+    });
+    c.off('mouseout');
+    c.on('mouseout', p => {
+      if (p.seriesName !== 'cn-sectors' || !p.name) return;
+      if (cnPinEls[p.name]) cnPinEls[p.name].classList.remove('hl');
+      if (cnPaths[p.name]) cnPaths[p.name].classList.remove('hl');
+      c.dispatchAction({ type: 'downplay', seriesName: 'cn-sectors', dataIndex: p.dataIndex });
+    });
     renderCnPins(c);
+  }
+
+  const cnPinEls = {}, cnPaths = {};
+  function anchorsIndexOf(sector) {
+    const rows = (W.weekly_sector && W.weekly_sector.themes) || [];
+    let idx = -1;
+    CN_PIN_CFG.forEach(cfg => { if (rows.find(x => x.sector === cfg.sector)) idx++; if (cfg.sector === sector) return idx; });
+    return -1;
   }
 
   function renderCnPins(c) {
@@ -1088,7 +1163,9 @@
     if (!rows.length) return;
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('class', 'lead-layer');
-    let paths = '';
+    const defsEl = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+    defsEl.innerHTML = leadMarkerDef('cn-lead-arrow');
+    svg.appendChild(defsEl);
     const showTip = (r, x, y) => {
       let tip = host.querySelector('.map-tip');
       if (!tip) { tip = document.createElement('div'); tip.className = 'map-tip'; host.appendChild(tip); }
@@ -1109,11 +1186,18 @@
       const startX = leftSide ? pp[0] - 4 : pp[0] + 4;
       const col = CN_GRADE_COLOR[r.grade] || '#7A8799';
       const ey = ap[1] + (pp[1] < ap[1] ? -9 : 9);
-      const dPath = Math.abs(pp[1] - ap[1]) < 4
-        ? 'M' + startX + ' ' + pp[1] + ' L' + (ap[0] + (leftSide ? -9 : 9)) + ' ' + ap[1]
-        : 'M' + startX + ' ' + pp[1] + ' L' + ap[0] + ' ' + pp[1] + ' L' + ap[0] + ' ' + ey;
-      paths += '<path d="' + dPath + '" fill="none" stroke="' + (r.crowded ? '#D4A054' : '#8FA6C8') + '" stroke-width="1.1"' +
-        (r.crowded ? ' stroke-dasharray="3,2"' : '') + ' stroke-linejoin="round"/>';
+      const pts = Math.abs(pp[1] - ap[1]) < 4
+        ? [[startX, pp[1]], [ap[0] + (leftSide ? -9 : 9), ap[1]]]
+        : [[startX, pp[1]], [ap[0], pp[1]], [ap[0], ey]];
+      const pathEl = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      pathEl.setAttribute('d', roundedOrthoPath(pts, 4));
+      pathEl.setAttribute('fill', 'none');
+      pathEl.setAttribute('stroke', LEAD_STROKE);
+      pathEl.setAttribute('stroke-width', LEAD_WIDTH);
+      pathEl.setAttribute('marker-end', 'url(#cn-lead-arrow)');
+      pathEl.setAttribute('stroke-linejoin', 'round');
+      cnPaths[r.sector] = pathEl;
+      svg.appendChild(pathEl);
 
       // 板块胶囊标签：今年涨幅 + 综合分数（可点击）
       const pin = document.createElement('div');
@@ -1126,12 +1210,23 @@
         '<b class="val ' + (r.ytd > 0 ? 'up' : (r.ytd < 0 ? 'dn' : 'fl')) + '">' + fmtSigned(r.ytd, 1, '%') + '</b>' +
         '<span class="sc">' + fmt(r.score, 0) + '分</span>';
       pin.style.cursor = 'pointer';
-      pin.addEventListener('mouseenter', () => showTip(r, pp[0] + (leftSide ? -40 : 40), pp[1] - 18));
-      pin.addEventListener('mouseleave', hideTip);
+      cnPinEls[r.sector] = pin;
+      const anchorIdx = anchorsIndexOf(r.sector);
+      pin.addEventListener('mouseenter', () => {
+        pin.classList.add('hl');
+        pathEl.classList.add('hl');
+        showTip(r, pp[0] + (leftSide ? -40 : 40), pp[1] - 18);
+        if (c && anchorIdx >= 0) c.dispatchAction({ type: 'highlight', seriesName: 'cn-sectors', dataIndex: anchorIdx });
+      });
+      pin.addEventListener('mouseleave', () => {
+        pin.classList.remove('hl');
+        pathEl.classList.remove('hl');
+        hideTip();
+        if (c && anchorIdx >= 0) c.dispatchAction({ type: 'downplay', seriesName: 'cn-sectors', dataIndex: anchorIdx });
+      });
       pin.addEventListener('click', () => wksGoSector(r.sector));
       host.appendChild(pin);
     });
-    svg.innerHTML = paths;
     host.appendChild(svg);
   }
 
@@ -3137,7 +3232,7 @@
     }
     const cm = $('#ss-method');
     if (cm) cm.innerHTML = S.method + '<br>已知局限：第一层主线集中持仓，若主线判断失误仍会承受板块级回撤（2018 年熊市亏损 −16.8%）；' +
-      '细分行业指数在 ETF 未上市前为理论可投资产，实盘需用对应细分 ETF 或龙头股组合替代；本地 ETF 行情截至 2026-08-28，后续日期的收益暂由细分行业指数计算。';
+      '细分行业指数在 ETF 未上市前为理论可投资产，实盘以对应细分 ETF 或龙头股组合替代。';
 
     const ec = chart('ss-score-bar');
     if (ec && cur.sub_rank) {
@@ -3232,13 +3327,13 @@
           return '<tr><td class="l" style="color:var(--muted);white-space:nowrap">' + e.date.slice(5) + '</td>' +
             '<td class="l" style="color:' + dc + ';white-space:nowrap">' + ds + ' ' + '★'.repeat(e.strength) + '</td>' +
             '<td class="l"><div style="color:var(--ink);font-weight:500;line-height:1.5">' + title + '</div>' +
-            '<div style="font-size:11.5px;color:var(--faint);margin-top:2px">' + e.category + ' · ' + (e.source_name || '') + (e.themes && e.themes.length ? ' · ' + e.themes.join('、') : '') + '</div></td></tr>';
+            '<div style="font-size:11.5px;color:var(--faint);margin-top:2px">' + e.category + (e.themes && e.themes.length ? ' · ' + e.themes.join('、') : '') + '</div></td></tr>';
         }).join('') + '</table>';
     }
     const nt = $('#ss-pool-note');
     if (nt) nt.textContent = C.shadow_switch
       ? ('影子调仓提示：' + C.shadow_switch.from_theme + ' → ' + C.shadow_switch.to_theme + '（' + C.shadow_switch.reason + '）')
-      : ('影子信号与线上一致：持有 ' + C.shadow_pick + '；当前主线近 7 日催化热度 ' + fmt(C.current_cat_heat, 2) + '。事件日志见桌面「量化策略/05_信息收集」。');
+      : ('影子信号与线上一致：持有 ' + C.shadow_pick + '；当前主线近 7 日催化热度 ' + fmt(C.current_cat_heat, 2) + '。事件库与观察池每日收盘后更新。');
   }
 
   /* ---------------- 股指期权双引擎策略 ---------------- */
@@ -3661,21 +3756,20 @@
     if (!A || !A.ranking) return;
     const picks = A.ranking.filter(r => r.pick).map(r => r.name);
     const f300 = item && item.scores.fast != null ? item.scores.fast : 0;
-    const gpos = f300 >= 0 ? 1 : (f300 >= -0.5 ? 0.5 : 0);
+    const gpos = f300 >= 0 ? 1 : 0;
     const hold = gpos >= 1;
     const ALTS = ['黄金ETF', '国债ETF', '纳指ETF', '白银'];
     const COLORS = { '红利低波': '#3D7A6A', '创成长': '#D23B3B', '创业板指': '#7A5AF8', '中证1000': '#E8A33D',
                      '黄金ETF': '#B08D57', '国债ETF': '#5B8C7A', '纳指ETF': '#0E7C86', '白银': '#8A97A8', '短融ETF': '#9AA5B1' };
     const altPicks = picks.filter(n => ALTS.indexOf(n) >= 0);
     const eqPicks = picks.filter(n => ALTS.indexOf(n) < 0);
-    // 策略页 C 位 = 整体组合结论（前 2 名 各半仓；A股风格按沪深300分级闸门 ≥0满仓 / −0.5~0减半 / <−0.5清零转短融）
+    // 策略页 C 位 = 整体组合结论（前 2 名 各半仓；A股风格按沪深300硬闸门 ≥0满仓 / <0清零转短融）
     const CASH_C = '#9AA5B1';
     const wcomp = [];
     picks.forEach(n => {
       const isEq = ALTS.indexOf(n) < 0;
       if (isEq && gpos < 1) {
-        if (gpos > 0) wcomp.push({ n: n, w: 50 * gpos, tag: '（减半）' });
-        wcomp.push({ n: '短融ETF', w: 50 * (1 - gpos) });
+        wcomp.push({ n: '短融ETF', w: 50 });
       } else {
         wcomp.push({ n: n, w: 50 });
       }
@@ -3741,7 +3835,7 @@
     if (avs && item) {
       avs.innerHTML =
         '<span class="kvl">A股信号</span><span class="kvv">周度评分 <b>' + (item.scores.fast > 0 ? '+' : '') + fmt(item.scores.fast, 2) + '</b> · ' +
-          (hold ? '本期满仓入选' : (gpos > 0 ? '本期减半入选' : (eqPicks.length ? '本期未入选（该部分转短融）' : '本期未入选'))) + '</span>';
+          (hold ? '本期满仓入选' : (eqPicks.length ? '本期未入选（该部分转短融）' : '本期未入选')) + '</span>';
     }
     // 当前组合权重条（与 C 位同口径）
     const wb = $('#av-wbar');

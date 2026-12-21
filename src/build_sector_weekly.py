@@ -353,7 +353,7 @@ def _metrics_for_table(df_daily, flow_map, lhb_map, bench, kind, concepts_hit, h
             pros.append("、".join(cat_txt))
         if r["crowd_pct"] >= 85:
             cons.append("成交拥挤度达 %d%% 分位，谨防追高" % round(r["crowd_pct"]))
-        elif r["pe_pct"] is not None and r["pe_pct"] >= 85:
+        elif pd.notna(r["pe_pct"]) and r["pe_pct"] >= 85:
             cons.append("估值处 5 年 %d%% 分位偏高" % round(r["pe_pct"]))
         elif r["crowd_pct"] <= 30 and r["rs20"] > 0:
             pros.append("低拥挤（%d%% 分位）下强度转强" % round(r["crowd_pct"]))
@@ -363,12 +363,12 @@ def _metrics_for_table(df_daily, flow_map, lhb_map, bench, kind, concepts_hit, h
         out_rows.append(dict(
             rank=rank + 1, sector=r["sector"], kind=kind, grade=grade, score=sc, crowded=crowded,
             wk=round(r["wk"], 2), wk_ex=round(r["wk_ex"], 2), ret20=round(r["ret20"], 2), ret60=round(r["ret60"], 2),
-            ytd=round(r["ytd"], 2) if r["ytd"] is not None else None,
+            ytd=round(r["ytd"], 2) if pd.notna(r["ytd"]) else None,
             rs20=round(r["rs20"], 2), rs60=round(r["rs60"], 2), mdd_1y=round(r["mdd_1y"], 2), dd_now=round(r["dd_now"], 2),
             mf5=round(r["mf5"], 2), mf20=round(r["mf20"], 2), flow_ratio=round(r["flow_ratio"], 2), pos_wks=int(r["pos_wks"]),
             amt_share=round(r["amt_share"], 2), crowd_pct=round(r["crowd_pct"]),
-            pe=round(r["pe"], 1) if r["pe"] is not None else None,
-            pe_pct=round(r["pe_pct"]) if r["pe_pct"] is not None else None,
+            pe=round(r["pe"], 1) if pd.notna(r["pe"]) else None,
+            pe_pct=round(r["pe_pct"]) if pd.notna(r["pe_pct"]) else None,
             lhb20=round(r["lhb20"], 2), c_hits=int(r["c_hits"]), hot_cnt=int(r["hot_cnt"]),
             rs_score=round(r["rs_score"]), cap_score=round(r["cap_score"]), val_score=round(r["val_score"]),
             cat_score=round(r["cat_score"]), pos_score=round(r["pos_score"]),
@@ -474,7 +474,7 @@ def main():
     payload = dict(
         asof=str(ref_date.date()), week_end=str(ref_date.date()), lhb_asof=lhb_asof,
         bench=dict(name="沪深300", wk=round(b_wk, 2), ret20=round(b_ret20, 2),
-                   ytd=round(b_ytd, 2) if b_ytd is not None else None),
+                   ytd=round(b_ytd, 2) if pd.notna(b_ytd) else None),
         themes=theme_rows, industries=ind_rows, histories=dict(themes=theme_hist, industries=ind_hist),
         breakdowns=breakdowns,
         hot_concepts=concepts, events=events[:8],

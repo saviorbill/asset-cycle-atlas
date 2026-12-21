@@ -128,11 +128,17 @@ SUB_TO_THEME = {g: next((ind_to_theme(i) for i in il if ind_to_theme(i)), None) 
 
 
 def build_sub_index():
-    if os.path.exists(SUB_CACHE):
-        return pd.read_parquet(SUB_CACHE)
-    print("从全A面板构建市值加权细分行业指数（2016–2026）...")
     sb = pd.read_csv(STOCK_BASIC_CSV, usecols=["ts_code", "industry"])
-    df = pq.read_table(PANEL_PARQUET, columns=["date", "ticker", "close", "total_mv"]).to_pandas()
+    old = pd.read_parquet(SUB_CACHE) if os.path.exists(SUB_CACHE) else None
+    start_ts = None
+    if old is not None and len(old):
+        old["date"] = pd.to_datetime(old["date"])
+        start_ts = old["date"].max() - pd.Timedelta(days=15)
+    else:
+        print("从全A面板构建市值加权细分行业指数（2016–2026）...")
+    tbl = pq.read_table(PANEL_PARQUET, columns=["date", "ticker", "close", "total_mv"],
+                        filters=[("date", ">=", start_ts.to_pydatetime())] if start_ts is not None else None)
+    df = tbl.to_pandas()
     df["date"] = pd.to_datetime(df["date"])
     df = df.merge(sb, left_on="ticker", right_on="ts_code", how="inner").dropna(subset=["industry"])
     df = df.sort_values(["ticker", "date"])
@@ -140,7 +146,12 @@ def build_sub_index():
     df["prev_mv"] = df.groupby("ticker")["total_mv"].shift(1)
     df["pct_x_mv"] = df["pct"] * df["prev_mv"]
     g = df.groupby(["date", "industry"])
-    out = pd.DataFrame({"ret_mv": g["pct_x_mv"].sum() / g["prev_mv"].sum()}).reset_index()
+    inc = pd.DataFrame({"ret_mv": g["pct_x_mv"].sum() / g["prev_mv"].sum()}).reset_index()
+    if old is not None and len(old):
+        inc = inc[inc["date"] > old["date"].max()]
+        out = pd.concat([old, inc], ignore_index=True).drop_duplicates(["date", "industry"], keep="last")
+    else:
+        out = inc
     out.to_parquet(SUB_CACHE, index=False)
     return out
 

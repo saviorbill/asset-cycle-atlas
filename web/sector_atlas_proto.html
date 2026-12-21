@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>重点产业拆解 · 原型预览 · Where are we?</title>
+<link rel="stylesheet" href="style.css?v=2026121901">
+<style>
+  body { margin: 0; background: #FFFFFF; color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif; }
+  .atlas-wrap { width: min(1240px, 100%); margin: 0 auto; padding: 40px 30px 60px; box-sizing: border-box; }
+  .atlas-kicker { font-size: 11.5px; letter-spacing: .18em; color: var(--blue); font-weight: 600; text-transform: uppercase; }
+  .atlas-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; margin-top: 8px; }
+  .atlas-title { display: flex; align-items: center; gap: 12px; font-size: 30px; font-weight: 700; letter-spacing: -.02em; }
+  .atlas-badge { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 6px; background: rgba(210,59,59,.08); color: var(--up); }
+  .atlas-sub { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .atlas-kpis { display: flex; gap: 30px; }
+  .atlas-kpi .k { font-size: 12px; color: var(--muted); text-align: right; }
+  .atlas-kpi .v { font-size: 22px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; margin-top: 2px; }
+
+  .atlas-stage { position: relative; width: 100%; margin: 44px auto 0; padding-bottom: 48px; }
+  .atlas-img-box { position: relative; width: min(100%, 860px); margin: 0 auto; }
+  .atlas-img-box img { width: 100%; height: auto; display: block; user-select: none; -webkit-user-drag: none; }
+  .atlas-part { position: absolute; transform: translate(-50%, 0); font-size: 11.5px; color: var(--faint); letter-spacing: .05em; pointer-events: none; white-space: nowrap; }
+  .atlas-part::before { content: ''; display: block; width: 18px; height: 1px; background: #CBD5E1; margin: 0 auto 5px; }
+  .atlas-hot {
+    position: absolute; width: 14px; height: 14px; border-radius: 50%; transform: translate(-50%, -50%);
+    background: #D23B3B; border: 2px solid #fff; box-shadow: 0 0 0 1.5px rgba(210,59,59,.35); cursor: pointer; z-index: 4;
+    transition: box-shadow .15s, transform .15s;
+  }
+  .atlas-hot::after {
+    content: ''; position: absolute; inset: -9px; border-radius: 50%;
+    border: 1.5px solid rgba(47,107,255,.55); background: rgba(47,107,255,.10);
+    opacity: 0; transform: scale(.6); transition: opacity .15s, transform .2s;
+  }
+  .atlas-hot:hover, .atlas-hot.hl { transform: translate(-50%, -50%) scale(1.2); box-shadow: 0 0 0 1.5px rgba(47,107,255,.6); background: #2F6BFF; }
+  .atlas-hot:hover::after, .atlas-hot.hl::after { opacity: 1; transform: scale(1); }
+  .atlas-tip {
+    position: absolute; z-index: 9; pointer-events: none; opacity: 0; transform: translate(-50%, -100%);
+    background: #0A1830; color: #fff; border-radius: 8px; padding: 9px 12px; font-size: 12.5px; line-height: 1.7;
+    white-space: nowrap; box-shadow: 0 10px 24px rgba(10,24,48,.18); transition: opacity .12s ease;
+  }
+  .atlas-tip.on { opacity: 1; }
+  .atlas-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin-top: 26px; }
+  .atlas-card { border-top: 1px solid var(--line); padding-top: 14px; cursor: pointer; transition: border-color .15s; }
+  .atlas-card:hover, .atlas-card.hl { border-top-color: var(--blue); }
+  .atlas-card .nm { font-size: 15px; font-weight: 700; display: flex; justify-content: space-between; align-items: baseline; }
+  .atlas-card .sc { font-size: 12px; color: var(--muted); font-weight: 500; }
+  .atlas-card .bar { height: 4px; background: var(--hover); border-radius: 2px; margin: 10px 0; overflow: hidden; }
+  .atlas-card .bar i { display: block; height: 100%; background: var(--blue); border-radius: 2px; }
+  .atlas-card .ld { font-size: 12px; color: var(--muted); line-height: 1.7; }
+  .atlas-legend { display: flex; justify-content: center; gap: 26px; margin-top: 6px; font-size: 12px; color: var(--muted); }
+  .atlas-legend span { display: inline-flex; align-items: center; gap: 7px; }
+  .atlas-legend i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; box-shadow: 0 0 0 1.5px #fff, 0 0 0 2px rgba(10,24,48,.08); }
+  @media (max-width: 900px) {
+    .atlas-cards { grid-template-columns: repeat(2, 1fr); }
+    .atlas-kpis { gap: 16px; }
+  }
+</style>
+</head>
+<body>
+<div class="atlas-wrap">
+  <div class="atlas-kicker">Sector Atlas · 重点配置产业拆解</div>
+  <div class="atlas-head">
+    <div>
+      <div class="atlas-title"><span id="at-name">汽车</span><span class="atlas-badge" id="at-grade">重点配置</span></div>
+      <div class="atlas-sub" id="at-sub">整车 · 动力电池 · 电驱总成 · 智驾硬件 · 充换电服务 全链条拆解</div>
+    </div>
+    <div class="atlas-kpis" id="at-kpis"></div>
+  </div>
+  <div class="atlas-stage" id="atlas-stage">
+    <div class="atlas-img-box" id="atlas-img-box">
+      <img id="atlas-img" src="assets/atlas/auto_atlas.png" alt="汽车产业拆解图">
+    </div>
+    <div class="atlas-tip" id="atlas-tip"></div>
+  </div>
+  <div class="atlas-legend">
+    <span><i style="background:#D23B3B"></i>重点配置（≥68分）</span>
+    <span><i style="background:#C77D2E"></i>积极关注（≥56分）</span>
+    <span><i style="background:#7A8799"></i>中性 / 偏弱</span>
+    <span style="color:var(--faint)">悬停标签或下方卡片，查看细分行业详情</span>
+  </div>
+  <div class="atlas-cards" id="atlas-cards"></div>
+</div>
+
+<script src="data-overlay.js?v=2026121301"></script>
+<script src="sector_weekly.js?v=2026121804"></script>
+<script>
+(function () {
+  const W = window.WAW || {};
+  const MUTED = '#5B6979';
+  const LEAD = '#8B9BB8';
+  const GRADE_C = { '重点配置': '#D23B3B', '积极关注': '#C77D2E', '中性观察': '#7A8799', '暂避偏弱': '#A3AEBF' };
+  const nf = v => (v == null || isNaN(v)) ? '—' : Number(v).toFixed(1);
+  const sgn = v => (v >= 0 ? '+' : '') + nf(v) + '%';
+
+  const S = W.weekly_sector;
+  if (!S) { document.getElementById('at-sub').textContent = '数据加载失败'; return; }
+  const theme = S.themes.find(x => x.sector === '汽车') || S.themes[0];
+  const inds = (S.breakdowns && S.breakdowns['汽车']) || [];
+  const ytdMap = {};
+  (S.industries || []).forEach(x => { ytdMap[x.sector] = x.ytd; });
+  const indMap = {};
+  inds.forEach(x => { x.ytd = ytdMap[x.name] != null ? ytdMap[x.name] : 0; indMap[x.name] = x; });
+
+  document.getElementById('at-name').textContent = theme.sector;
+  const gb = document.getElementById('at-grade');
+  gb.textContent = theme.grade + ' · ' + nf(theme.score) + ' 分';
+  gb.style.color = GRADE_C[theme.grade] || MUTED;
+  gb.style.background = (GRADE_C[theme.grade] || MUTED) + '14';
+  document.getElementById('at-kpis').innerHTML = [
+    ['综合评分', nf(theme.score)],
+    ['20 日超额', sgn(theme.rs20)],
+    ['拥挤度分位', nf(theme.crowd_pct) + '%'],
+  ].map(k => '<div class="atlas-kpi"><div class="k">' + k[0] + '</div><div class="v">' + k[1] + '</div></div>').join('');
+
+  const stage = document.getElementById('atlas-stage');
+  const imgBox = document.getElementById('atlas-img-box');
+  const tip = document.getElementById('atlas-tip');
+
+  // 实物锚点（相对图片宽高的比例）与模块淡色标注
+  const PARTS = [
+    { key: 'motor',   label: '电驱总成',   pos: [0.25, 0.805] },
+    { key: 'battery', label: '动力电池',   pos: [0.49, 0.755] },
+    { key: 'lidar',   label: '智驾雷达',   pos: [0.87, 0.450] },
+    { key: 'charger', label: '充换电网络', pos: [0.87, 0.935] },
+  ];
+
+  const PIN_CFG = [
+    { sector: '汽车整车', anchor: [0.47, 0.062],   off: [-120, -24], align: 'right', icon: 'icons/sectors/car.svg' },
+    { sector: '汽车配件', anchor: [0.695, 0.615],  off: [210, -25],  align: 'left',  icon: 'icons/sectors/gear.svg' },
+    { sector: '汽车服务', anchor: [0.865, 0.720],  off: [55, 105],   align: 'left',  icon: 'icons/sectors/media.svg' },
+    { sector: '摩托车',   anchor: [0.105, 0.905],  off: [20, 58],    align: 'right', icon: 'icons/sectors/gear.svg' },
+  ];
+
+  const partEls = [];
+  PARTS.forEach(p => {
+    const el = document.createElement('div');
+    el.className = 'atlas-part';
+    el.textContent = p.label;
+    imgBox.appendChild(el);
+    partEls.push({ el, p });
+  });
+
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'lead-layer');
+  svg.innerHTML = '<defs><marker id="at-arrow" markerWidth="6" markerHeight="5" refX="5.2" refY="2.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0.4 L5.5 2.5 L0 4.6 z" fill="' + LEAD + '"/></marker></defs>';
+
+  function roundedPath(pts, r) {
+    r = r || 4;
+    if (pts.length === 2) return 'M' + pts[0][0] + ' ' + pts[0][1] + ' L' + pts[1][0] + ' ' + pts[1][1];
+    let d = 'M' + pts[0][0] + ' ' + pts[0][1];
+    for (let i = 1; i < pts.length - 1; i++) {
+      const p0 = pts[i-1], p1 = pts[i], p2 = pts[i+1];
+      const d1 = Math.hypot(p1[0]-p0[0], p1[1]-p0[1]), d2 = Math.hypot(p2[0]-p1[0], p2[1]-p1[1]);
+      const rr = Math.min(r, d1/2, d2/2);
+      const ax = p1[0]-(p1[0]-p0[0])/d1*rr, ay = p1[1]-(p1[1]-p0[1])/d1*rr;
+      const bx = p1[0]+(p2[0]-p1[0])/d2*rr, by = p1[1]+(p2[1]-p1[1])/d2*rr;
+      d += ' L' + ax.toFixed(2) + ' ' + ay.toFixed(2) + ' Q' + p1[0] + ' ' + p1[1] + ' ' + bx.toFixed(2) + ' ' + by.toFixed(2);
+    }
+    return d + ' L' + pts[pts.length-1][0] + ' ' + pts[pts.length-1][1];
+  }
+
+  const hotEls = {}, pinEls = {}, pathEls = {};
+  PIN_CFG.forEach(cfg => {
+    const hot = document.createElement('div');
+    hot.className = 'atlas-hot';
+    imgBox.appendChild(hot);
+    hotEls[cfg.sector] = hot;
+
+    const pin = document.createElement('div');
+    pin.className = 'map-pin';
+    const r = indMap[cfg.sector];
+    if (r) {
+      pin.innerHTML = '<img class="flag" src="' + cfg.icon + '" alt="">' +
+        '<span class="idx">' + cfg.sector + '</span>' +
+        '<b class="val ' + (r.ytd >= 0 ? 'up' : 'dn') + '">' + sgn(r.ytd) + '</b>' +
+        '<span class="sc">' + nf(r.score) + '分</span>';
+    }
+    stage.appendChild(pin);
+    pinEls[cfg.sector] = pin;
+
+    const pe = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    pe.setAttribute('fill', 'none');
+    pe.setAttribute('stroke', LEAD);
+    pe.setAttribute('stroke-width', '1.15');
+    pe.setAttribute('marker-end', 'url(#at-arrow)');
+    pe.setAttribute('stroke-linejoin', 'round');
+    svg.appendChild(pe);
+    pathEls[cfg.sector] = pe;
+  });
+  stage.appendChild(svg);
+
+  function layout() {
+    const sr = stage.getBoundingClientRect();
+    const ir = imgBox.getBoundingClientRect();
+    const ox = ir.left - sr.left, oy = ir.top - sr.top;
+    const iw = ir.width, ih = ir.height;
+
+    partEls.forEach(({ el, p }) => {
+      el.style.left = (iw * p.pos[0]) + 'px';
+      el.style.top = (ih * p.pos[1]) + 'px';
+    });
+
+    PIN_CFG.forEach(cfg => {
+      const r = indMap[cfg.sector];
+      if (!r) return;
+      const ax = ox + iw * cfg.anchor[0];
+      const ay = oy + ih * cfg.anchor[1];
+      const hot = hotEls[cfg.sector];
+      hot.style.left = (iw * cfg.anchor[0]) + 'px';
+      hot.style.top = (ih * cfg.anchor[1]) + 'px';
+
+      const pin = pinEls[cfg.sector];
+      const pw = pin.offsetWidth, ph = pin.offsetHeight;
+      const left = cfg.align === 'left';
+      const px = left ? (ax + cfg.off[0]) : (ax + cfg.off[0] - pw);
+      const py = ay + cfg.off[1];
+      pin.style.left = px + 'px';
+      pin.style.top = py + 'px';
+      pin.style.transform = 'none';
+
+      const sx = left ? px + 2 : px + pw - 2;
+      const sy = py + ph / 2;
+      const ex = ax + (left ? -9 : 9);
+      const ey = ay + (sy < ay ? -9 : 9);
+      let pts;
+      if (Math.abs(sy - ay) < 5) {
+        pts = [[sx, sy], [ex, ey]];
+      } else {
+        const midX = left ? Math.min(sx + 26, ax - 18) : Math.max(sx - 26, ax + 18);
+        pts = [[sx, sy], [midX, sy], [midX, ey], [ex, ey]];
+      }
+      pathEls[cfg.sector].setAttribute('d', roundedPath(pts, 4));
+    });
+  }
+
+  function showTip(name, x, y) {
+    const r = indMap[name];
+    if (!r) return;
+    const ld = (r.leaders || []).slice(0, 3).map(p => p.name).join('、');
+    tip.innerHTML = '<b>' + name + '</b> · ' + r.grade + '（' + nf(r.score) + ' 分）<br>' +
+      '今年涨幅 <b style="color:' + (r.ytd >= 0 ? '#FF9F9F' : '#7BE3BE') + '">' + sgn(r.ytd) + '</b>' +
+      ' ｜ 市值占比 ' + nf(r.mv_share) + '%<br>龙头：' + ld;
+    const sr = stage.getBoundingClientRect();
+    tip.style.left = (x - sr.left) + 'px';
+    tip.style.top = (y - sr.top) + 'px';
+    tip.classList.add('on');
+  }
+
+  function setHL(name, on) {
+    if (pinEls[name]) pinEls[name].classList.toggle('hl', on);
+    if (pathEls[name]) pathEls[name].classList.toggle('hl', on);
+    if (hotEls[name]) hotEls[name].classList.toggle('hl', on);
+    const card = document.querySelector('[data-card="' + name + '"]');
+    if (card) card.classList.toggle('hl', on);
+    if (!on) tip.classList.remove('on');
+  }
+
+  PIN_CFG.forEach(cfg => {
+    const pin = pinEls[cfg.sector], hot = hotEls[cfg.sector];
+    const enter = () => {
+      const pr = pin.getBoundingClientRect();
+      showTip(cfg.sector, pr.left + pr.width / 2, pr.top - 6);
+      setHL(cfg.sector, true);
+    };
+    pin.addEventListener('mouseenter', enter);
+    pin.addEventListener('mouseleave', () => setHL(cfg.sector, false));
+    hot.addEventListener('mouseenter', enter);
+    hot.addEventListener('mouseleave', () => setHL(cfg.sector, false));
+  });
+
+  document.getElementById('atlas-cards').innerHTML = inds.map(r =>
+    '<div class="atlas-card" data-card="' + r.name + '">' +
+      '<div class="nm"><span>' + r.name + '</span><span class="sc">' + nf(r.score) + ' 分 · ' + r.grade + '</span></div>' +
+      '<div class="bar"><i style="width:' + Math.max(4, r.score) + '%;background:' + (GRADE_C[r.grade] || '#D23B3B') + '"></i></div>' +
+      '<div class="ld">市值占比 ' + nf(r.mv_share) + '%（' + r.n + ' 家）· 今年涨幅 ' + sgn(r.ytd || 0) + '<br>' +
+      (r.leaders || []).map(p => p.name).join(' · ') + '</div></div>').join('');
+  document.querySelectorAll('.atlas-card').forEach(el => {
+    el.addEventListener('mouseenter', () => {
+      const nm = el.dataset.card;
+      const pr = pinEls[nm].getBoundingClientRect();
+      showTip(nm, pr.left + pr.width / 2, pr.top - 6);
+      setHL(nm, true);
+    });
+    el.addEventListener('mouseleave', () => setHL(el.dataset.card, false));
+  });
+
+  if (document.getElementById('atlas-img').complete) layout();
+  else document.getElementById('atlas-img').addEventListener('load', layout);
+  window.addEventListener('resize', layout);
+})();
+</script>
+</body>
+</html>

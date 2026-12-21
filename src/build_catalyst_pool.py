@@ -113,15 +113,16 @@ def main():
     heat7, heat30, cnt7, pos7, neg7, top_ev = theme_catalyst_stats(cats, asof)
 
     pool = []
-    for rank, (theme, sc) in enumerate(sig.head(8).items(), 1):
-        c7 = round(float(heat7[theme]), 2)
+    valid_sig = [(t, s) for t, s in sig.items() if t in THEMES]
+    for rank, (theme, sc) in enumerate(valid_sig[:8], 1):
+        c7 = round(float(heat7.get(theme, 0.0)), 2)
         st_txt, st_cls = classify(sc, rs20.get(theme, 0), c7, crowd_pct.get(theme, 0.5))
         pool.append(dict(
             rank=rank, theme=theme, score=round(float(sc), 1),
             rs120=round(float(rs120.get(theme, 0)), 1), rs20=round(float(rs20.get(theme, 0)), 1),
             crowd_pct=round(float(crowd_pct.get(theme, 0)) * 100, 0),
-            cat_heat_7d=c7, cat_heat_30d=round(float(heat30[theme]), 2),
-            events_7d=int(cnt7[theme]), pos_7d=int(pos7[theme]), neg_7d=int(neg7[theme]),
+            cat_heat_7d=c7, cat_heat_30d=round(float(heat30.get(theme, 0.0)), 2),
+            events_7d=int(cnt7.get(theme, 0)), pos_7d=int(pos7.get(theme, 0)), neg_7d=int(neg7.get(theme, 0)),
             status=st_txt, status_cls=st_cls, top_events=top_ev[theme],
         ))
 
@@ -148,10 +149,10 @@ def main():
 
     top5_names = {p["theme"] for p in pool[:5]}
     outside_watch = []
-    for rank, (theme, sc) in enumerate(sig.items(), 1):
-        if theme in top5_names or abs(heat7[theme]) < 1.0:
+    for rank, (theme, sc) in enumerate(valid_sig, 1):
+        if theme in top5_names or abs(heat7.get(theme, 0.0)) < 1.0:
             continue
-        c7 = round(float(heat7[theme]), 2)
+        c7 = round(float(heat7.get(theme, 0.0)), 2)
         st_txt, st_cls = classify(sc, rs20.get(theme, 0), c7, crowd_pct.get(theme, 0.5))
         outside_watch.append(dict(rank=rank, theme=theme, score=round(float(sc), 1),
                                   rs120=round(float(rs120.get(theme, 0)), 1),

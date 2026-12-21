@@ -73,9 +73,9 @@ def target_weights(codes):
     S = load_js("sixdim.js", "sixdim")
     cash_code = codes["短融ETF"]
     i300 = next(x for x in S["indices"] if x["key"] == "沪深300")
-    # 分级闸门（与 build_alloc 一致）：≥0 满仓权益；-0.5~0 减半；<-0.5 清零，清出的部分换短融
+    # 硬闸门（与 build_alloc 一致）：≥0 满仓权益；<0 清零，清出的部分换短融
     f300 = i300["scores"]["fast"] or 0
-    gpos = 1.0 if f300 >= 0 else (0.5 if f300 >= -0.5 else 0.0)
+    gpos = 1.0 if f300 >= 0 else 0.0
     picks = [r["name"] for r in A["ranking"] if r["pick"]]
     tw = {}
     for p in picks:
@@ -192,7 +192,6 @@ def main():
             v = sh * float(px[c]["close"].asof(last_d))
             pos_view.append(dict(name=code2name.get(c, c), code=c, w=round(v / tot * 100, 1),
                                  val=round(v)))
-    etf_leg_txt = "、".join("%s %s" % (k, v) for k, v in codes.items() if k != "短融ETF")
     out = dict(
         inception=st["inception"], cash=round(st["cash"]), nav=cur_nav,
         nav_history=nav[-520:], positions=pos_view, pending=st.get("pending"),
@@ -200,10 +199,7 @@ def main():
         picks=picks, init_cap=INIT_CAP,
         method="实盘模拟：每周五收盘评分（与策略页同口径），下周一开盘价成交，双边万五已扣。"
                "按整数份额下单（不允许碎股），不足 1 份的余款留在现金并按短融ETF(%s)日收益计息。"
-               "可交易标的：%s。"
-               "ETF 选择遵循规模适中、综合费率最低、跟踪误差较低、溢价率最低（src/select_etf.py）。"
-               "闸门分级：沪深300 周度评分 ≥0 满仓权益、−0.5~0 减半、<−0.5 清零（清出部分换短融）。"
-               "虚拟本金 100 万，净值按收盘价逐日估值。" % (cash_code, etf_leg_txt),
+               "虚拟本金 100 万，净值按收盘价逐日估值。" % cash_code,
     )
     js = "window.WAW = window.WAW || {};\nwindow.WAW.paper=%s;" % json.dumps(out, ensure_ascii=False, separators=(",", ":"))
     open(OUT, "w", encoding="utf-8").write(js)

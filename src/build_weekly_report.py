@@ -280,9 +280,9 @@ def main():
 
     asset_rows = "".join(
         "<tr><td class='l'>%s</td><td class='l muted'>%s</td><td>%.1f</td>"
-        "<td class='%s'>%+.1f%%</td><td class='%s'>%s</td><td class='muted'>%s</td></tr>" % (
+        "<td class='%s'>%+.1f%%</td><td class='%s'>%s</td></tr>" % (
             a["name"], a["grp"], a["last"], td_cls(a["wk"]), a["wk"],
-            td_cls(a["ytd"]), ("%+.1f%%" % a["ytd"]) if a["ytd"] is not None else "—", a["asof"])
+            td_cls(a["ytd"]), ("%+.1f%%" % a["ytd"]) if a["ytd"] is not None else "—")
         for a in assets)
     bullet_html = "".join("<li>%s</li>" % b for b in bullets[:6])
     phase_tbl = "".join(
@@ -409,15 +409,15 @@ TEMPLATE = """<!DOCTYPE html>
 <body>
   <div class="kicker">WHERE ARE WE? · WEEKLY</div>
   <h1>每周观察</h1>
-  <div class="sub">数据截至 __ASOF__（周五收盘）· 生成于 __GEN__</div>
+  <div class="sub">Where are we? · 每周量化观察</div>
 
   <h2>一、本周全球市场回顾</h2>
   <div class="h2sub">主要股指 / 商品 / 债券 / 加密 · 按本周涨跌排序</div>
   <div id="c-assets" class="chart" style="height:460px"></div>
   <ul class="bullets">__BULLETS__</ul>
-  <table><tr><th class="l">资产</th><th class="l">类别</th><th>最新</th><th>本周</th><th>年初至今</th><th class="l">截至</th></tr>
+  <table><tr><th class="l">资产</th><th class="l">类别</th><th>最新</th><th>本周</th><th>年初至今</th></tr>
   __ASSET_ROWS__</table>
-  <div class="note">海外指数与布伦特为公开行情（部分截至日早于周五，见"截至"列）；商品与海外敞口同时给出场内 ETF 口径，以便与组合对照。</div>
+  <div class="note">海外指数与商品同时给出场内 ETF 口径，以便与组合对照。</div>
 
   <h2>二、当前定位</h2>
   <div class="h2sub">本周阶段变动：__STAGE_TXT__</div>

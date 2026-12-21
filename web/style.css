@@ -209,8 +209,13 @@ button { font-family: inherit; }
   font-size: 12.5px; font-weight: 700; color: var(--ink);
   transition: border-color .15s, box-shadow .15s;
 }
-.map-pin:hover { border-color: #2F6BFF; box-shadow: 0 10px 24px rgba(47, 107, 255, .18); }
-.map-pin:hover .flag { box-shadow: 0 0 0 1px rgba(47, 107, 255, .40); }
+.map-pin:hover, .map-pin.hl {
+  border-color: #2F6BFF; background: #F5F9FF;
+  box-shadow: 0 8px 22px rgba(47, 107, 255, .20); z-index: 6;
+}
+.map-pin:hover .flag, .map-pin.hl .flag { box-shadow: 0 0 0 1.5px rgba(47, 107, 255, .45); }
+.map-pin:hover .idx, .map-pin.hl .idx { color: #1D4ED8; font-weight: 600; }
+.lead-layer path.hl { stroke: #2F6BFF !important; stroke-width: 1.9 !important; stroke-dasharray: none !important; }
 .map-tip {
   position: absolute; z-index: 9; pointer-events: none; opacity: 0;
   transform: translate(-50%, -100%);

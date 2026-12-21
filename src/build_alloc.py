@@ -5,7 +5,7 @@
 - 用 4 个低相关、可 ETF 交易的风格指数（红利低波 / 创成长 / 创业板指 / 中证1000）替代高重叠的 7 宽基；
 - 截面三因子等权 z 分：52 周相对强度（动量）+ 13 周低波 + 距 3 年高点（位置），不套用宽基 PE 分位；
 - 组合：前 2 名各半仓，跌出前 4 才换仓；信号滞后 1 周，双边万五成本；
-- L1 闸门：沪深300 周度评分 ≥0 满仓权益、-0.5~0 减半、<-0.5 清零（清出部分换短融ETF）；
+- L1 闸门：沪深300 周度评分 ≥0 满仓权益、<0 清零（清出部分换短融ETF）；
 - QDII 风控：纳指ETF 近 20 日平均溢价率 > 12% 时暂停买入/调入，切换至下一名资产（避免额度溢价均值回归损耗）。
 
 输出 web/alloc.js：asof, ranking[], picks, backtest{...}, rank_ic, qdii
@@ -250,9 +250,8 @@ def main():
     contrib = None
     if os.path.exists(gate_path):
         gate = pd.read_parquet(gate_path)["fast"].reindex(wd)
-        # 分级闸门：评分≥0 满仓权益；-0.5~0 减半；<-0.5 清零（比硬清零少误伤，回测 15.5%/夏普 1.42）
-        gpos = pd.Series(np.where(gate >= 0, 1.0, np.where(gate >= -0.5, 0.5, 0.0)),
-                         index=gate.index).shift(1)
+        # 硬闸门：评分≥0 满仓权益；<0 清零换短融（近10年回测 年化17.2%/夏普1.63/回撤-8.2%）
+        gpos = (gate >= 0).astype(float).shift(1)
         cash_ret = (1 + load_etf_ret(etf, extra_etf, CASH_CODE, "511360.SH").fillna(0)).cumprod() \
             .resample("W-FRI").last().reindex(wd).ffill().pct_change().fillna(0)
         alt_cols = [c for c in UNIVERSE if c not in EQ]
@@ -419,7 +418,7 @@ def main():
             yearly=yearly),
         method=("%d 资产（红利低波 + 创成长 + 创业板指 + 中证1000 + 黄金 + 10年国债 + 纳指 + 白银）·" % len(UNIVERSE)
                 + "52 周相对强度 + 距 3 年高点 + 13 周低波 · 前 2 名 各半仓 · 跌出前 4 才换仓 · "
-                + "沪深300 评分 ≥0 满仓权益、−0.5~0 减半、<−0.5 清零（清出部分换短融）· "
+                + "沪深300 评分 ≥0 满仓权益、<0 清零（清出部分换短融）· "
                 + "纳指 20 日平均溢价 >12%% 暂停买入（本期溢价 %+.2f%%，%s）· 双边万五已扣。" % (
                     float(prem20.iloc[-1]) * 100, "已触发过滤" if bool(qdii_blocked.iloc[-1]) else "未触发")),
     )

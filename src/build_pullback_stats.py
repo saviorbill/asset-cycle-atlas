@@ -185,7 +185,7 @@ def main():
         'proxy': '中证500',
         'min_stocks': MIN_STOCKS,
         'method': {
-            'industry': '本地110个细分行业，个股等权，样本少于5只不排名',
+            'industry': '110个细分行业，个股等权，样本少于5只不排名',
             'stock': '沪深A股复权价，剔除ST/退市名称与窗口内上市新股',
             'window': '牛市回调=中证500收盘回撤≥10%；熊市反弹=中证500收盘反弹≥10%，无则回退创业板指',
         },
@@ -195,7 +195,7 @@ def main():
     for cy in CYCLES:
         item = {'name': cy['name'], 'bull': {}, 'bear': {}}
         if not cy['available']:
-            reason = '本地全市场日线自 2016 年起，该轮无行业/个股日频数据；需 Tushare 全历史日线与历史行业成员'
+            reason = '全市场日线自 2016 年起覆盖，该轮暂无行业/个股日频数据'
             item['unavailable'] = reason
             item['bull']['unavailable'] = reason
             item['bear']['unavailable'] = reason
@@ -221,7 +221,7 @@ def main():
                 'episodes': [episode_rows(wide, basic, e, l_inds, l_codes, w_inds, w_codes, kind) for e in (eps or [])],
             }
         if cy['id'] == 'c24now':
-            item['bear']['note'] = ('本地个股/行业数据截至 %s，熊市全段排名按该日截止' % LOCAL_END)
+            item['bear']['note'] = '个股/行业数据按该日截止统计'
         out['cycles'][cy['id']] = item
         print(cy['id'], 'bull eps', len(item['bull']['episodes']), 'bear eps', len(item['bear']['episodes']), flush=True)
 

@@ -284,6 +284,15 @@ def build_panel():
         out[c] = pd.to_numeric(df[c], errors="coerce") if c in df.columns else np.nan
     out = out.sort_values(["ticker", "date"], ignore_index=True)[PANEL_COLS]
 
+    # 合并已退市/未入指股票历史面板（fetch_delisted_stocks.py 生成），避免幸存者偏差在每日重建时复发
+    delisted_fp = os.path.join(APP_DATA, "cache", "delisted_panel.parquet")
+    if os.path.exists(delisted_fp):
+        dlt = pd.read_parquet(delisted_fp, columns=PANEL_COLS)
+        out = (pd.concat([out, dlt], ignore_index=True)
+               .drop_duplicates(["ticker", "date"], keep="first")
+               .sort_values(["ticker", "date"], ignore_index=True))
+        print("已合并退市股面板：%d 行，面板总股票数 %d" % (len(dlt), out["ticker"].nunique()), flush=True)
+
     bak = _backup_rotating(PANEL)
     if bak:
         print("备份面板（仅留最新1份）->", os.path.basename(bak), flush=True)

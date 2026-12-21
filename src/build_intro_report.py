@@ -136,7 +136,7 @@ def main():
     out.append(src("A 股当前定位页：阶段判定、指标历史分位、历史相似走势对比"))
     out.append(para("支撑这些页面的是一套研究流水线，几个数字可以说明它的分量："))
     out.append(para("· <strong>51 年跨资产数据库</strong>：黄金、白银现货自 1975 年起，A 股全市场 5000 余只个股自 2005 年起，"
-                    "覆盖三轮完整的牛熊周期；框架设计交叉参考了 10 份头部券商金工研报的定价体系。"))
+                    "覆盖三轮完整的牛熊周期，形成系统化的多资产定价与交叉验证体系。"))
     out.append(para("· <strong>每周全量重算</strong>：每周末收盘后，60 余项候选因子逐一重算对未来收益的预测力（IC），"
                     "通过样本外检验的才能进入评分体系——%s。" % emph("没有通过历史检验的指标，不配参与打分")))
     out.append(para("· <strong>机器学习负责「提出假设」</strong>：系统用在线学习动态评估每个指标在不同市场状态下的有效性"
@@ -165,7 +165,7 @@ def main():
     out.append(hr())
     out.append(box("<strong style='color:%s;'>风险提示：</strong>市场有风险，投资需谨慎。网站所示回测与模拟结果基于历史数据，"
                    "不构成任何投资建议，历史规律不代表未来表现。" % NAVY))
-    out.append(src("数据来源：公开行情数据，Where are we? 整理。数据截至 %s。" % asof))
+    out.append(src("Where are we? 量化研究整理。"))
 
     page = ("<!DOCTYPE html><html lang='zh-CN'><head><meta charset='UTF-8'>"
             "<title>网站介绍 · Where are we?</title></head>"

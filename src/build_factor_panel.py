@@ -53,7 +53,7 @@ FACTOR_META = {
     # —— 市场级 · 政策/估值/海外 ——
     "pol_f":          dict(cn="政策事件脉冲（8 周半衰）", src="policy_events.csv", lag="T0", prior="+"),
     "pe300_pct":      dict(cn="沪深300 PE 3 年滚动分位", src="index_val.csv", lag="T+1", prior="-"),
-    "glb_f":          dict(cn="全球风险因子（美债/美元/VIX/Baa 信用利差）", src="FRED（公开接口）", lag="T+1", prior="-"),
+    "glb_f":          dict(cn="全球风险因子（美债/美元/VIX/Baa 信用利差）", src="公开宏观数据", lag="T+1", prior="-"),
     # —— 市场级 · 状态温度计（不用于预测，只做状态判定）——
     "mom13_300":      dict(cn="沪深300 13 周动量", src="index_daily", lag="T0", prior="state"),
     "vol13_300":      dict(cn="沪深300 13 周波动", src="index_daily", lag="T0", prior="state"),

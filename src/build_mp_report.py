@@ -117,7 +117,8 @@ var q = new URLSearchParams(location.search).get('c');
     picks = [r["name"] for r in A["ranking"] if r["pick"]]
     ALTS = ["黄金ETF", "国债ETF", "纳指ETF"]
     g = A["backtest"]["stats"]["gated"]
-    asof = re.search(r"数据截至 (\S+)（", html).group(1)
+    asof = json.loads(re.search(r"window\.WAW\.home=(\{.*\});",
+                      open(os.path.join(WEB, "home.js"), encoding="utf-8").read(), re.S).group(1))["asof"]
 
     # ---------- 内联组件（复刻研报样式） ----------
     def h2(t, first=False):
@@ -170,8 +171,8 @@ var q = new URLSearchParams(location.search).get('c');
                "WHERE ARE WE? · WEEKLY</section>" % (BLUE, FF))
     out.append("<section style='margin:6px 0 2px;font-size:16px;font-weight:700;color:%s;letter-spacing:-.02em;%s'>"
                "每周观察</section>" % (INK, FF))
-    out.append("<section style='margin:0 0 20px;font-size:12px;color:%s;%s'>数据截至 %s（周五收盘）</section>"
-               % (MUTED, FF, asof))
+    out.append("<section style='margin:0 0 20px;font-size:12px;color:%s;%s'>Where are we? · 每周量化观察</section>"
+               % (MUTED, FF))
 
     # 一（只保留股指与商品；债券类不展示）
     D["assets"] = [a for a in D["assets"] if a["grp"] != "债券"]
@@ -200,7 +201,7 @@ var q = new URLSearchParams(location.search).get('c');
             ("：" + t) if t else "")))
     out.append(h3("年初至今收益对比"))
     out.append(img("ytd", 470))
-    out.append(note("海外指数与布伦特为公开行情，部分截至日早于周五。"))
+    out.append(note("海外指数与商品同时给出场内 ETF 口径，以便与组合对照。"))
 
     # 二
     out.append(h2("二、当前定位"))
