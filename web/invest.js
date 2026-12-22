@@ -14,7 +14,7 @@
     return e;
   }
   const FONT = '"Helvetica Neue",Arial,"PingFang SC","Microsoft YaHei",sans-serif';
-  const VB_W = 1440, VB_H = 620;
+  const VB_W = 1440, VB_H = 540;
 
   /* ---------- 四步：数据 → 信号 → 组合风控 → 信号提醒 ---------- */
   const COLS = [
@@ -34,20 +34,20 @@
   const hDecor = $id('inv-hdr');
   const colAnimEls = [];
   COLS.forEach((c) => {
-    const num = el('text', { x: c.x, y: 76, class: 'if-num' }, hDecor);
+    const num = el('text', { x: c.x, y: 62, class: 'if-num' }, hDecor);
     num.textContent = c.num;
-    const title = el('text', { x: c.x, y: 116, class: 'if-title' }, hDecor);
+    const title = el('text', { x: c.x, y: 96, class: 'if-title' }, hDecor);
     title.textContent = c.title;
-    const sub = el('text', { x: c.x, y: 140, class: 'if-sub' }, hDecor);
+    const sub = el('text', { x: c.x, y: 117, class: 'if-sub' }, hDecor);
     sub.textContent = c.sub;
-    const ul = el('line', { x1: c.x, y1: 152, x2: c.x + 120, y2: 152, stroke: '#1d4ed8', 'stroke-width': '3', opacity: '0' }, hDecor);
+    const ul = el('line', { x1: c.x, y1: 134, x2: c.x + 100, y2: 134, stroke: '#1d4ed8', 'stroke-width': '3', opacity: '0' }, hDecor);
     colAnimEls.push({ ul, c });
   });
 
   /* ---------- 图标（正交线条 + 蓝色方块） ---------- */
   const iconsG = $id('inv-icons');
-  function drawIcon(i, ox, oy) {
-    const g = el('g', { transform: `translate(${ox},${oy})`, fill: 'none', stroke: '#0f172a', 'stroke-width': '1.6', 'stroke-linecap': 'square' }, iconsG);
+  function drawIcon(i, ox, oy, sc) {
+    const g = el('g', { transform: `translate(${ox},${oy}) scale(${sc == null ? 1 : sc})`, fill: 'none', stroke: '#0f172a', 'stroke-width': '1.6', 'stroke-linecap': 'square' }, iconsG);
     const rect = (x, y, w, h) => el('rect', { x, y, width: w, height: h }, g);
     const line = (x1, y1, x2, y2) => el('line', { x1, y1, x2, y2 }, g);
     const path = d => el('path', { d }, g);
@@ -98,12 +98,12 @@
       line(61, 26, 70, 26); dot(72, 26);
     }
   }
-  COLS.forEach((c, i) => drawIcon(i, c.x + 160, 24));
+  COLS.forEach((c, i) => drawIcon(i, c.x + 165, 16, 0.82));
 
   /* ---------- 光纤束（32 条，沙漏形，互不交叉） ---------- */
   const N_LINES = 32;
-  const Y_TOP = 196, Y_BOT = 560, Y_MID = (Y_TOP + Y_BOT) / 2;
-  const WAIST_SPAN = 104;
+  const Y_TOP = 168, Y_BOT = 470, Y_MID = (Y_TOP + Y_BOT) / 2;
+  const WAIST_SPAN = 84;
   const bundleBaseG = $id('inv-bundleBase'), bundlePulseG = $id('inv-bundlePulse');
   const bundles = [];
 
