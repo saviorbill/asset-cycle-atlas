@@ -672,6 +672,64 @@
     const all = list.map(mk);
     const primary = all.filter((m, i) => list[i].primary);
     const others = all.filter((m, i) => !list[i].primary);
+
+    // ---- 开市状态：按各市场当地时间的常规交易时段 ----
+    const OPEN_SESS = {
+      cn300: ['Asia/Shanghai', [[570, 690], [780, 900]]],
+      hk: ['Asia/Hong_Kong', [[570, 720], [780, 960]]],
+      jp: ['Asia/Tokyo', [[540, 690], [750, 930]]],
+      kr: ['Asia/Seoul', [[540, 930]]],
+      in: ['Asia/Kolkata', [[555, 930]]],
+      de: ['Europe/Berlin', [[540, 1050]]],
+      fr: ['Europe/Paris', [[540, 1050]]],
+      uk: ['Europe/London', [[480, 990]]],
+      tw: ['Asia/Taipei', [[540, 810]]],
+      sg: ['Asia/Singapore', [[540, 1020]]],
+      ca: ['America/Toronto', [[570, 960]]],
+      br: ['America/Sao_Paulo', [[600, 1020]]],
+      au: ['Australia/Sydney', [[600, 960]]],
+      us: ['America/New_York', [[570, 960]]],
+    };
+    const _nowD = new Date();
+    const _tzFmt = {};
+    const _isOpen = {};
+    list.forEach(x => {
+      const cfg = OPEN_SESS[x.key];
+      if (!cfg) return;
+      try {
+        if (!_tzFmt[cfg[0]]) _tzFmt[cfg[0]] = new Intl.DateTimeFormat('en-US', { timeZone: cfg[0], weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
+        const o = {};
+        _tzFmt[cfg[0]].formatToParts(_nowD).forEach(pt => { o[pt.type] = pt.value; });
+        const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(o.weekday);
+        const mins = (parseInt(o.hour, 10) % 24) * 60 + parseInt(o.minute, 10);
+        _isOpen[x.key] = wd >= 1 && wd <= 5 && cfg[1].some(r => mins >= r[0] && mins < r[1]);
+      } catch (err) { _isOpen[x.key] = false; }
+    });
+    all.forEach(m => { m.open = !!_isOpen[m.key]; });
+    list.forEach(x => { x.open = !!_isOpen[x.key]; });
+    const openList = all.filter(m => m.open);
+
+    // ---- 相关性（近 5 年均值）→ 悬停联动 ----
+    const corrW = window.WAW && window.WAW.corr;
+    const CORR_KEY = { us: '标普500', ca: '加拿大TSX', de: '德国DAX', fr: '法国CAC40', uk: '英国富时100', jp: '日经225', kr: '韩国综合', in: '印度SENSEX', hk: '恒生指数', cn300: '沪深300', au: '澳洲ASX200', br: '巴西IBOV' };
+    function worldCorrTop(key, cn) {
+      if (!corrW || !corrW.assets) return [];
+      const i = corrW.assets.indexOf(CORR_KEY[key]);
+      if (i < 0) return [];
+      const yrs = (corrW.years || []).slice(-5);
+      const rows = [];
+      Object.keys(CORR_KEY).forEach(k => {
+        if (k === key) return;
+        const j = corrW.assets.indexOf(CORR_KEY[k]);
+        if (j < 0) return;
+        let sum = 0, cnt = 0;
+        yrs.forEach(y => { const mm = corrW.mat[y]; const v = mm && mm[i] ? mm[i][j] : null; if (v != null) { sum += v; cnt++; } });
+        if (cnt) rows.push({ key: k, c: sum / cnt });
+      });
+      rows.sort((a, b) => b.c - a.c);
+      return rows.filter(r => r.c > 0).slice(0, cn || 3);
+    }
+
     pinHL = {};
     others.forEach((m, i) => { if (m.key) pinHL[m.key] = { s: 'others', i }; });
     primary.forEach((m, i) => { if (m.key) pinHL[m.key] = { s: 'primary', i }; });
@@ -698,11 +756,13 @@
               '</b> ' + (m.unit || '') + '<br>今年涨跌 <b style="color:' +
               (m.ytd >= 0 ? UP : DOWN) + '">' + fmtSigned(m.ytd, 1, '%') + '</b>';
           }
-          if (m.key !== 'cn300') return '';   // 股指点不标注（中国点除外）
+          if (!m.key) return '';
           return '<b>' + m.name + '</b><br>' +
             '当前点位 <b>' + fmt(m.last, m.last >= 10000 ? 0 : 1) + '</b><br>' +
             '今年涨跌 <b style="color:' + (m.ytd >= 0 ? UP : DOWN) + '">' +
-            fmtSigned(m.ytd, 1, '%') + '</b>';
+            fmtSigned(m.ytd, 1, '%') + '</b>' +
+            (m.open ? '　<span style="color:#2F6BFF;font-weight:600">● 交易中</span>'
+                    : '　<span style="color:#8A97A8">○ 休市</span>');
         }
       },
       // 经纬范围留出两侧空白（±230 / -72..94），点阵图整体缩小，标签可放到海面空白处
@@ -792,9 +852,15 @@
           emphasis: { scale: 1.5 },
         },
         {
-          type: 'effectScatter', data: primary, z: 5,
+          type: 'effectScatter', data: openList, z: 5,
           symbolSize: 11, rippleEffect: { scale: 2.6, brushType: 'stroke', period: 3.2 },
           itemStyle: { color: '#2F6BFF' }, label: { show: false }, silent: true
+        },
+        {
+          type: 'lines', id: 'world-links', coordinateSystem: 'cartesian2d', z: 9, silent: true,
+          lineStyle: { color: '#2F6BFF', width: 1.2, opacity: .6, curveness: 0.16 },
+          effect: { show: true, period: 2.8, trailLength: 0.3, symbol: 'circle', symbolSize: 3.2, color: '#2F6BFF' },
+          data: []
         }
       ]
     });
@@ -807,12 +873,29 @@
       else if (m.key === 'btc' || m.key === 'cmd:btc') location.hash = '#btc';
       else if (m.key === 'brent' || m.key === 'cmd:brent') location.hash = '#oil';
     });
+    let linkKeys = [];
+    function setWorldLinks(key) {
+      linkKeys.forEach(k => { if (pinEls[k]) pinEls[k].classList.remove('hl'); });
+      linkKeys = [];
+      if (!key || !pinEls[key]) { c.setOption({ series: [{ id: 'world-links', data: [] }] }); return; }
+      const top = worldCorrTop(key, 3);
+      const byKey = {};
+      list.forEach(x => { byKey[x.key] = x; });
+      const a = byKey[key];
+      if (!top.length || !a) { c.setOption({ series: [{ id: 'world-links', data: [] }] }); return; }
+      c.setOption({ series: [{ id: 'world-links', data: top.map(t => ({ coords: [[a.lon, a.lat], [byKey[t.key].lon, byKey[t.key].lat]] })) }] });
+      linkKeys = top.map(t => t.key);
+      linkKeys.forEach(k => { if (pinEls[k]) pinEls[k].classList.add('hl'); });
+    }
+    worldLinkHandler = setWorldLinks;
+
     c.off('mouseover');
     c.on('mouseover', p => {
       if (!p.data || !p.data.key || !pinEls[p.data.key]) return;
       pinEls[p.data.key].classList.add('hl');
       if (pinPaths[p.data.key]) pinPaths[p.data.key].classList.add('hl');
       c.dispatchAction({ type: 'highlight', seriesName: p.seriesName, dataIndex: p.dataIndex });
+      setWorldLinks(p.data.key);
     });
     c.off('mouseout');
     c.on('mouseout', p => {
@@ -820,6 +903,7 @@
       pinEls[p.data.key].classList.remove('hl');
       if (pinPaths[p.data.key]) pinPaths[p.data.key].classList.remove('hl');
       c.dispatchAction({ type: 'downplay', seriesName: p.seriesName, dataIndex: p.dataIndex });
+      setWorldLinks(null);
     });
 
     renderPins(c);
@@ -884,7 +968,9 @@
         '<br>' + g.name + ' ' + fmt(g.last, g.last >= 10000 ? 0 : 1) + ' · ' + v(g.ytd)).join('');
     }
     return '<b>' + w.name + '</b><br>当前点位 ' + fmt(w.last, w.last >= 10000 ? 0 : 1) +
-      '<br>今年涨跌 ' + v(w.ytd);
+      '<br>今年涨跌 ' + v(w.ytd) +
+      (w.open === true ? '　<span style="color:#2F6BFF;font-weight:600">● 交易中</span>'
+                       : (w.open === false ? '　<span style="color:#8A97A8">○ 休市</span>' : ''));
   }
 
   function showTip(host, pin, w) {
@@ -907,6 +993,7 @@
   }
 
   let pinHL = {};   // 首页地图：标签 ↔ 数据点联动（key → series/dataIndex）
+  let worldLinkHandler = null;   // 首页世界地图：悬停联动相关市场（renderWorldMap 里挂上）
   const pinEls = {}, pinPaths = {};
 
   function pinEl(w, cfg, ap, host) {
@@ -926,11 +1013,13 @@
       showTip(host, pin, w);
       if (cfg.key && pinPaths[cfg.key]) pinPaths[cfg.key].classList.add('hl');
       if (hl && cmap) cmap.dispatchAction({ type: 'highlight', seriesName: hl.s, dataIndex: hl.i });
+      if (worldLinkHandler && cfg.key) worldLinkHandler(cfg.key);
     });
     pin.addEventListener('mouseleave', () => {
       hideTip(host);
       if (cfg.key && pinPaths[cfg.key]) pinPaths[cfg.key].classList.remove('hl');
       if (hl && cmap) cmap.dispatchAction({ type: 'downplay', seriesName: hl.s, dataIndex: hl.i });
+      if (worldLinkHandler && cfg.key) worldLinkHandler(null);
     });
     if (cfg.href && !OFFLINE_ROUTES[cfg.href]) {
       pin.style.cursor = 'pointer';
@@ -1054,6 +1143,7 @@
       '今年涨幅 <b style="color:' + (r.ytd >= 0 ? '#FF9F9F' : '#7BE3BE') + '">' + fmtSigned(r.ytd, 1, '%') + '</b>';
   }
 
+  let cnOutlineAnimated = false;
   function renderChinaMap() {
     const el = $('#cn-map');
     if (!el || !chinaDots) return;
@@ -1082,10 +1172,11 @@
       const r = rows.find(x => x.sector === cfg.sector);
       if (!r) return;
       anchors.push({
-        name: r.sector, value: albersChina(cfg.lon, cfg.lat),
+        name: r.sector, value: albersChina(cfg.lon, cfg.lat), grade: r.grade,
         itemStyle: { color: CN_GRADE_COLOR[r.grade] || '#7A8799', borderColor: '#FFFFFF', borderWidth: 1.6 },
       });
     });
+    const strongAnchors = anchors.filter(a => a.grade === '重点配置');
 
     c.setOption({
       animation: false,
@@ -1105,14 +1196,34 @@
           large: true, largeThreshold: 500, progressive: 0, itemStyle: { color: '#A9B7C9' } },
         { type: 'scatter', data: tiers[3], symbolSize: 3.2, silent: true, z: 2,
           large: true, largeThreshold: 500, progressive: 0, itemStyle: { color: '#7B8DA5' } },
-        { type: 'lines', silent: true, z: 3, polyline: true,
+        { type: 'lines', id: 'cn-outline', silent: true, z: 3, polyline: true,
           lineStyle: { color: 'rgba(92,109,134,.30)', width: 0.8 }, data: olLines },
         { type: 'lines', silent: true, z: 3, polyline: false,
           lineStyle: { color: '#9AA7B8', width: 1, type: 'dashed' }, data: d.jd.map(seg => ({ coords: seg })) },
         { type: 'scatter', name: 'cn-sectors', data: anchors, symbolSize: 9, z: 6,
           emphasis: { scale: 1.5 } },
+        { type: 'effectScatter', name: 'cn-sectors-ripple', data: strongAnchors, z: 6,
+          symbolSize: 10, rippleEffect: { scale: 2.4, brushType: 'stroke', period: 3.2 },
+          silent: true, label: { show: false } },
       ],
     }, { notMerge: true });
+
+    // 省界描线入场（只在第一次绘制时播放）
+    if (!cnOutlineAnimated) {
+      cnOutlineAnimated = true;
+      if (!reduceMotion) {
+        const rings = olLines.map(o => o.coords);
+        const t0 = performance.now();
+        const dur = 900;
+        const stepOutline = (now) => {
+          const pr = Math.min(1, (now - t0) / dur);
+          const data = rings.map(rc => ({ coords: rc.slice(0, Math.max(2, Math.floor(rc.length * pr))) }));
+          c.setOption({ series: [{ id: 'cn-outline', data: data }] });
+          if (pr < 1) requestAnimationFrame(stepOutline);
+        };
+        requestAnimationFrame(stepOutline);
+      }
+    }
     c.off('click');
     c.on('click', p => { if (p.seriesName === 'cn-sectors' && p.name) wksGoSector(p.name); });
     c.off('mouseover');

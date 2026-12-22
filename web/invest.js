@@ -18,14 +18,16 @@
 
   /* ---------- 四步：数据 → 信号 → 组合风控 → 信号提醒 ---------- */
   const COLS = [
-    { x: 34, busX: 177, num: '01', title: '多源数据接入',
-      sub: '全A面板 · 行业主题 · 商品期货 · 期权 · 宏观' },
-    { x: 394, busX: 537, num: '02', title: 'AI 信号挖掘',
-      sub: '六维状态打分 · 主题动量 · 三通道投票 · 波动率' },
-    { x: 754, busX: 897, num: '03', title: '组合与风控优化',
-      sub: '目标波动 · 板块预算 · 总敞口 · 单品种风险' },
-    { x: 1114, busX: 1257, num: '04', title: '信号提醒',
-      sub: '每日信号 · 调仓提示 · 策略检验' },
+    { x: 26, busX: 166, num: '01', title: '多源数据接入',
+      sub: '全A · 主题 · 商品 · 期权 · 宏观' },
+    { x: 314, busX: 454, num: '02', title: '信号打分',
+      sub: '六维评分 · 两层动量 · 三通道 · 期权触发' },
+    { x: 602, busX: 742, num: '03', title: '仓位与风控',
+      sub: '目标波动 · 板块预算 · 60-40 · 固定下注' },
+    { x: 890, busX: 1030, num: '04', title: '信号提醒',
+      sub: '每日信号 · 调仓提示 · 持仓跟踪' },
+    { x: 1178, busX: 1318, num: '05', title: '策略检验',
+      sub: '回测 · 样本外 · 模拟盘' },
   ];
 
   /* ---------- 表头 ---------- */
@@ -80,15 +82,23 @@
       });
       rect(18, 4, 16, 56);
       bsq(22, 28, 8);
-    } else {
+    } else if (i === 3) {
       // 信号提醒：铃铛
       path('M 32 7 C 24 7 20 14 20 22 V 35 C 20 40 17 43 12 45 H 52 C 47 43 44 40 44 35 V 22 C 44 14 40 7 32 7 Z');
       path('M 27 48 a 5 5 0 0 0 10 0');
       bsq(55, 20, 7);
       line(64, 24, 71, 24); dot(73, 24);
+    } else {
+      // 策略检验：清单打勾
+      rect(12, 6, 34, 46);
+      line(20, 17, 38, 17);
+      line(20, 26, 38, 26);
+      path('M 19 36 L 25 42 L 37 30');
+      bsq(52, 22, 7);
+      line(61, 26, 70, 26); dot(72, 26);
     }
   }
-  COLS.forEach((c, i) => drawIcon(i, c.x + 196, 24));
+  COLS.forEach((c, i) => drawIcon(i, c.x + 160, 24));
 
   /* ---------- 光纤束（32 条，沙漏形，互不交叉） ---------- */
   const N_LINES = 32;
@@ -97,7 +107,8 @@
   const bundleBaseG = $id('inv-bundleBase'), bundlePulseG = $id('inv-bundlePulse');
   const bundles = [];
 
-  for (let b = 0; b < 3; b++) {
+  const NB = COLS.length - 1;
+  for (let b = 0; b < NB; b++) {
     const xL = COLS[b].busX, xR = COLS[b + 1].busX, xM = (xL + xR) / 2;
     const kx = (xM - xL) * 0.44;
     const lines = [];
@@ -133,13 +144,13 @@
     }
     portRects.push(arr);
   });
-  for (let k = 0; k < 4; k++) {
+  for (let k = 0; k < COLS.length; k++) {
     const ln = el('line', { x1: COLS[k].busX, y1: Y_TOP - 14, x2: COLS[k].busX, y2: Y_BOT + 14, stroke: '#cbd5e1', 'stroke-width': '1' }, portsG);
     portsG.insertBefore(ln, portsG.firstChild);
   }
 
   /* ---------- 动效：基础流动 + 逐段推进的主脉冲 ---------- */
-  const CYCLE = 10.5;
+  const CYCLE = 2.6 * NB + 1.6;
   function smoothBump(u) {
     if (u <= 0 || u >= 1) return 0;
     return Math.pow(Math.sin(Math.PI * u), 1.4);
@@ -147,7 +158,7 @@
   let simT = 2.2;
   function tickMotion() {
     const tc = simT % CYCLE;
-    const windows = [[0.0, 4.2], [3.2, 7.4], [6.4, 10.5]];
+    const windows = Array.from({ length: NB }, (_, i) => [i * 2.6, i * 2.6 + 4.2]);
     bundles.forEach((b, bi) => {
       const [w0, w1] = windows[bi];
       const u = (tc - w0) / (w1 - w0);
@@ -182,8 +193,8 @@
     });
 
     COLS.forEach((c, ci) => {
-      const inAmp = ci === 0 ? (1 - (simT % CYCLE / 3) * 0.4) : bundles[ci - 1].amp;
-      const outAmp = ci === 3 ? bundles[2].amp : bundles[ci].amp;
+      const inAmp = ci === 0 ? (1 - (simT % CYCLE / CYCLE) * 1.4) : bundles[ci - 1].amp;
+      const outAmp = ci === NB ? bundles[NB - 1].amp : bundles[ci].amp;
       const act = Math.max(inAmp, outAmp, 0.2);
       colAnimEls[ci].ul.setAttribute('opacity', Math.max(0, Math.min(1, (act - 0.3) / 0.45)).toFixed(3));
 
@@ -225,7 +236,7 @@
     }
 
     let bi = -1;
-    for (let i = 0; i < 3; i++) if (p.x >= COLS[i].busX && p.x <= COLS[i + 1].busX) { bi = i; break; }
+    for (let i = 0; i < NB; i++) if (p.x >= COLS[i].busX && p.x <= COLS[i + 1].busX) { bi = i; break; }
     if (bi < 0) return;
 
     const b = bundles[bi];
