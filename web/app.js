@@ -4505,9 +4505,80 @@
     }, { notMerge: true });
   }
 
+  /* ---------------- 首页 · 研究框架：脉冲沿流程流动 ---------------- */
+  function initFwFlow() {
+    const svg = document.querySelector('#framework .flow');
+    if (!svg) return;
+    const steps = svg.querySelectorAll('g.step');
+    const fb = svg.querySelector('#fw-feedback');
+    if (steps.length !== 4 || !fb) return;
+
+    const NS = 'http://www.w3.org/2000/svg';
+    const g = document.createElementNS(NS, 'g');
+    g.setAttribute('id', 'fw-pulse');
+    g.setAttribute('opacity', '0');
+    g.style.pointerEvents = 'none';
+    const halo = document.createElementNS(NS, 'circle');
+    halo.setAttribute('r', '6.5');
+    halo.setAttribute('fill', '#2F6BFF');
+    halo.setAttribute('opacity', '.18');
+    const dot = document.createElementNS(NS, 'circle');
+    dot.setAttribute('r', '2.6');
+    dot.setAttribute('fill', '#2F6BFF');
+    g.appendChild(halo); g.appendChild(dot);
+    svg.appendChild(g);
+
+    const fbLen = fb.getTotalLength();
+    const T = 9.4;
+    const segs = [
+      { t0: 0.0, t1: 0.9, a: [140, 76], b: [140, 113] },
+      { t0: 0.9, t1: 2.1, k: 0 },
+      { t0: 2.1, t1: 2.5, a: [285, 279], b: [315, 279] },
+      { t0: 2.5, t1: 3.7, k: 1 },
+      { t0: 3.7, t1: 4.1, a: [605, 279], b: [635, 279] },
+      { t0: 4.1, t1: 5.3, k: 2 },
+      { t0: 5.3, t1: 5.7, a: [925, 279], b: [955, 279] },
+      { t0: 5.7, t1: 6.9, k: 3 },
+      { t0: 6.9, t1: 9.1, fb: true },
+    ];
+    let lastK = -1;
+    if (reduceMotion) return;
+    function frame(now) {
+      requestAnimationFrame(frame);
+      const home = document.getElementById('view-home');
+      if (!home || home.hidden) return;
+      const t = ((now - t0) / 1000) % T;
+      let k = -1, pos = null;
+      for (const sg of segs) {
+        if (t >= sg.t0 && t < sg.t1) {
+          if (sg.k != null) k = sg.k;
+          else if (sg.fb) { const p = (t - sg.t0) / (sg.t1 - sg.t0); pos = fb.getPointAtLength(fbLen * p); }
+          else { const p = (t - sg.t0) / (sg.t1 - sg.t0); pos = [sg.a[0] + (sg.b[0] - sg.a[0]) * p, sg.a[1] + (sg.b[1] - sg.a[1]) * p]; }
+          break;
+        }
+      }
+      if (k !== lastK) {
+        steps.forEach((el, i) => el.classList.toggle('on', i === k));
+        lastK = k;
+      }
+      if (pos) {
+        const px = pos.x != null ? pos.x : pos[0];
+        const py = pos.y != null ? pos.y : pos[1];
+        g.setAttribute('opacity', '1');
+        g.setAttribute('transform', 'translate(' + px.toFixed(1) + ',' + py.toFixed(1) + ')');
+      } else {
+        g.setAttribute('opacity', '0');
+      }
+    }
+    let t0 = performance.now();
+    window.__fwflow = { shift: s => { t0 += s; }, frame: frame };
+    requestAnimationFrame(frame);
+  }
+
   /* ---------------- 启动 ---------------- */
   function boot() {
     renderHome();
+    initFwFlow();
     // A股默认标签
     $('#a-current').hidden = false;
     $('#a-cycle').hidden = true;

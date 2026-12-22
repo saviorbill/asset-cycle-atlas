@@ -1532,3 +1532,19 @@ footer.foot { border-top: 1px solid var(--line); padding: 34px 0 48px; font-size
   .inv-cat-card { padding: 10px 12px 12px; }
   .inv-links { grid-auto-flow: row; grid-template-columns: 1fr; }
 }
+
+
+/* ============================================================
+   首页 · 研究框架：脉冲沿流程流动 + 卡片依次高亮
+   ============================================================ */
+.flow .step-bg { transition: stroke .28s ease, stroke-width .28s ease; }
+.flow .step .chip, .flow .step .iconbox, .flow .step .num { transition: fill .28s ease; }
+.flow .step .icon { transition: color .28s ease; }
+.flow .step.on .step-bg { stroke: #2F6BFF; stroke-width: 1.6; filter: drop-shadow(0 0 9px rgba(47,107,255,.22)); }
+.flow .step.on .chip { fill: rgba(47,107,255,.12); }
+.flow .step.on .iconbox { fill: rgba(47,107,255,.12); }
+.flow .step.on .icon { color: #2F6BFF; }
+.flow .step.on .num { fill: #2F6BFF; }
+#fw-feedback { animation: fwDash 1.7s linear infinite; }
+@keyframes fwDash { to { stroke-dashoffset: -20; } }
+@media (prefers-reduced-motion: reduce) { #fw-feedback { animation: none; } }
