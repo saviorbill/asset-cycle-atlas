@@ -14,17 +14,17 @@
     return e;
   }
   const FONT = '"Helvetica Neue",Arial,"PingFang SC","Microsoft YaHei",sans-serif';
-  const VB_W = 1440, VB_H = 424;
+  const VB_W = 1440, VB_H = 620;
 
   /* ---------- 四步：数据 → 信号 → 组合风控 → 信号提醒 ---------- */
   const COLS = [
-    { x: 62, busX: 205, num: '01', title: '多源数据接入',
+    { x: 34, busX: 177, num: '01', title: '多源数据接入',
       sub: '全A面板 · 行业主题 · 商品期货 · 期权 · 宏观' },
-    { x: 404, busX: 547, num: '02', title: 'AI 信号挖掘',
+    { x: 394, busX: 537, num: '02', title: 'AI 信号挖掘',
       sub: '六维状态打分 · 主题动量 · 三通道投票 · 波动率' },
-    { x: 746, busX: 889, num: '03', title: '组合与风控优化',
+    { x: 754, busX: 897, num: '03', title: '组合与风控优化',
       sub: '目标波动 · 板块预算 · 总敞口 · 单品种风险' },
-    { x: 1088, busX: 1231, num: '04', title: '信号提醒',
+    { x: 1114, busX: 1257, num: '04', title: '信号提醒',
       sub: '每日信号 · 调仓提示 · 策略检验' },
   ];
 
@@ -32,13 +32,13 @@
   const hDecor = $id('inv-hdr');
   const colAnimEls = [];
   COLS.forEach((c) => {
-    const num = el('text', { x: c.x, y: 46, class: 'if-num' }, hDecor);
+    const num = el('text', { x: c.x, y: 76, class: 'if-num' }, hDecor);
     num.textContent = c.num;
-    const title = el('text', { x: c.x, y: 82, class: 'if-title' }, hDecor);
+    const title = el('text', { x: c.x, y: 116, class: 'if-title' }, hDecor);
     title.textContent = c.title;
-    const sub = el('text', { x: c.x, y: 104, class: 'if-sub' }, hDecor);
+    const sub = el('text', { x: c.x, y: 140, class: 'if-sub' }, hDecor);
     sub.textContent = c.sub;
-    const ul = el('line', { x1: c.x, y1: 118, x2: c.x + 120, y2: 118, stroke: '#1d4ed8', 'stroke-width': '3', opacity: '0' }, hDecor);
+    const ul = el('line', { x1: c.x, y1: 152, x2: c.x + 120, y2: 152, stroke: '#1d4ed8', 'stroke-width': '3', opacity: '0' }, hDecor);
     colAnimEls.push({ ul, c });
   });
 
@@ -88,12 +88,12 @@
       line(64, 24, 71, 24); dot(73, 24);
     }
   }
-  COLS.forEach((c, i) => drawIcon(i, c.x + 196, 14));
+  COLS.forEach((c, i) => drawIcon(i, c.x + 196, 24));
 
   /* ---------- 光纤束（32 条，沙漏形，互不交叉） ---------- */
   const N_LINES = 32;
-  const Y_TOP = 150, Y_BOT = 402, Y_MID = (Y_TOP + Y_BOT) / 2;
-  const WAIST_SPAN = 92;
+  const Y_TOP = 196, Y_BOT = 560, Y_MID = (Y_TOP + Y_BOT) / 2;
+  const WAIST_SPAN = 104;
   const bundleBaseG = $id('inv-bundleBase'), bundlePulseG = $id('inv-bundlePulse');
   const bundles = [];
 
@@ -196,42 +196,70 @@
     });
   }
 
-  /* ---------- 鼠标在流程线上移动 → 信号流跟随鼠标 ---------- */
-  let pointerU = null;
+  /* ---------- 鼠标在流程线上移动 → 只有鼠标附近的那几条线有蓝色信号流动 ---------- */
+  let pointer = null;
 
   function setPointerFromEvent(e) {
     const r = svg.getBoundingClientRect();
     if (!r.width || !r.height) return;
-    const yv = (e.clientY - r.top) / r.height * VB_H;
-    if (yv < 128 || yv > VB_H - 6) { pointerU = null; return; }
-    pointerU = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+    const px = (e.clientX - r.left) / r.width * VB_W;
+    const py = (e.clientY - r.top) / r.height * VB_H;
+    if (py < 156 || py > VB_H - 8) { pointer = null; return; }
+    pointer = { x: px, y: py };
   }
 
-  function pinToPointer(pu) {
-    const px = pu * VB_W;
-    for (let bi = 0; bi < 3; bi++) {
-      const xL = COLS[bi].busX, xR = COLS[bi + 1].busX;
-      if (px < xL || px > xR) continue;
-      const local = (px - xL) / (xR - xL);
-      const b = bundles[bi];
-      b.amp = Math.max(b.amp, 0.9);
-      b.lines.forEach((l, i) => {
-        l.hl.setAttribute('stroke-dashoffset', (-(local * 100 + i * 0.35)).toFixed(2));
-        l.hl.setAttribute('opacity', '0.95');
-        l.parts.forEach((p, k) => {
-          const s = Math.min(0.995, Math.max(0.005, local + (i - 15.5) * 0.0006 + (k ? 0.014 : 0)));
-          const pt = l.pathEl.getPointAtLength(s * l.len);
-          p.dot.setAttribute('cx', pt.x.toFixed(2)); p.dot.setAttribute('cy', pt.y.toFixed(2));
-          p.halo.setAttribute('cx', pt.x.toFixed(2)); p.halo.setAttribute('cy', pt.y.toFixed(2));
-          p.dot.setAttribute('opacity', '0.95');
-          p.halo.setAttribute('opacity', '0.30');
-        });
-      });
+  function pointerTick(p, dt) {
+    // 先全部熄灭：只有靠近鼠标的线会亮
+    for (const b of bundles) {
+      for (const l of b.lines) {
+        l.hl.setAttribute('opacity', '0.03');
+        l.bp.setAttribute('opacity', '.2');
+        l.parts.forEach(pp => { pp.dot.setAttribute('opacity', '0.05'); pp.halo.setAttribute('opacity', '0.01'); });
+      }
     }
+    for (let ci = 0; ci < 4; ci++) {
+      for (let i = 0; i < N_LINES; i++) {
+        portRects[ci][i].setAttribute('fill', '#ffffff');
+        portRects[ci][i].setAttribute('stroke', '#cbd5e1');
+      }
+    }
+
+    let bi = -1;
+    for (let i = 0; i < 3; i++) if (p.x >= COLS[i].busX && p.x <= COLS[i + 1].busX) { bi = i; break; }
+    if (bi < 0) return;
+
+    const b = bundles[bi];
+    const xL = COLS[bi].busX, xR = COLS[bi + 1].busX;
+    const local = (p.x - xL) / (xR - xL);
+    const ys = b.lines.map(l => l.pathEl.getPointAtLength(local * l.len).y);
+    let dmin = 1e9;
+    ys.forEach(y => { dmin = Math.min(dmin, Math.abs(y - p.y)); });
+    const th = dmin + 7;   // 只有离鼠标足够近的线
+
+    b.lines.forEach((l, i) => {
+      if (Math.abs(ys[i] - p.y) > th) return;
+      l.pPhase = ((l.pPhase || ((i * 13.7) % 100)) + dt * 24) % 100;
+      l.hl.setAttribute('stroke-dashoffset', (-(local * 100 + l.pPhase)).toFixed(2));
+      l.hl.setAttribute('opacity', '0.95');
+      l.hl.setAttribute('stroke-width', '1.8');
+      l.bp.setAttribute('opacity', '.33');
+      l.parts.forEach((pp) => {
+        pp.s = (pp.s + dt * 0.24 * pp.jitter) % 1;
+        const pt = l.pathEl.getPointAtLength(pp.s * l.len);
+        pp.dot.setAttribute('cx', pt.x.toFixed(2)); pp.dot.setAttribute('cy', pt.y.toFixed(2));
+        pp.halo.setAttribute('cx', pt.x.toFixed(2)); pp.halo.setAttribute('cy', pt.y.toFixed(2));
+        pp.dot.setAttribute('opacity', '0.9');
+        pp.halo.setAttribute('opacity', '0.22');
+      });
+      portRects[bi][i].setAttribute('fill', '#1d4ed8');
+      portRects[bi][i].setAttribute('stroke', '#1d4ed8');
+      portRects[bi + 1][i].setAttribute('fill', '#1d4ed8');
+      portRects[bi + 1][i].setAttribute('stroke', '#1d4ed8');
+    });
   }
 
   svg.addEventListener('pointermove', setPointerFromEvent);
-  svg.addEventListener('pointerleave', () => { pointerU = null; });
+  svg.addEventListener('pointerleave', () => { pointer = null; });
 
   let last = performance.now(), lastDt = 0.016;
   const hostView = document.getElementById('view-invest');
@@ -239,10 +267,8 @@
   function loop(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now; lastDt = dt;
     if (hostView && !hostView.hidden) {
-      if (pointerU != null) {
-        simT = pointerU * CYCLE;
-        tickMotion();
-        pinToPointer(pointerU);
+      if (pointer) {
+        pointerTick(pointer, dt);
       } else if (!reduceMotion) {
         simT += dt;
         tickMotion();
@@ -253,19 +279,9 @@
   tickMotion();
   requestAnimationFrame(loop);
 
-  /* ---------- 下方：股票 / 期货 / 期权 策略选择 ---------- */
-  const seg = document.getElementById('inv-seg');
-  if (seg) {
-    const tabs = Array.from(seg.querySelectorAll('.inv-cat'));
-    const panels = Array.from(document.querySelectorAll('#view-invest .inv-panel'));
-    tabs.forEach(btn => btn.addEventListener('click', () => {
-      const cat = btn.dataset.invcat;
-      tabs.forEach(b => {
-        const on = b === btn;
-        b.classList.toggle('on', on);
-        b.setAttribute('aria-selected', on ? 'true' : 'false');
-      });
-      panels.forEach(p => p.classList.toggle('on', p.dataset.invpanel === cat));
-    }));
-  }
+  // 调试钩子（不影响画面）
+  window.__invflow = {
+    pointerTick: pointerTick,
+    setPointer: (p) => { pointer = p; },
+  };
 })();
