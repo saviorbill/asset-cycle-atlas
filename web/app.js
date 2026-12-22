@@ -61,7 +61,7 @@
   });
 
   /* ---------------- 路由 ---------------- */
-  const ROUTES = { home: 'view-home', intro: 'view-home', 'a-share': 'view-a', goods: 'view-goods', us: 'view-us', jp: 'view-jp', gold: 'view-goods', oil: 'view-oil', btc: 'view-btc', cta: 'view-cta', option: 'view-option', sector: 'view-sector', monitor: 'view-monitor', weekly: 'view-weekly' };
+  const ROUTES = { home: 'view-home', intro: 'view-home', 'a-share': 'view-a', goods: 'view-goods', us: 'view-us', jp: 'view-jp', gold: 'view-goods', oil: 'view-oil', btc: 'view-btc', cta: 'view-cta', option: 'view-option', sector: 'view-sector', monitor: 'view-monitor', weekly: 'view-weekly', invest: 'view-invest' };
   // 美股/日股/原油/比特币暂未上线：直接访问旧链接一律回到首页；旧 #gold 链接并入商品页
   const OFFLINE_ROUTES = { us: 1, jp: 1, oil: 1, btc: 1 };
   function route() {
@@ -74,10 +74,10 @@
     const isAlloc = key === 'a-share' && (sub === 'alloc' || sub === 'strategy');
     $$('.nav-link').forEach(a => a.classList.toggle('on',
       (a.dataset.nav === 'home' && (key === 'home' || key === 'intro')) ||
-      (a.dataset.nav === 'monitor' && key === 'monitor')));
+      (a.dataset.nav === 'monitor' && key === 'monitor') ||
+      (a.dataset.nav === 'invest' && (key === 'invest' || isAlloc || key === 'cta' || key === 'option' || key === 'sector'))));
     $$('.nav-drop').forEach(d => d.classList.remove('on'));
     if (key === 'goods' || (key === 'a-share' && !isAlloc)) $$('.nav-drop[data-drop="asset"]').forEach(d => d.classList.add('on'));
-    if (isAlloc || key === 'cta' || key === 'option' || key === 'sector' || key === 'monitor') $$('.nav-drop[data-drop="inv"]').forEach(d => d.classList.add('on'));
 
     if (view === 'view-a') renderA(key);
     if (view === 'view-goods') renderGoods(sub);
