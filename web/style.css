@@ -1479,70 +1479,61 @@ footer.foot { border-top: 1px solid var(--line); padding: 34px 0 48px; font-size
 /* ============================================================
    投资策略 · AI 驱动的投资流程（#view-invest）
    ============================================================ */
-.inv-page { padding: 40px 0 76px; }
-.inv-top { margin-bottom: 24px; }
-.inv-top .kicker { margin-bottom: 12px; }
+.inv-page { padding: 18px 0 34px; }
+.inv-top { margin-bottom: 8px; }
+.inv-top .kicker { margin-bottom: 5px; }
 .inv-title {
-  font-family: var(--display); font-size: 46px; line-height: 1.08;
-  letter-spacing: -.025em; font-weight: 700; margin: 0 0 12px; color: var(--ink);
+  font-family: var(--display); font-size: 40px; line-height: 1.06;
+  letter-spacing: -.025em; font-weight: 700; margin: 0; color: var(--ink);
 }
-.inv-lead { margin: 0; color: var(--muted); font-size: 15.5px; }
 
-.inv-flow {
-  position: relative; border: 1px solid var(--line); border-radius: 12px;
-  overflow: hidden; background: #fff;
-}
-#inv-flow-svg { display: block; width: 100%; height: auto; }
+.inv-flow { position: relative; background: #fff; }
+#inv-flow-svg { display: block; width: 100%; height: auto; cursor: crosshair; }
 #inv-flow-svg text { font-family: var(--sans); }
-#inv-flow-svg .if-num { font-size: 32px; font-weight: 700; fill: #1d4ed8; letter-spacing: -.5px; }
-#inv-flow-svg .if-title { font-size: 23px; font-weight: 700; fill: #0f172a; letter-spacing: .5px; }
-#inv-flow-svg .if-sub { font-size: 12px; font-weight: 400; fill: #64748b; letter-spacing: .3px; }
-#inv-flow-svg .if-mlabel { font-size: 12px; font-weight: 500; fill: #64748b; letter-spacing: 1px; }
-#inv-flow-svg .if-mval { font-size: 42px; font-weight: 700; fill: #0f172a; letter-spacing: -1px; font-variant-numeric: tabular-nums; }
-#inv-flow-svg .if-munit { font-size: 19px; font-weight: 700; fill: #334155; letter-spacing: -.2px; }
-#inv-flow-svg { cursor: pointer; }
+#inv-flow-svg .if-num { font-size: 30px; font-weight: 700; fill: #1d4ed8; letter-spacing: -.5px; }
+#inv-flow-svg .if-title { font-size: 22px; font-weight: 700; fill: #0f172a; letter-spacing: .3px; }
+#inv-flow-svg .if-sub { font-size: 11.5px; font-weight: 400; fill: #64748b; letter-spacing: .2px; }
 
 @media (max-width: 720px) {
-  .inv-title { font-size: 34px; }
+  .inv-title { font-size: 30px; }
   .inv-flow { overflow-x: auto; -webkit-overflow-scrolling: touch; }
   #inv-flow-svg { min-width: 900px; }
 }
 
-.inv-pick { margin-top: 34px; }
-.inv-pick-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
-.inv-pick-head h3 {
-  margin: 0; font-family: var(--display); font-size: 24px; font-weight: 700; letter-spacing: -.01em;
+.inv-pick {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--line);
 }
-.inv-pick-head .inv-hint { color: var(--faint); font-size: 12.5px; }
-.inv-pick-head .kicker { flex-basis: 100%; margin-bottom: 2px; }
-
-.inv-seg { margin-bottom: 18px; }
-.inv-seg .seg-btn { padding: 8px 20px; font-size: 14px; }
-
-.inv-panel { display: none; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-.inv-panel.on { display: grid; }
-
-.inv-card {
-  display: flex; flex-direction: column; gap: 5px; min-height: 108px;
-  padding: 18px 20px 16px; border: 1px solid var(--line); border-radius: 12px;
-  background: #fff; transition: border-color .16s, box-shadow .16s, transform .16s;
+.inv-cats { display: flex; align-items: center; gap: 2px; }
+.inv-cat {
+  appearance: none; border: 0; background: none; cursor: pointer;
+  padding: 7px 14px; border-radius: 8px;
+  font-size: 15px; font-weight: 700; color: var(--faint); line-height: 1.4;
+  transition: color .15s, background .15s;
 }
-a.inv-card:hover {
-  border-color: rgba(47, 107, 255, .55);
-  box-shadow: 0 6px 20px rgba(47, 107, 255, .12);
-  transform: translateY(-1px);
-}
-.inv-card-k { font-size: 19px; font-weight: 700; color: var(--ink); line-height: 1.35; }
-.inv-card-k em { font-style: normal; font-size: 11px; font-weight: 600; color: var(--faint); margin-left: 6px; }
-.inv-card-d { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
-.inv-card-go { margin-top: auto; padding-top: 8px; font-size: 12.5px; font-weight: 600; color: var(--blue); }
-.inv-card.is-off { border-style: dashed; background: #FAFBFD; cursor: not-allowed; }
-.inv-card.is-off .inv-card-k, .inv-card.is-off .inv-card-d { color: var(--faint); }
+.inv-cat:hover { color: var(--ink); }
+.inv-cat.on { color: var(--blue-2); background: var(--blue-tint); }
+.inv-sep { width: 1px; height: 22px; background: var(--line-2); flex: none; }
 
-@media (max-width: 900px) {
-  .inv-panel.on { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.inv-panel { display: none; align-items: center; gap: 8px; flex-wrap: wrap; }
+.inv-panel.on { display: flex; }
+.inv-go {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 7px 14px; border-radius: 8px;
+  border: 1px solid var(--line-2); background: #fff;
+  font-size: 18px; font-weight: 700; color: var(--ink); line-height: 1.35;
+  transition: color .15s, border-color .15s, background .15s;
 }
+.inv-go i { font-style: normal; font-weight: 500; color: var(--faint); transition: transform .15s, color .15s; }
+.inv-go:hover { color: var(--blue); border-color: rgba(47, 107, 255, .5); background: var(--bg-2); }
+.inv-go:hover i { color: var(--blue); transform: translateX(3px); }
+.inv-go.is-off { border-style: dashed; color: var(--faint); cursor: not-allowed; font-weight: 600; }
+.inv-go.is-off em { font-style: normal; font-size: 10.5px; font-weight: 600; color: var(--faint); }
+.inv-go.is-off:hover { color: var(--faint); border-color: var(--line-2); background: #fff; }
+
 @media (max-width: 720px) {
-  .inv-panel.on { grid-template-columns: 1fr; }
-  .inv-seg .seg-btn { padding: 7px 14px; font-size: 13px; }
+  .inv-page { padding-top: 12px; }
+  .inv-cat { padding: 6px 10px; font-size: 13.5px; }
+  .inv-go { font-size: 15px; padding: 6px 10px; }
+  .inv-sep { display: none; }
 }

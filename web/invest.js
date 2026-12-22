@@ -14,44 +14,32 @@
     return e;
   }
   const FONT = '"Helvetica Neue",Arial,"PingFang SC","Microsoft YaHei",sans-serif';
+  const VB_W = 1440, VB_H = 424;
 
-  /* ---------- 四列：数据 → 信号 → 组合风控 → 执行 ---------- */
+  /* ---------- 四步：数据 → 信号 → 组合风控 → 信号提醒 ---------- */
   const COLS = [
     { x: 62, busX: 205, num: '01', title: '多源数据接入',
-      sub: '全A面板 · 行业主题 · 商品期货 · 期权 · 宏观',
-      mLabel: '数据覆盖 · COVERAGE', mVal: '5,930', mUnit: '只' },
+      sub: '全A面板 · 行业主题 · 商品期货 · 期权 · 宏观' },
     { x: 404, busX: 547, num: '02', title: 'AI 信号挖掘',
-      sub: '六维状态打分 · 主题动量 · 三通道投票 · 波动率',
-      mLabel: '信号维度 · DIMENSIONS', mVal: '6', mUnit: '维' },
+      sub: '六维状态打分 · 主题动量 · 三通道投票 · 波动率' },
     { x: 746, busX: 889, num: '03', title: '组合与风控优化',
-      sub: '目标波动 · 板块预算 · 总敞口 · 单品种风险',
-      mLabel: '目标波动 · TARGET VOL', mVal: '15', mUnit: '%' },
-    { x: 1088, busX: 1231, num: '04', title: '智能交易执行',
-      sub: '周频 / 日频调仓 · 模拟盘 · 策略检验',
-      mLabel: '已上线策略 · LIVE', mVal: '4', mUnit: '条' },
+      sub: '目标波动 · 板块预算 · 总敞口 · 单品种风险' },
+    { x: 1088, busX: 1231, num: '04', title: '信号提醒',
+      sub: '每日信号 · 调仓提示 · 策略检验' },
   ];
 
   /* ---------- 表头 ---------- */
   const hDecor = $id('inv-hdr');
   const colAnimEls = [];
   COLS.forEach((c) => {
-    const num = el('text', { x: c.x, y: 74, class: 'if-num' }, hDecor);
+    const num = el('text', { x: c.x, y: 46, class: 'if-num' }, hDecor);
     num.textContent = c.num;
-    const title = el('text', { x: c.x, y: 116, class: 'if-title' }, hDecor);
+    const title = el('text', { x: c.x, y: 82, class: 'if-title' }, hDecor);
     title.textContent = c.title;
-    const sub = el('text', { x: c.x, y: 143, class: 'if-sub' }, hDecor);
+    const sub = el('text', { x: c.x, y: 104, class: 'if-sub' }, hDecor);
     sub.textContent = c.sub;
-    const ul = el('line', { x1: c.x, y1: 168, x2: c.x + 120, y2: 168, stroke: '#1d4ed8', 'stroke-width': '3', opacity: '0' }, hDecor);
-
-    const mg = document.createElementNS(NS, 'g');
-    const ml = el('text', { x: c.x, y: 658, class: 'if-mlabel', style: 'font-family:' + FONT }, mg);
-    ml.textContent = c.mLabel;
-    const mv = el('text', { x: c.x, y: 712, class: 'if-mval', style: 'font-family:' + FONT }, mg);
-    mv.textContent = c.mVal;
-    const mu = el('text', { x: c.x, y: 712, class: 'if-munit', style: 'font-family:' + FONT }, mg);
-    mu.textContent = c.mUnit;
-    hDecor.appendChild(mg);
-    colAnimEls.push({ ul, mv, mu, c });
+    const ul = el('line', { x1: c.x, y1: 118, x2: c.x + 120, y2: 118, stroke: '#1d4ed8', 'stroke-width': '3', opacity: '0' }, hDecor);
+    colAnimEls.push({ ul, c });
   });
 
   /* ---------- 图标（正交线条 + 蓝色方块） ---------- */
@@ -93,20 +81,19 @@
       rect(18, 4, 16, 56);
       bsq(22, 28, 8);
     } else {
-      rect(0, 8, 14, 14); rect(0, 44, 14, 14);
-      rect(72, 8, 14, 14); rect(72, 44, 14, 14);
-      path('M 14 15 H 32 V 51 H 72');
-      path('M 14 51 H 44 V 15 H 72');
-      bsq(36, 29, 10);
-      line(86, 15, 90, 15); line(86, 51, 90, 51);
+      // 信号提醒：铃铛
+      path('M 32 7 C 24 7 20 14 20 22 V 35 C 20 40 17 43 12 45 H 52 C 47 43 44 40 44 35 V 22 C 44 14 40 7 32 7 Z');
+      path('M 27 48 a 5 5 0 0 0 10 0');
+      bsq(55, 20, 7);
+      line(64, 24, 71, 24); dot(73, 24);
     }
   }
-  COLS.forEach((c, i) => drawIcon(i, c.x + 196, 40));
+  COLS.forEach((c, i) => drawIcon(i, c.x + 196, 14));
 
   /* ---------- 光纤束（32 条，沙漏形，互不交叉） ---------- */
   const N_LINES = 32;
-  const Y_TOP = 224, Y_BOT = 576, Y_MID = (Y_TOP + Y_BOT) / 2;
-  const WAIST_SPAN = 116;
+  const Y_TOP = 150, Y_BOT = 402, Y_MID = (Y_TOP + Y_BOT) / 2;
+  const WAIST_SPAN = 92;
   const bundleBaseG = $id('inv-bundleBase'), bundlePulseG = $id('inv-bundlePulse');
   const bundles = [];
 
@@ -206,29 +193,70 @@
         portRects[ci][i].setAttribute('fill', sweep > 0.45 ? '#1d4ed8' : '#ffffff');
         portRects[ci][i].setAttribute('stroke', sweep > 0.3 ? '#1d4ed8' : '#94a3b8');
       }
-
-      const cObj = colAnimEls[ci];
-      const w = cObj.mv.getComputedTextLength();
-      cObj.mu.setAttribute('x', (c.x + w + 6).toFixed(1));
     });
   }
 
-  let last = performance.now(), lastDt = 0.016, paused = false;
+  /* ---------- 鼠标在流程线上移动 → 信号流跟随鼠标 ---------- */
+  let pointerU = null;
+
+  function setPointerFromEvent(e) {
+    const r = svg.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const yv = (e.clientY - r.top) / r.height * VB_H;
+    if (yv < 128 || yv > VB_H - 6) { pointerU = null; return; }
+    pointerU = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+  }
+
+  function pinToPointer(pu) {
+    const px = pu * VB_W;
+    for (let bi = 0; bi < 3; bi++) {
+      const xL = COLS[bi].busX, xR = COLS[bi + 1].busX;
+      if (px < xL || px > xR) continue;
+      const local = (px - xL) / (xR - xL);
+      const b = bundles[bi];
+      b.amp = Math.max(b.amp, 0.9);
+      b.lines.forEach((l, i) => {
+        l.hl.setAttribute('stroke-dashoffset', (-(local * 100 + i * 0.35)).toFixed(2));
+        l.hl.setAttribute('opacity', '0.95');
+        l.parts.forEach((p, k) => {
+          const s = Math.min(0.995, Math.max(0.005, local + (i - 15.5) * 0.0006 + (k ? 0.014 : 0)));
+          const pt = l.pathEl.getPointAtLength(s * l.len);
+          p.dot.setAttribute('cx', pt.x.toFixed(2)); p.dot.setAttribute('cy', pt.y.toFixed(2));
+          p.halo.setAttribute('cx', pt.x.toFixed(2)); p.halo.setAttribute('cy', pt.y.toFixed(2));
+          p.dot.setAttribute('opacity', '0.95');
+          p.halo.setAttribute('opacity', '0.30');
+        });
+      });
+    }
+  }
+
+  svg.addEventListener('pointermove', setPointerFromEvent);
+  svg.addEventListener('pointerleave', () => { pointerU = null; });
+
+  let last = performance.now(), lastDt = 0.016;
   const hostView = document.getElementById('view-invest');
   const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function loop(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now; lastDt = dt;
-    if (!paused && hostView && !hostView.hidden) { simT += dt; tickMotion(); }
+    if (hostView && !hostView.hidden) {
+      if (pointerU != null) {
+        simT = pointerU * CYCLE;
+        tickMotion();
+        pinToPointer(pointerU);
+      } else if (!reduceMotion) {
+        simT += dt;
+        tickMotion();
+      }
+    }
     requestAnimationFrame(loop);
   }
   tickMotion();
-  if (!reduceMotion) requestAnimationFrame(loop);
-  svg.addEventListener('click', () => { paused = !paused; });
+  requestAnimationFrame(loop);
 
   /* ---------- 下方：股票 / 期货 / 期权 策略选择 ---------- */
   const seg = document.getElementById('inv-seg');
   if (seg) {
-    const tabs = Array.from(seg.querySelectorAll('.seg-btn'));
+    const tabs = Array.from(seg.querySelectorAll('.inv-cat'));
     const panels = Array.from(document.querySelectorAll('#view-invest .inv-panel'));
     tabs.forEach(btn => btn.addEventListener('click', () => {
       const cat = btn.dataset.invcat;

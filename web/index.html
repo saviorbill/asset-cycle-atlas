@@ -8,7 +8,7 @@
 <meta http-equiv="Expires" content="0" />
 <title>Where are we? · 金融资产周期复盘</title>
 <link rel="preload" href="fonts/noto-serif-sc.woff2" as="font" type="font/woff2" crossorigin />
-<link rel="stylesheet" href="style.css?v=2026122201" />
+<link rel="stylesheet" href="style.css?v=2026122202" />
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%235B8CFF'/%3E%3Cstop offset='1' stop-color='%231E4FD8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='40' height='40' rx='10' fill='url(%23g)'/%3E%3Ccircle cx='20' cy='20' r='11.5' fill='none' stroke='%23FFFFFF' stroke-width='3' stroke-dasharray='61.2 11' stroke-linecap='round'/%3E%3Ccircle cx='30.2' cy='14.7' r='3.2' fill='%23FFFFFF'/%3E%3C/svg%3E" />
 <link rel="icon" type="image/png" sizes="256x256" href="favicon.png?v=202612142340" />
 <link rel="apple-touch-icon" href="favicon.png?v=202612142340" />
@@ -344,21 +344,12 @@
     <div class="inv-top">
       <div class="kicker">AI-DRIVEN INVESTMENT FLOW</div>
       <h2 class="inv-title">AI 驱动的投资流程</h2>
-      <p class="inv-lead">多源数据 → AI 信号 → 组合与风控 → 交易执行：四条已上线策略共用这一条研究流水线。</p>
     </div>
 
     <div class="inv-flow">
-      <svg id="inv-flow-svg" viewBox="0 0 1440 780" role="img" aria-labelledby="inv-flow-title inv-flow-desc">
+      <svg id="inv-flow-svg" viewBox="0 0 1440 424" role="img" aria-labelledby="inv-flow-title inv-flow-desc">
         <title id="inv-flow-title">AI 驱动投资流程图</title>
-        <desc id="inv-flow-desc">四列：多源数据接入、AI 信号挖掘、组合与风控优化、智能交易执行。</desc>
-        <rect x="34" y="24" width="1372" height="724" fill="#ffffff" stroke="#e6ebf2" stroke-width="1.2"/>
-        <g stroke="#e6ebf2" stroke-width="1">
-          <line x1="374" y1="24" x2="374" y2="748"/>
-          <line x1="716" y1="24" x2="716" y2="748"/>
-          <line x1="1058" y1="24" x2="1058" y2="748"/>
-          <line x1="34" y1="168" x2="1406" y2="168"/>
-          <line x1="34" y1="628" x2="1406" y2="628"/>
-        </g>
+        <desc id="inv-flow-desc">四步：多源数据接入、AI 信号挖掘、组合与风控优化、信号提醒。</desc>
         <g id="inv-hdr"></g>
         <g id="inv-bundleBase"></g>
         <g id="inv-bundleGlow"></g>
@@ -369,49 +360,27 @@
     </div>
 
     <div class="inv-pick">
-      <div class="inv-pick-head">
-        <div class="kicker">STRATEGIES</div>
-        <h3>选择策略</h3>
-        <span class="inv-hint">点击进入对应策略页</span>
+      <div class="inv-cats" id="inv-seg" role="tablist" aria-label="策略类别">
+        <button class="inv-cat on" type="button" role="tab" aria-selected="true" data-invcat="stock">股票策略</button>
+        <button class="inv-cat" type="button" role="tab" aria-selected="false" data-invcat="future">期货策略</button>
+        <button class="inv-cat" type="button" role="tab" aria-selected="false" data-invcat="option">期权策略</button>
       </div>
-      <div class="seg inv-seg" id="inv-seg" role="tablist" aria-label="策略类别">
-        <button class="seg-btn on" type="button" role="tab" aria-selected="true" data-invcat="stock">股票策略</button>
-        <button class="seg-btn" type="button" role="tab" aria-selected="false" data-invcat="future">期货策略</button>
-        <button class="seg-btn" type="button" role="tab" aria-selected="false" data-invcat="option">期权策略</button>
-      </div>
+      <span class="inv-sep" aria-hidden="true"></span>
 
       <div class="inv-panel on" data-invpanel="stock">
-        <a class="inv-card" href="#a-share/alloc">
-          <span class="inv-card-k">指数策略</span>
-          <span class="inv-card-d">沪深300 六维状态打分 · 仓位分级</span>
-          <span class="inv-card-go">进入 →</span>
-        </a>
-        <a class="inv-card" href="#sector">
-          <span class="inv-card-k">板块策略</span>
-          <span class="inv-card-d">20 主题 · 38 细分 · 两层动量轮动</span>
-          <span class="inv-card-go">进入 →</span>
-        </a>
-        <span class="inv-card is-off" aria-disabled="true">
-          <span class="inv-card-k">个股策略 <em>未上线</em></span>
-          <span class="inv-card-d">个股基本面与量价打分 · 敬请期待</span>
-        </span>
+        <a class="inv-go" href="#a-share/alloc">指数策略<i>→</i></a>
+        <a class="inv-go" href="#sector">板块策略<i>→</i></a>
+        <span class="inv-go is-off">个股策略<em>未上线</em></span>
       </div>
 
       <div class="inv-panel" data-invpanel="future">
-        <a class="inv-card" href="#cta">
-          <span class="inv-card-k">CTA 策略</span>
-          <span class="inv-card-d">25 个商品期货 · 多周期三通道 · 目标波动 15%</span>
-          <span class="inv-card-go">进入 →</span>
-        </a>
+        <a class="inv-go" href="#cta">CTA 策略<i>→</i></a>
       </div>
 
       <div class="inv-panel" data-invpanel="option">
-        <a class="inv-card" href="#option">
-          <span class="inv-card-k">股指期权策略</span>
-          <span class="inv-card-d">一策略三触发 · 急跌买入期权 · 固定金额下注</span>
-          <span class="inv-card-go">进入 →</span>
-        </a>
+        <a class="inv-go" href="#option">股指期权策略<i>→</i></a>
       </div>
+    </div>
     </div>
   </div>
 </section>
@@ -1400,7 +1369,7 @@
 <script src="sector_strat.js?v=2026121901"></script>
 <script src="strategy_monitor.js?v=2026121901"></script>
 <script src="catalyst_pool.js?v=2026121901"></script>
-<script src="invest.js?v=2026122201"></script>
+<script src="invest.js?v=2026122202"></script>
 <script src="app.js?v=2026122201"></script>
 </body>
 </html>
