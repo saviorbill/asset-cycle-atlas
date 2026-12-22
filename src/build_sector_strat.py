@@ -313,7 +313,17 @@ def run_sector_paper(picks, signal_date):
     tw = {p["code"]: p["weight"] / 100.0 for p in picks}
     code2name = {p["code"]: p["label"] for p in picks}
     code2name[PAPER_CASH_CODE] = "短融ETF"
-    px = load_paper_px(list(tw.keys()))
+    # 旧持仓（以及待卖出的代码）也要取价，否则换仓日旧持仓缺价会在逐日估值里 KeyError
+    held = []
+    if os.path.exists(STATE_FP):
+        try:
+            _st0 = json.load(open(STATE_FP, encoding="utf-8"))
+            if _st0.get("version") == "v3_paper":
+                held = list((_st0.get("positions") or {}).keys())
+                held += [x["code"] for x in ((_st0.get("pending") or {}).get("sell") or [])]
+        except Exception:
+            held = []
+    px = load_paper_px(list(tw.keys()) + held)
     data_max = max(df.index.max() for df in px.values())
 
     if os.path.exists(STATE_FP):
