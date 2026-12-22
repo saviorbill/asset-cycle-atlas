@@ -407,7 +407,9 @@ def run_sector_paper(picks, signal_date):
 def main():
     cal, ret_t, amt_t, hyb_ret, is_etf, etf_c, sig_t, sig_g, rel_t, rel_g, b_nav = load_inputs()
     sub_cal = cal[cal >= "2017-01-06"]
-    fri = [d for d in pd.Series(sub_cal, index=sub_cal).resample("W-FRI").last().dropna()]
+    # 周频评估日 = 每个完整交易周的最后交易日；未走完的本周不当作周五（避免周中拿最新一天当评估日）
+    _wk = pd.Series(sub_cal, index=sub_cal).resample("W-FRI").last().dropna()
+    fri = [v for k, v in _wk.items() if k <= sub_cal[-1]]
     fri_set = set(fri)
 
     # 两层策略（周频评估） + 原20主题Top1双周对照
@@ -536,7 +538,7 @@ def main():
     next_fri = last_d + pd.Timedelta(days=(4 - last_d.weekday()) % 7 or 7)
 
     # 正式模拟盘（100 万本金，今日建账，下周一开盘成交）
-    paper = run_sector_paper(picks, str(last_d.date()))
+    paper = run_sector_paper(picks, str(last_fri.date()))
 
     stats_tbl = [dict(name="本策略", **st)]
     for name, n_s in [("20主题等权", ew_nav), ("沪深300", hs_nav)]:
