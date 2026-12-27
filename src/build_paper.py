@@ -68,24 +68,32 @@ def next_monday(d):
 
 
 def target_weights(codes):
-    """从 alloc/sixdim 读最新目标权重（Top2 各半；股指腿在闸门关闭时换短融）。"""
+    """从 alloc.js 的 signal（最近已完成的周五正式信号）读取目标权重，与回测信号严格一致。"""
     A = load_js("alloc.js", "alloc")
-    S = load_js("sixdim.js", "sixdim")
     cash_code = codes["短融ETF"]
-    i300 = next(x for x in S["indices"] if x["key"] == "沪深300")
-    # 硬闸门（与 build_alloc 一致）：≥0 满仓权益；<0 清零，清出的部分换短融
-    f300 = i300["scores"]["fast"] or 0
-    gpos = 1.0 if f300 >= 0 else 0.0
-    picks = [r["name"] for r in A["ranking"] if r["pick"]]
+    sig = A.get("signal")
+    if sig:
+        f300 = float(sig["f_score"] or 0.0)
+        gm = float(sig["gate_mult"])
+        picks = list(sig["picks"])
+        asof = sig["date"]
+    else:
+        S = load_js("sixdim.js", "sixdim")
+        i300 = next(x for x in S["indices"] if x["key"] == "沪深300")
+        f300 = i300["scores"]["fast"] or 0
+        gm = 1.0 if f300 >= 0 else (0.5 if f300 >= -0.4 else 0.0)
+        picks = [r["name"] for r in A["ranking"] if r["pick"]]
+        asof = A["asof"]
     tw = {}
     for p in picks:
         if p in EQ_NAMES:
-            tw[codes[p]] = tw.get(codes[p], 0) + 0.5 * gpos
-            if gpos < 1:
-                tw[cash_code] = tw.get(cash_code, 0) + 0.5 * (1 - gpos)
+            tw[codes[p]] = tw.get(codes[p], 0) + 0.5 * gm
+            if gm < 1:
+                tw[cash_code] = tw.get(cash_code, 0) + 0.5 * (1 - gm)
         else:
             tw[codes[p]] = tw.get(codes[p], 0) + 0.5
-    return tw, A["asof"], bool(gpos >= 1), picks
+    tw = {k: v for k, v in tw.items() if v > 1e-6}
+    return tw, asof, bool(gm >= 1), picks
 
 
 def main():
@@ -104,33 +112,56 @@ def main():
     # ---------- 1. 结算挂起订单（执行日开盘价已入库） ----------
     pdg = st.get("pending")
     if pdg:
-        ed = pd.Timestamp(pdg["exec_date"])
-        ok = all(ed in px[c].index for c in list(pdg["target"].keys()) + [p["code"] for p in pdg.get("sell", [])])
-        if ok and ed <= data_max:
-            # 先卖
-            for leg in pdg.get("sell", []):
-                p = float(px[leg["code"]].loc[ed, "open"])
-                st["cash"] += leg["shares"] * p * (1 - COST)
-                st["positions"].pop(leg["code"], None)
-                st["trades"].append(dict(d=str(ed.date()), side="卖出", code=leg["code"],
-                                         name=code2name.get(leg["code"], leg["code"]),
-                                         px=round(p, 3), shares=int(leg["shares"])))
-            nav_now = st["cash"] + sum(sh * float(px[c].loc[ed, "open"])
-                                       for c, sh in st["positions"].items() if ed in px[c].index)
-            # 后买（按目标权重 × 当前净值）
-            for code, wgt in pdg["target"].items():
+        ed_req = pd.Timestamp(pdg["exec_date"])
+        need_c = sorted(set(list(pdg["target"].keys()) + list(st["positions"].keys())))
+        ok = all(c in px for c in need_c)
+        ed = None
+        if ok:
+            avail_days = None
+            for c in need_c:
+                ds = px[c].index[(px[c].index >= ed_req) & (px[c].index <= data_max)]
+                if len(ds) == 0:
+                    ok = False
+                    break
+                avail_days = ds[0] if avail_days is None else max(avail_days, ds[0])
+            if ok and avail_days is not None and avail_days <= data_max:
+                ed = avail_days
+        if ed is not None:
+            nav_now = st["cash"] + sum(sh * float(px[c].loc[ed, "open"]) for c, sh in st["positions"].items() if c in px and ed in px[c].index)
+            # 先卖超配与调出部分（使各资产权重向目标靠拢）
+            for c in list(st["positions"].keys()):
+                if c not in px or ed not in px[c].index:
+                    continue
+                p = float(px[c].loc[ed, "open"])
+                sh_now = st["positions"][c]
+                cur_val = sh_now * p
+                tgt_val = pdg["target"].get(c, 0.0) * nav_now
+                if pdg["target"].get(c, 0.0) == 0 or cur_val - tgt_val > max(500.0, 0.002 * nav_now):
+                    sh_sell = sh_now if pdg["target"].get(c, 0.0) == 0 else min(sh_now, int((cur_val - tgt_val) / (p * (1 - COST))))
+                    if sh_sell > 0:
+                        st["cash"] += sh_sell * p * (1 - COST)
+                        left = sh_now - sh_sell
+                        if left > 0:
+                            st["positions"][c] = left
+                        else:
+                            st["positions"].pop(c, None)
+                        st["trades"].append(dict(d=str(ed.date()), side="卖出", code=c,
+                                                 name=code2name.get(c, c), px=round(p, 3), shares=int(sh_sell)))
+            nav_now = st["cash"] + sum(sh * float(px[c].loc[ed, "open"]) for c, sh in st["positions"].items() if c in px and ed in px[c].index)
+            # 后买缺口部分（整手份额，余款留现金按短融计息）
+            for code, wgt in sorted(pdg["target"].items(), key=lambda kv: -kv[1]):
+                if code not in px or ed not in px[code].index:
+                    continue
                 p = float(px[code].loc[ed, "open"])
                 cur_val = st["positions"].get(code, 0) * p
                 buy_val = wgt * nav_now - cur_val
                 if buy_val > 1:
-                    # 整数份额：不足 1 份的余款留在现金（按短融计息，不再碎股）
-                    sh = int(buy_val / (p * (1 + COST)))
+                    sh = int(min(buy_val / (p * (1 + COST)), st["cash"] / (p * (1 + COST))))
                     if sh > 0:
                         st["cash"] -= sh * p * (1 + COST)
                         st["positions"][code] = st["positions"].get(code, 0) + sh
                         st["trades"].append(dict(d=str(ed.date()), side="买入", code=code,
-                                                 name=code2name.get(code, code),
-                                                 px=round(p, 3), shares=int(sh)))
+                                                 name=code2name.get(code, code), px=round(p, 3), shares=int(sh)))
             if st["inception"] is None:
                 st["inception"] = str(ed.date())
             st["pending"] = None
@@ -161,22 +192,25 @@ def main():
                     v += sh * float(s.asof(d))
                 st["nav"].append(dict(d=ds, nav=round(v / INIT_CAP, 4)))
 
-    # ---------- 3. 最新信号 → 挂单（未成交挂单在目标权重变化时同步刷新） ----------
+    # ---------- 3. 最新已完成周五信号 → 挂下一交易日（周一）开盘单；非新信号周不周中自动调仓 ----------
     tw, asof, gate_on, picks = target_weights(codes)
-    cur_codes = set(st["positions"].keys())
-    tgt_codes = set(tw.keys())
     old_pdg = st.get("pending")
-    pdg_stale = old_pdg is not None and {k: round(float(v), 6) for k, v in old_pdg.get("target", {}).items()} != \
-        {k: round(float(v), 6) for k, v in tw.items()}
-    if asof != st.get("last_signal_asof") or pdg_stale or (old_pdg is None and cur_codes != tgt_codes):
-        exec_date = str(next_monday(asof).date())
-        # 与当前持仓（按代码集合）不同才挂单；权重漂移不折腾
-        need = cur_codes != tgt_codes or (not cur_codes and tw)
+    if asof > (st.get("last_signal_asof") or "") or (old_pdg is not None and st.get("last_signal_asof") != asof):
+        last_d = pd.Timestamp(st["nav"][-1]["d"]) if st["nav"] else data_max
+        cur_vals = {c: sh * float(px[c]["close"].asof(last_d)) for c, sh in st["positions"].items() if c in px}
+        tot_now = st["cash"] + sum(cur_vals.values())
+        need = True
+        if tot_now > 0:
+            need = any(abs(cur_vals.get(c, 0.0) / tot_now - tw.get(c, 0.0)) > 0.02 for c in set(list(cur_vals.keys()) + list(tw.keys())))
         if need:
-            sell = [dict(code=c, shares=sh) for c, sh in st["positions"].items() if c not in tgt_codes]
-            tgt_txt = " + ".join("%s %.0f%%" % (code2name.get(c, c), w * 100) for c, w in tw.items())
-            st["pending"] = dict(signal_date=asof, exec_date=exec_date, target=tw, sell=sell,
-                                 note="评分 %s，调仓至 %s" % (asof, tgt_txt))
+            exec_date = str(next_monday(asof).date())
+            tgt_txt = " + ".join("%s %.0f%%" % (code2name.get(c, c), w * 100) for c, w in tw.items() if w > 1e-6)
+            st["pending"] = dict(signal_date=asof, exec_date=exec_date, target=tw, sell=[],
+                                 note="调仓至 " + (tgt_txt or "现金"))
+        else:
+            st["pending"] = None
+        st["last_signal_asof"] = asof
+    elif not st.get("last_signal_asof"):
         st["last_signal_asof"] = asof
 
     json.dump(st, open(STATE, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
@@ -197,7 +231,7 @@ def main():
         nav_history=nav[-520:], positions=pos_view, pending=st.get("pending"),
         trades=st["trades"][-40:], gate_on=gate_on, signal_asof=asof,
         picks=picks, init_cap=INIT_CAP,
-        method="实盘模拟：每周五收盘评分（与策略页同口径），下周一开盘价成交，双边万五已扣。"
+        method="实盘模拟：每周五收盘出正式信号，如需调仓在下周一开盘价成交（节前节后顺延至下一交易日），双边万五已扣。"
                "按整数份额下单（不允许碎股），不足 1 份的余款留在现金并按短融ETF(%s)日收益计息。"
                "虚拟本金 100 万，净值按收盘价逐日估值。" % cash_code,
     )

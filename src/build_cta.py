@@ -2,8 +2,8 @@
 """CTA 策略数据构建（前 8 名 精简版）→ web/cta.js
 
 策略：20 日/10 日、55 日/20 日、120 日/60 日三组通道投票 · 120 日趋势效率比≥0.08 · 基差复合 · 周五按综合分优选 前 8 名（单板块≤2，
-缓冲带+8）· 板块风险预算 · 组合目标波动 15%。
-模拟盘：周五收盘生成目标仓位 → 下周一开盘价成交（应用数据/cta_paper_state.json 逐周结算）。
+缓冲带+8）定方向与单位，仓位风控每日调整（周定方向、日频调敞口）。
+回测与模拟盘执行口径一致：每日收盘确定目标敞口 → 下一交易日开盘价成交，含移仓成本、不计额外固定利息。
 """
 import json
 import os
@@ -148,13 +148,45 @@ def compute_cta(data, carry, target_vol=TARGET_VOL):
 
     gross = raw_w.sum(axis=1)
     scale_cap = np.where(gross > 3.5, 3.5 / gross.replace(0, np.nan), 1.0)
-    port_raw = (rets.mul(scale_cap, axis=0)).sum(axis=1)
-    rv = port_raw.ewm(halflife=20).std().shift(1) * np.sqrt(244)
-    vol_scale = (target_vol / rv.replace(0, np.nan)).clip(upper=2.5).fillna(1.0)
-    port_ret = port_raw * vol_scale
+    vol_scale = (target_vol / (rets.mul(scale_cap, axis=0).sum(axis=1).ewm(halflife=20).std().shift(1) * np.sqrt(244)).replace(0, np.nan)).clip(upper=2.5).fillna(1.0)
+    # 目标敞口：T 日收盘后确定（与模拟盘挂单 weights_now 同源），T+1 日开盘执行
     exposure = pd.DataFrame({k: signed_units[k] * sec_scale[sec_map[k]] * scale_cap * vol_scale for k in data})
-    turnover = exposure.diff().abs().sum(axis=1) * COST
-    daily_ret = port_ret - turnover + 0.015 / 244.0
+
+    # 日度精确回测（保留周定方向、日频调敞口；T 收盘目标敞口 → T+1 开盘成交；含移仓成本；不额外加固定利息）
+    from config import DATA_DIR as _DD
+    cmd_dir = os.path.join(_DD, "ml_data", "cmdty")
+    roll_flag = pd.DataFrame(False, index=cal, columns=list(data.keys()))
+    for k in data:
+        sym = k.split("_", 1)[1]
+        mp_fp = os.path.join(cmd_dir, "map_%s.parquet" % sym)
+        if os.path.exists(mp_fp):
+            mp = pd.read_parquet(mp_fp)
+            mp["dt"] = pd.to_datetime(mp["trade_date"].astype(str))
+            mc = mp.sort_values("dt").drop_duplicates("dt").set_index("dt")["mapping_ts_code"].reindex(cal).ffill()
+            roll_flag[k] = (mc != mc.shift(1)).fillna(False)
+
+    a_open_df = pd.DataFrame({k: data[k]["a_open"].reindex(cal) for k in data})
+    a_close_df = pd.DataFrame({k: data[k]["a_close"].reindex(cal) for k in data})
+    on_gap = (a_open_df / a_close_df.shift(1) - 1.0).fillna(0.0)
+    in_ret = (a_close_df / a_open_df - 1.0).fillna(0.0)
+
+    # exposure[i] 由截至 i-1 日的数据计算（signed_units 与 vol_scale 均已 shift(1)），在 i 日开盘执行
+    cols_k = list(data.keys())
+    e_prev = np.zeros(len(cols_k))   # 昨日收盘后的持仓权重
+    daily_ret_list = []
+    for i, d in enumerate(cal):
+        r_on_vec = on_gap.loc[d].values
+        port_on = float(np.dot(e_prev, r_on_vec))   # 旧持仓吃隔夜跳空
+        e_target = exposure.iloc[i].values          # 今日开盘执行的目标敞口
+        turn = float(np.abs(e_target - e_prev * (1.0 + r_on_vec)).sum())
+        roll_turn = float(np.abs(e_target[roll_flag.loc[d].values]).sum()) if i > 0 else 0.0
+        r_in_vec = in_ret.loc[d].values
+        r_in = float(np.dot(e_target, r_in_vec))     # 新目标敞口吃开盘到收盘收益
+        daily_ret_list.append(port_on + r_in - turn * COST - roll_turn * COST)
+        # 收盘后持仓权重随日内收益漂移
+        e_prev = e_target * (1.0 + r_in_vec) / max(1e-9, 1.0 + r_in)
+    daily_ret = pd.Series(daily_ret_list, index=cal)
+    daily_ret = pd.Series(daily_ret_list, index=cal)
 
     # 当前截面（最新交易日，日频）：前 8 名 名单与权重
     last_d = cal[-1]
@@ -170,8 +202,9 @@ def compute_cta(data, carry, target_vol=TARGET_VOL):
             r["rank"] = chosen_sorted.index(k) + 1
             r["in_pool"] = True
             r["dir"] = "多" if signed_units.loc[last_d, k] > 0 else "空"
-            r["weight"] = round(float(raw_w.loc[last_d, k] * min(last_vs, 2.5)) * 100, 1)
-            weights_now[k] = float(r["weight"]) / 100.0 * (1 if r["dir"] == "多" else -1)
+            w_signed = float(exposure.loc[last_d, k])   # 与回测目标敞口完全一致（含板块预算、总敞口上限与目标波动缩放）
+            r["weight"] = round(abs(w_signed) * 100, 1)
+            weights_now[k] = w_signed
         else:
             r["weight"] = 0.0
     live_snap = (latest_day.strftime("%Y-%m-%d"),
@@ -235,9 +268,11 @@ def update_paper(data, weights_now, sig_rows, latest_day):
                                dir="多" if w > 0 else "空", weight=round(abs(w) * 100, 1), px=round(p_open, 2)))
             # 暂存开盘基准，用于首次结算
             old.setdefault("entry_px", {})[k] = (d_exec.strftime("%Y-%m-%d"), ret_hold)
-        # 首次结算：从开盘到最新收盘
+        # 首次结算：扣除调仓双边换手成本（与回测口径一致），并从开盘到最新收盘计收益
         if ex_d <= latest_day:
-            r0 = sum(old["entry_px"].get(k, (None, 0))[1] * w for k, w in new_pos.items())
+            old_w_map = old.get("weights", {}) or {}
+            turn_abs = sum(abs(float(new_pos.get(k, 0.0)) - float(old_w_map.get(k, 0.0))) for k in set(new_pos) | set(old_w_map))
+            r0 = sum(old["entry_px"].get(k, (None, 0))[1] * w for k, w in new_pos.items()) - turn_abs * COST
             nav *= (1 + r0)
             if not hist or hist[-1]["d"] != latest_day.strftime("%Y-%m-%d"):
                 hist.append(dict(d=latest_day.strftime("%Y-%m-%d"), nav=round(nav, 4)))
@@ -318,7 +353,7 @@ def main():
         paper=paper,
         method="25 个商品期货主力连续复权 · 20 日/10 日、55 日/20 日、120 日/60 日三组通道投票（≥2 通道同向开仓）· 120 日趋势效率比≥0.08 趋势过滤 · "
                "基差同向满仓/反向半仓 · 周五按综合分优选 前 8 名（单板块≤2、缓冲带+8）并确定下周方向与单位 · "
-               "板块敞口≤1/3 · 组合目标波动 15%（总敞口≤3.5 倍）按日调整 · 下一交易日开盘成交 · 双边万四成本已扣。",
+               "板块敞口≤1/3 · 组合目标波动 15%（总敞口≤3.5 倍）按日调整 · 每日收盘定目标敞口、下一交易日开盘成交 · 含移仓与双边万四成本。",
     )
     with open(OUT, "w", encoding="utf-8") as f:
         f.write("/* generated by src/build_cta.py */\nwindow.WAW = window.WAW || {};\nwindow.WAW.cta=")

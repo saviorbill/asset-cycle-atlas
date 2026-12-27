@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """一键更新：重算市场聚合 + 行业主题 + 生成网站数据。
 
-用法：python3 run.py
+用法：python3 run.py [--site-only]（--site-only 跳过周报 build_weekly_report 与公众号版 build_mp_report）
 """
 import os, sys, subprocess
 
@@ -45,12 +45,15 @@ if __name__ == "__main__":
     run("build_silver_six.py")
     run("build_metal_kline.py")
     run("build_paper.py")
-    run("build_weekly_report.py")
+    site_only = "--site-only" in sys.argv
+    if not site_only:
+        run("build_weekly_report.py")
     run("build_weekly_changes.py")
     run("build_sector_weekly.py")
     run("build_sector_rotation.py")
     run("build_sector_strat.py")
-    run("build_mp_report.py")
+    if not site_only:
+        run("build_mp_report.py")
     run("build_factor_factory.py")
     run("build_regime_ic.py")
     run("build_astate.py")

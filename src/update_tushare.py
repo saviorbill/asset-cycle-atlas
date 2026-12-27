@@ -133,11 +133,28 @@ def call(pro, name, **params):
         return None
     fn = getattr(pro, name)
     last = None
-    import concurrent.futures
+    import queue
+    import threading
     for attempt in range(RETRY):
         try:
-            with concurrent.futures.ThreadPoolExecutor(max_workers=1) as ex:
-                df = ex.submit(fn, **params).result(timeout=30)
+            box = queue.Queue(maxsize=1)
+
+            def _worker():
+                try:
+                    box.put((True, fn(**params)))
+                except BaseException as exc:
+                    box.put((False, exc))
+
+            # 守护线程超时后不再 join 等待，避免 ThreadPoolExecutor shutdown(wait=True) 永久卡死
+            t = threading.Thread(target=_worker, daemon=True)
+            t.start()
+            t.join(timeout=25)
+            if t.is_alive():
+                raise TimeoutError("请求超过25s未返回(已放弃本次线程)")
+            ok, val = box.get_nowait()
+            if not ok:
+                raise val
+            df = val
             time.sleep(SLEEP)
             if df is None or len(df) == 0:
                 return None

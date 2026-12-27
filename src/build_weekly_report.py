@@ -463,7 +463,7 @@ TEMPLATE = """<!DOCTYPE html>
       <li>评分 &lt; 0 时 A股仓位换短融ETF；黄金/国债/纳指不受影响</li></ul></div>
   </div>
 
-  <div class="foot">Where are we? · 每周观察 ｜ 指数/ETF 为交易所收盘，海外指数为公开行情；回测含双边万五成本、信号滞后 1 周；
+  <div class="foot">Where are we? · 每周观察 ｜ 指数/ETF 为交易所收盘，海外指数为公开行情；回测含双边万五成本、信号周五收盘生成下周一开盘价成交；
   参数全部先验、无样本内拟合。历史规律不构成投资建议。</div>
 
 <script src="echarts.min.js"></script>

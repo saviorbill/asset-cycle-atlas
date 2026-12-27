@@ -1,11 +1,12 @@
 # -*- coding: utf-8 -*-
-"""A股板块两层进攻轮动策略 → web/sector_strat.js
+"""本策略（板块主线进攻轮动 + 美联储S1港股准入）→ web/sector_strat.js
 
-第一层（定主线）：20 大主题（市值加权）进攻得分 = 80% × 120日相对沪深300超额分位 + 20% × 20日相对超额分位，只选第 1 名主线。
-第二层（选细分）：在主线内部，按同一进攻得分选前 2 个细分板块，权重 60% / 40%（不足 2 个细分时余仓留现金）。
-数据口径：细分 ETF 上市满 120 个交易日且近 20 日日均成交额 ≥ 0.05 亿元前，使用全 A 面板聚合的市值加权细分行业指数；
-         满足条件后切换为真实 ETF 复权日收益（close / pre_close - 1，含分红除权）。
-调仓执行：每周五收盘评估，周五收盘价成交（尾盘竞价可执行），单边万五按换手双边扣除。
+规则：
+- 第一层：20 个 A 股大主题（市值加权）进攻得分；当美联储点阵宽松信号 S1 开启时，3 个港股主题组（固定全收益指数信号）一并参与主线竞争，S1 关闭则港股退出竞争。第 1 名领先当前主线超过 3 分才换主线；
+- 第二层：主线内按全收益指数进攻得分选 Top2，权重 60%/40%（不足 2 个余仓进短融），实盘标的为固定 ETF；
+- 闸门（进攻型）：沪深300 六维快频分 F≥−0.15 满仓、−0.65≤F<−0.15 半仓、F<−0.65 清仓；余仓配国债趋势（10年国债ETF在MA60上方配国债，线下回短融）；
+- 执行：周五收盘出信号、下一交易日开盘价成交，单边万五按换手双边扣除，闲置资金按 511360 日收益计息。
+兼容说明：保留 SECTOR_GROUPS / GROUP_ETF / GROUP_TO_IND / load_inputs() 供下游观察池与更新脚本导入。
 """
 import json
 import os
@@ -254,216 +255,408 @@ def load_old_curves(dates):
     return old_top5
 
 
+def _emp_pct(val_ser, base_df):
+    """将序列值映射到基准矩阵当日截面分布中的精确平均秩分位（0~1），保证与基准 rank(pct=True) 同标尺。"""
+    b = base_df.values
+    ok = ~np.isnan(b)
+    n = ok.sum(axis=1)
+    v = val_ser.values[:, None]
+    less = ((b < v) & ok).sum(axis=1)
+    eq = ((b == v) & ok).sum(axis=1)
+    out = np.where(n > 0, (less + (eq + 1.0) / 2.0) / np.where(n > 0, n, 1.0), np.nan)
+    return pd.Series(out, index=val_ser.index)
+
+
 PAPER_INIT_CAP = 1_000_000.0
 PAPER_CASH_CODE = "511360.SH"
-PAPER_PX_CACHE = os.path.join(CACHE_DIR, "paper_etf_daily.parquet")
-
-
-def _fetch_em_etf(code, beg_ymd):
-    """东财公开接口补齐 ETF 不复权日线（Tushare 过期时保证模拟盘能取到最新价）。"""
-    import urllib.request
-    secid = ("1." if code.endswith(".SH") else "0.") + code.split(".")[0]
-    url = ("https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=%s"
-           "&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f52,f53,f54,f55,f56,f57"
-           "&klt=101&fqt=0&beg=%s&end=20500101" % (secid, beg_ymd))
-    import time
-    d = None
-    for attempt in range(3):
-        try:
-            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0", "Referer": "https://quote.eastmoney.com/"})
-            with urllib.request.urlopen(req, timeout=10) as r:
-                d = json.loads(r.read().decode())
-            break
-        except Exception:
-            if attempt == 2:
-                raise
-            time.sleep(1.2 * (attempt + 1))
-    d = d or {}
-    rows = []
-    for line in (d.get("data") or {}).get("klines", []):
-        p = line.split(",")
-        rows.append(dict(ts_code=code, date=pd.Timestamp(p[0]), open=float(p[1]), close=float(p[2])))
-    return pd.DataFrame(rows)
+PAPER_VERSION = "v4_c5_clean"
+MAIN_BUF = 3.0
+GATE_FULL_TH = -0.15
+GATE_HALF_TH = -0.65
+BOND_MA_N = 60
 
 
 def load_paper_px(codes):
+    """模拟盘定价：优先干净口径 fund_daily 缓存，缺失日期回退本地 ETF 日线表（不使用外部网页补价）。"""
     need = sorted(set(codes) | {PAPER_CASH_CODE})
+    frames = []
+    clean_pq = os.path.join(CACHE_DIR, "sector_clean_etf_daily.parquet")
+    if os.path.exists(clean_pq):
+        c = pd.read_parquet(clean_pq)
+        c = c[c["etf_code"].isin(need)]
+        if len(c):
+            frames.append(c[["etf_code", "date", "open", "close"]].rename(columns={"etf_code": "ts_code"}))
     base = pd.read_csv(ETF_DAILY_CSV, usecols=["ts_code", "trade_date", "open", "close"])
     base = base[base["ts_code"].isin(need)].copy()
-    base["date"] = pd.to_datetime(base["trade_date"].astype(str))
-    frames = [base[["ts_code", "date", "open", "close"]]]
-    today = pd.Timestamp.today().normalize()
-    for c in need:
-        sub = base[base["ts_code"] == c]
-        last_d = sub["date"].max() if len(sub) else pd.Timestamp("2020-01-01")
-        if last_d < today - pd.Timedelta(days=1):
-            try:
-                em = _fetch_em_etf(c, (last_d + pd.Timedelta(days=1)).strftime("%Y%m%d"))
-                if len(em):
-                    frames.append(em)
-            except Exception as e:
-                print("  [模拟盘] 东财补价 %s 失败：%s" % (c, e))
-    df = pd.concat(frames, ignore_index=True).drop_duplicates(["ts_code", "date"], keep="last").sort_values(["ts_code", "date"])
-    df.to_parquet(PAPER_PX_CACHE, index=False)
-    return {c: g.set_index("date").sort_index() for c, g in df.groupby("ts_code")}
+    base["date"] = pd.to_datetime(base["trade_date"].astype(str), format="%Y%m%d")
+    frames.append(base[["ts_code", "date", "open", "close"]])
+    df = pd.concat(frames, ignore_index=True)
+    df = df.drop_duplicates(["ts_code", "date"], keep="first").sort_values(["ts_code", "date"])
+    return {code: g.set_index("date").sort_index() for code, g in df.groupby("ts_code")}
 
 
-def run_sector_paper(picks, signal_date):
-    """板块策略正式模拟盘：虚拟本金 100 万，周五信号 → 下周一开盘整手成交，余款按短融ETF计息，逐日估值。"""
-    tw = {p["code"]: p["weight"] / 100.0 for p in picks}
-    code2name = {p["code"]: p["label"] for p in picks}
+def run_sector_paper(target_picks, signal_date):
+    """正式模拟盘：100 万本金，周五信号 → 下一交易日开盘整手调仓，闲置资金按短融ETF收益计息。"""
+    tw = {p["code"]: float(p["weight"]) / 100.0 for p in target_picks}
+    code2name = {p["code"]: p["label"] for p in target_picks}
     code2name[PAPER_CASH_CODE] = "短融ETF"
-    # 旧持仓（以及待卖出的代码）也要取价，否则换仓日旧持仓缺价会在逐日估值里 KeyError
-    held = []
-    if os.path.exists(STATE_FP):
-        try:
-            _st0 = json.load(open(STATE_FP, encoding="utf-8"))
-            if _st0.get("version") == "v3_paper":
-                held = list((_st0.get("positions") or {}).keys())
-                held += [x["code"] for x in ((_st0.get("pending") or {}).get("sell") or [])]
-        except Exception:
-            held = []
-    px = load_paper_px(list(tw.keys()) + held)
-    data_max = max(df.index.max() for df in px.values())
+    st = json.load(open(STATE_FP, encoding="utf-8")) if os.path.exists(STATE_FP) else {}
+    # 补齐历史已成交持仓的 ETF 中文简称（避免展示裸代码）
+    short_by_code = {}
+    try:
+        from sector_clean_data import SHORT_ETF as _SE
+        _m = pd.read_csv(os.path.join(APP_DATA, "sector_clean_master.csv"), usecols=["track", "etf_code"])
+        short_by_code = {r["etf_code"]: _SE.get(r["track"], r["track"]) for _, r in _m.iterrows()}
+    except Exception:
+        short_by_code = {}
+    short_by_code.update({"512690.SH": "酒ETF", "159151.SZ": "食品ETF", "511260.SH": "10年国债ETF"})
+    for c in (st.get("positions") or {}).keys():
+        if c not in code2name:
+            code2name[c] = short_by_code.get(c, c)
 
-    if os.path.exists(STATE_FP):
-        st = json.load(open(STATE_FP, encoding="utf-8"))
-    else:
-        st = {}
-    if st.get("version") != "v3_paper":
+    held = list((st.get("positions") or {}).keys())
+    if st.get("pending"):
+        held += list(st["pending"].get("target", {}).keys())
+        held += [x["code"] for x in (st["pending"].get("sell") or [])]
+
+    # 升级到 C5 干净口径时保留净值、现金、持仓与成交历史，但旧挂单作废、按新模型重新评估调仓
+    if st.get("version") == "v3_paper":
+        st["version"] = PAPER_VERSION
+        st["pending"] = None
+        st["last_signal_asof"] = None
+    elif st.get("version") != PAPER_VERSION:
         today_s = pd.Timestamp.today().strftime("%Y-%m-%d")
-        st = dict(version="v3_paper", inception=today_s, cash=PAPER_INIT_CAP, positions={},
+        st = dict(version=PAPER_VERSION, inception=today_s, cash=PAPER_INIT_CAP, positions={},
                   pending=None, nav=[dict(d=today_s, nav=1.0)], trades=[], last_signal_asof=None)
 
-    # 1. 结算已到执行日且开盘价已入库的挂起订单
+    px = load_paper_px(list(tw.keys()) + held + [PAPER_CASH_CODE])
+    px = {c: df for c, df in px.items() if len(df)}
+    data_max = max(df.index.max() for df in px.values())
+    # 只按沪深300正式日线收盘日历结算与估值，避免盘中未收盘的部分K线被当成收盘净值
+    hs_days = pd.to_datetime(pd.read_csv(INDEX_CSV, usecols=["date"])["date"].astype(str), errors="coerce").dropna()
+    if len(hs_days):
+        data_max = min(data_max, hs_days.max())
+
+    # 1. 结算已到执行窗口且开盘价已入库的挂起订单（节假日自动顺延至下一交易日）
     pdg = st.get("pending")
     if pdg:
-        ed = pd.Timestamp(pdg["exec_date"])
-        ok = all(ed in px[c].index for c in list(pdg["target"].keys()) + [x["code"] for x in pdg.get("sell", [])])
-        if ok and ed <= data_max:
-            for leg in pdg.get("sell", []):
-                p = float(px[leg["code"]].loc[ed, "open"])
-                st["cash"] += leg["shares"] * p * (1 - COST)
-                st["positions"].pop(leg["code"], None)
-                st["trades"].append(dict(d=str(ed.date()), side="卖出", code=leg["code"],
-                                         name=code2name.get(leg["code"], leg["code"]), px=round(p, 3), shares=int(leg["shares"])))
-            nav_now = st["cash"] + sum(sh * float(px[c].loc[ed, "open"]) for c, sh in st["positions"].items())
-            for code, wgt in pdg["target"].items():
+        ed_req = pd.Timestamp(pdg["exec_date"])
+        need_c = list(set(list(pdg["target"].keys()) + list(st["positions"].keys())))
+        avail = None
+        ok = True
+        for c in need_c:
+            if c not in px:
+                ok = False
+                break
+            ds = px[c].index[(px[c].index >= ed_req) & (px[c].index <= data_max)]
+            if len(ds) == 0:
+                ok = False
+                break
+            d0 = ds[0]
+            avail = d0 if avail is None else max(avail, d0)
+        if ok and avail is not None and avail <= data_max:
+            ed = avail
+            nav_open = st["cash"] + sum(sh * float(px[c].loc[ed, "open"]) for c, sh in st["positions"].items() if c in px)
+            # 先卖出超配部分（含清仓）
+            for c in list(st["positions"].keys()):
+                if c not in px or ed not in px[c].index:
+                    continue
+                p = float(px[c].loc[ed, "open"])
+                sh_now = st["positions"][c]
+                cur_val = sh_now * p
+                tgt_val = pdg["target"].get(c, 0.0) * nav_open
+                if tgt_val == 0 or cur_val - tgt_val > max(500.0, 0.003 * nav_open):
+                    sh_sell = sh_now if tgt_val == 0 else min(sh_now, int((cur_val - tgt_val) / (p * (1 - COST))))
+                    if sh_sell > 0:
+                        st["cash"] += sh_sell * p * (1 - COST)
+                        left = sh_now - sh_sell
+                        if left > 0:
+                            st["positions"][c] = left
+                        else:
+                            st["positions"].pop(c, None)
+                        st["trades"].append(dict(d=str(ed.date()), side="卖出", code=c,
+                                                 name=code2name.get(c, c), px=round(p, 3), shares=int(sh_sell)))
+            nav_open = st["cash"] + sum(sh * float(px[c].loc[ed, "open"]) for c, sh in st["positions"].items() if c in px)
+            for code, wgt in sorted(pdg["target"].items(), key=lambda kv: -kv[1]):
+                if code not in px or ed not in px[code].index:
+                    continue
                 p = float(px[code].loc[ed, "open"])
-                buy_val = wgt * nav_now - st["positions"].get(code, 0) * p
-                if buy_val > 1:
-                    sh = int(buy_val / (p * (1 + COST)))
+                cur_val = st["positions"].get(code, 0) * p
+                buy_val = wgt * nav_open - cur_val
+                if buy_val > 1.0:
+                    sh = int(min(buy_val / (p * (1 + COST)), st["cash"] / (p * (1 + COST))))
                     if sh > 0:
                         st["cash"] -= sh * p * (1 + COST)
                         st["positions"][code] = st["positions"].get(code, 0) + sh
                         st["trades"].append(dict(d=str(ed.date()), side="买入", code=code,
                                                  name=code2name.get(code, code), px=round(p, 3), shares=int(sh)))
-            if not st.get("inception"):
-                st["inception"] = str(ed.date())
             st["pending"] = None
 
-    # 2. 逐日估值（含现金短融计息）
+    # 2. 逐交易日估值（闲置现金按短融ETF日收益计息）
     cash_ret = px[PAPER_CASH_CODE]["close"].pct_change() if PAPER_CASH_CODE in px else None
+    trade_days = px[PAPER_CASH_CODE].index if PAPER_CASH_CODE in px else pd.DatetimeIndex(sorted(set().union(*[set(df.index) for df in px.values()])))
     start = pd.Timestamp(st["inception"])
     done = {r["d"] for r in st["nav"]}
-    for d in pd.date_range(start, data_max, freq="B"):
+    for d in trade_days:
+        if d < start or d > data_max:
+            continue
         ds = str(d.date())
         if ds in done:
             continue
-        if cash_ret is not None:
-            st["cash"] *= (1 + float(cash_ret.asof(d) or 0.0))
-        v = st["cash"] + sum(sh * float(px[c]["close"].asof(d)) for c, sh in st["positions"].items())
+        if cash_ret is not None and d in cash_ret.index and pd.notna(cash_ret.loc[d]):
+            st["cash"] *= (1 + float(cash_ret.loc[d]))
+        v = st["cash"] + sum(sh * float(px[c]["close"].asof(d)) for c, sh in st["positions"].items() if c in px)
         st["nav"].append(dict(d=ds, nav=round(v / PAPER_INIT_CAP, 4)))
+    st["nav"] = sorted(st["nav"], key=lambda r: r["d"])
 
-    # 3. 最新周度信号 → 挂下周一开盘单（忽略比上次信号更旧的日期；未成交挂单在目标代码变化时同步刷新）
-    cur_codes, tgt_codes = set(st["positions"].keys()), set(tw.keys())
-    if signal_date > (st.get("last_signal_asof") or "") or (st.get("pending") is not None and cur_codes != tgt_codes):
-        if not st.get("last_signal_asof") and signal_date < pd.Timestamp.today().strftime("%Y-%m-%d"):
-            signal_date = pd.Timestamp.today().strftime("%Y-%m-%d")
-        d0 = pd.Timestamp(signal_date)
-        exec_date = str((d0 + pd.Timedelta(days=(7 - d0.weekday()) % 7 or 7)).date())
-        if cur_codes != tgt_codes or (not cur_codes and tw):
-            sell = [dict(code=c, shares=sh) for c, sh in st["positions"].items() if c not in tgt_codes]
-            st["pending"] = dict(signal_date=signal_date, exec_date=exec_date, target=tw, sell=sell,
-                                 note="调仓至 " + " + ".join("%s %.0f%%" % (code2name[c], w * 100) for c, w in tw.items()))
+    last_d = trade_days[trade_days <= data_max][-1]
+    # 3. 严格周频纪律：只在「新的周五信号日期」出现时挂下一交易日开盘单；
+    # 不因盘中改规则/模型升级做周中纠偏调仓，未成交的旧挂单也不随意改写目标。
+    cur_sig = (st.get("last_signal_asof") or "")
+    if signal_date > cur_sig:
+        cur_close_val = {c: sh * float(px[c]["close"].asof(last_d)) for c, sh in st["positions"].items() if c in px}
+        tot_close = st["cash"] + sum(cur_close_val.values())
+        tw_diff_ok = all(abs(cur_close_val.get(c, 0.0) / tot_close - tw.get(c, 0.0)) <= 0.02 for c in set(list(cur_close_val.keys()) + list(tw.keys()))) if tot_close > 0 else False
+        if not tw_diff_ok:
+            today = pd.Timestamp.today().normalize()
+            d0 = max(today, pd.Timestamp(signal_date))
+            ed = d0 + pd.Timedelta(days=1)
+            while ed.weekday() >= 5:
+                ed += pd.Timedelta(days=1)
+            cash_pct = max(0.0, 1.0 - sum(tw.values())) * 100
+            note_parts = ["%s %.0f%%" % (code2name[c], w * 100) for c, w in sorted(tw.items(), key=lambda kv: -kv[1])]
+            if cash_pct > 0.5:
+                note_parts.append("短融现金 %.0f%%" % cash_pct)
+            st["pending"] = dict(signal_date=signal_date, exec_date=str(ed.date()), target=tw,
+                                 note="调仓至 " + " + ".join(note_parts))
+        else:
+            st["pending"] = None
+        st["last_signal_asof"] = signal_date
+    elif not st.get("last_signal_asof"):
         st["last_signal_asof"] = signal_date
 
-    json.dump(st, open(STATE_FP, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    tmp = STATE_FP + ".tmp"
+    json.dump(st, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    os.replace(tmp, STATE_FP)
+
     nav_hist = st["nav"]
     cur_nav = nav_hist[-1]["nav"] if nav_hist else 1.0
-    last_d = pd.Timestamp(nav_hist[-1]["d"]) if nav_hist else data_max
-    tot = cur_nav * PAPER_INIT_CAP
-    pos_view = [dict(name=code2name.get(c, c), code=c,
-                     w=round(sh * float(px[c]["close"].asof(last_d)) / tot * 100, 1),
-                     val=round(sh * float(px[c]["close"].asof(last_d)))) for c, sh in st["positions"].items()]
+    today_s = pd.Timestamp.today().strftime("%Y-%m-%d")
+    use_manual_px = bool(st.get("manual_px_day") == today_s and str(last_d.date()) < today_s and st.get("manual_px"))
+    pos_view = []
+    vals = {}
+    for c, sh in st["positions"].items():
+        if use_manual_px:
+            vals[c] = sh * float(st["manual_px"].get(c, 0.0))
+        elif c in px:
+            vals[c] = sh * float(px[c]["close"].asof(last_d))
+    tot_now = st["cash"] + sum(vals.values())
+    for c, val_c in vals.items():
+        pos_view.append(dict(name=code2name.get(c, c), code=c, w=round(val_c / tot_now * 100, 1) if tot_now > 0 else 0.0, val=round(val_c)))
+    pos_view.sort(key=lambda r: -r["w"])
+    nav_out = round(tot_now / PAPER_INIT_CAP, 4) if use_manual_px else cur_nav
+    hist_out = list(nav_hist[-520:])
+    if use_manual_px:
+        if hist_out and hist_out[-1]["d"] == today_s:
+            hist_out[-1] = dict(d=today_s, nav=nav_out)
+        else:
+            hist_out.append(dict(d=today_s, nav=nav_out))
     return dict(
-        inception=st["inception"], init_cap=PAPER_INIT_CAP, cash=round(st["cash"]), nav=cur_nav,
-        history=nav_hist[-520:], positions=pos_view, pending=st.get("pending"),
+        inception=st["inception"], init_cap=PAPER_INIT_CAP, cash=round(st["cash"]), nav=nav_out,
+        history=hist_out, positions=pos_view, pending=st.get("pending"),
         trades=st["trades"][-20:], signal_asof=st.get("last_signal_asof"), asof=str(last_d.date()),
-        method="虚拟本金 100 万，周五收盘出信号、下周一开盘价整手成交，双边万五已扣；余款按短融ETF(511360)日收益计息，逐日收盘估值。",
+        method="虚拟本金 100 万，每周五收盘评估信号，如需调仓在下一交易日（通常周一，节假日顺延）9:25 开盘价卖出、9:30 开盘买入（均按当日开盘价成交），单边万五已扣；非信号周不做周中自动调仓。余仓在 10 年国债ETF（511260）高于 60 日均线时持有国债ETF份额，低于均线时以现金按短融ETF（511360）日收益计息，逐交易日收盘估值。",
     )
 
 
 def main():
-    cal, ret_t, amt_t, hyb_ret, is_etf, etf_c, sig_t, sig_g, rel_t, rel_g, b_nav = load_inputs()
+    from sector_clean_data import load_clean_inputs, ORIG_MAP
+    d = load_clean_inputs(update=True)
+    cal = d["cal"]
     sub_cal = cal[cal >= "2017-01-06"]
-    # 周频评估日 = 每个完整交易周的最后交易日；未走完的本周不当作周五（避免周中拿最新一天当评估日）
     _wk = pd.Series(sub_cal, index=sub_cal).resample("W-FRI").last().dropna()
-    fri = [v for k, v in _wk.items() if k <= sub_cal[-1]]
+    fri = [pd.Timestamp(v) for k, v in _wk.items() if k <= sub_cal[-1]]
     fri_set = set(fri)
+    COST = 0.0005
 
-    # 两层策略（周频评估） + 原20主题Top1双周对照
-    w_cur = {}
-    r_list, turn_list = [], []
-    r_bi = []
-    w_bi = 0.0
-    cur_bi = None
+    # 第一层：20 个 A 股主题市值加权收益排名（纯 A 股，不含「其他」杂项桶与任何港股资产）
+    th = pd.read_parquet(os.path.join(CACHE_DIR, "theme_daily.parquet"))
+    th["date"] = pd.to_datetime(th["date"])
+    ret_t_all = th.pivot(index="date", columns="theme", values="ret_mv").reindex(cal).fillna(0.0)
+    theme_pool = sorted(t for t in ret_t_all.columns if t != "其他" and any(ORIG_MAP.get(g) == t for g in ORIG_MAP))
+    theme_pool = sorted(set(theme_pool))
+    ret_t0 = ret_t_all[theme_pool]
+    amt_t = th.pivot(index="date", columns="theme", values="amount").reindex(cal).fillna(0.0)[theme_pool]
+    rel_all = (1 + ret_t0.loc[cal]).cumprod().div(d["hs_ser"], axis=0)
+    sig_t = (W_LONG * (rel_all / rel_all.shift(120) - 1).rank(axis=1, pct=True)
+             + W_SHORT * (rel_all / rel_all.shift(20) - 1).rank(axis=1, pct=True)) * 100
+
+    from sector_clean_data import HK_GROUPS, HK_TRACK_GROUP, load_fed_signal
+    a_tracks = sorted(t for t in d["tracks"] if d["mkt_of"][t] == "A股")
+    hk_tracks = sorted(t for t in d["tracks"] if d["mkt_of"][t] == "港股")
+    all_tracks = a_tracks + hk_tracks
+    hyb_ret, hyb_gap, cash_r, fast = d["hyb_ret"], d["hyb_gap"], d["cash_r"], d["fast"]
+    short_etf, etf_of = d["short_etf"], d["etf_of"]
+
+    rel_sub_a = d["piv_sig"][a_tracks].div(d["hs_ser"], axis=0)
+    sig_sub = (W_LONG * (rel_sub_a / rel_sub_a.shift(120) - 1).rank(axis=1, pct=True)
+               + W_SHORT * (rel_sub_a / rel_sub_a.shift(20) - 1).rank(axis=1, pct=True)) * 100
+
+    # 港股 3 主题组与 6 赛道得分：映射到 A 股同口径分位标尺，A 股自身分数不受任何扰动
+    hk_grp_ret = pd.DataFrame({g: d["sig_ret"][gs].loc[cal].mean(axis=1) for g, gs in HK_GROUPS.items()}, index=cal)
+    rel_hk_g = (1 + hk_grp_ret).cumprod().div(d["hs_ser"], axis=0)
+    rs120_a_t, rs20_a_t = rel_all / rel_all.shift(120) - 1, rel_all / rel_all.shift(20) - 1
+    rs120_hg, rs20_hg = rel_hk_g / rel_hk_g.shift(120) - 1, rel_hk_g / rel_hk_g.shift(20) - 1
+    sig_hk_group = pd.DataFrame({g: (W_LONG * _emp_pct(rs120_hg[g], rs120_a_t) + W_SHORT * _emp_pct(rs20_hg[g], rs20_a_t)) * 100
+                                 for g in HK_GROUPS}, index=cal)
+    rs120_a_s, rs20_a_s = rel_sub_a / rel_sub_a.shift(120) - 1, rel_sub_a / rel_sub_a.shift(20) - 1
+    rel_sub_hk = d["piv_sig"][hk_tracks].div(d["hs_ser"], axis=0)
+    rs120_hk, rs20_hk = rel_sub_hk / rel_sub_hk.shift(120) - 1, rel_sub_hk / rel_sub_hk.shift(20) - 1
+    sig_hk_track_raw = pd.DataFrame({t: (W_LONG * _emp_pct(rs120_hk[t], rs120_a_s) + W_SHORT * _emp_pct(rs20_hk[t], rs20_a_s)) * 100
+                                     for t in hk_tracks}, index=cal)
+
+    # S1 美联储点阵宽松信号（PIT 会议日+1自然日 ffill）+ 对应 ETF 上市满 60 交易日才可入选
+    fed = load_fed_signal(cal)
+    s1_daily = fed["s1_daily"] if fed is not None else pd.Series(False, index=cal)
+    trk_ok = pd.DataFrame(False, index=cal, columns=hk_tracks)
+    mdf_idx = d["mdf"].set_index("track")
+    for t in hk_tracks:
+        ld = pd.to_datetime(str(mdf_idx.loc[t, "list_date"]))
+        pos = cal.searchsorted(ld)
+        t_start = cal[min(pos + 60, len(cal) - 1)]  # pos 为日频交易日索引：上市满 60 个交易日才可入选
+        trk_ok[t] = s1_daily & (cal >= t_start)
+    sig_hk_track = sig_hk_track_raw.where(trk_ok)
+    rs120_t_disp = pd.concat([rs120_a_t, rs120_hg], axis=1) * 100
+    rs20_t_disp = pd.concat([rs20_a_t, rs20_hg], axis=1) * 100
+
+    from sector_clean_data import load_bond_series
+    bond_ret, bond_gap, bond_close = load_bond_series(cal)
+    bond_ma_ok = (bond_close.ffill() > bond_close.ffill().rolling(BOND_MA_N).mean()).fillna(False)
+    bond_ret = bond_ret.fillna(0.0)
+    bond_gap = bond_gap.fillna(0.0)
+
+    # 本策略：两层 60/40 + 3 分换主线缓冲 + 进攻型三级闸门（半仓 0.5、清仓线 F<-0.65）+ 余仓 10 年国债 MA60 过滤
+    w_cur, pend_w, cur_theme = {}, None, None
+    r_list, turn_list, w_hist = [], [], []
     switches = []
+    last_snap = None
     for dt in sub_cal:
-        r_p = sum(wt * float(hyb_ret.loc[dt, g]) for g, wt in w_cur.items()) if w_cur else 0.0
-        if dt in fri_set:
-            mt = sig_t.loc[dt].dropna().idxmax()
-            cand = [g for g, th_name in SUB_TO_THEME.items() if th_name == mt]
-            s = sig_g.loc[dt, cand].dropna().nlargest(2)
-            w_new = {g: float(wt) for g, wt in zip(s.index, SUB_WEIGHTS)}
-            turn = sum(abs(w_new.get(g, 0) - w_cur.get(g, 0)) for g in set(w_new) | set(w_cur)) / 2.0
-            if turn > 0.005:
-                r_p -= turn * COST * 2
-                nxt = fri[fri.index(dt) + 1] if fri.index(dt) + 1 < len(fri) else sub_cal[-1]
-                days = sub_cal[(sub_cal > dt) & (sub_cal <= nxt)]
-                fwd = sum(wt * float(((1 + hyb_ret.loc[days, g]).prod() - 1) * 100) for g, wt in w_new.items())
-                switches.append(dict(
-                    date=str(dt.date()), theme=mt, theme_score=round(float(sig_t.loc[dt, mt]), 1),
-                    picks=[dict(group=g, label=GROUP_ETF[g][0], weight=int(round(wt * 100)),
-                                src="ETF" if is_etf.loc[dt, g] else "指数",
-                                code=etf_c.loc[dt, g] if is_etf.loc[dt, g] else GROUP_ETF[g][1],
-                                score=round(float(sig_g.loc[dt, g]), 1)) for g, wt in w_new.items()],
-                    fwd_ret=round(fwd, 2) if len(days) else None,
-                ))
+        if pend_w is not None:
+            turn = sum(abs(pend_w.get(g, 0) - w_cur.get(g, 0)) for g in set(pend_w) | set(w_cur)) / 2.0
+            old_on = sum(wt * (float(bond_gap.loc[dt]) if g == "_BOND_" else 0.0 if g == "_CASH_" else float(hyb_gap.loc[dt, g])) for g, wt in w_cur.items())
+            new_in = 0.0
+            for g, wt in pend_w.items():
+                if g == "_BOND_":
+                    r_g, gp = float(bond_ret.loc[dt]), float(bond_gap.loc[dt])
+                    new_in += wt * ((1 + r_g) / (1 + gp) - 1.0)
+                elif g == "_CASH_":
+                    continue
+                else:
+                    r_g, gp = float(hyb_ret.loc[dt, g]), float(hyb_gap.loc[dt, g])
+                    new_in += wt * ((1 + r_g) / (1 + gp) - 1.0)
+            rp = old_on + new_in + pend_w.get("_CASH_", 0.0) * float(cash_r.loc[dt]) - turn * COST * 2
+            w_cur = pend_w
+            pend_w = None
             turn_list.append(turn)
-            w_cur = w_new
+        else:
+            rp = 0.0
+            for g, wt in w_cur.items():
+                r_g = float(bond_ret.loc[dt]) if g == "_BOND_" else float(cash_r.loc[dt]) if g == "_CASH_" else float(hyb_ret.loc[dt, g])
+                rp += wt * r_g
+        r_list.append(rp)
+        w_hist.append({g: wt for g, wt in w_cur.items() if g not in ("_BOND_", "_CASH_")})
 
-        # 原 20 主题 Top1 双周对照
-        r_b = float(ret_t.loc[dt, cur_bi]) if cur_bi else 0.0
-        if dt in fri_set and fri.index(dt) % 2 == 0:
-            mt_b = sig_t.loc[dt].dropna().idxmax()
-            if mt_b != cur_bi:
-                r_b -= COST * 2
-                cur_bi = mt_b
-        r_bi.append(r_b)
-        r_list.append(r_p)
+        if dt in fri_set:
+            row_t = sig_t.loc[dt].copy()
+            for g, gs in HK_GROUPS.items():
+                if all(bool(trk_ok.loc[dt, t]) for t in gs):
+                    row_t[g] = float(sig_hk_group.loc[dt, g])
+            row_t = row_t.dropna()
+            if len(row_t) == 0:
+                pend_w = dict(w_cur)
+                continue
+            mx_t = float(row_t.max())
+            tied_t = [t for t, v in row_t.items() if mx_t - float(v) <= 1e-6]
+            if len(tied_t) == 1:
+                raw_top1 = tied_t[0]
+            else:
+                raw_top1 = sorted(tied_t, key=lambda t: (-round(float(rs20_t_disp.loc[dt, t]), 8), -round(float(rs120_t_disp.loc[dt, t]), 8), t))[0]
+            mt = raw_top1
+            buffered = False
+            if cur_theme in row_t.index and float(row_t[raw_top1] - row_t[cur_theme]) <= MAIN_BUF:
+                mt = cur_theme
+                buffered = True
+            is_hk_theme = mt in HK_GROUPS
+            if is_hk_theme:
+                cand = [t for t in HK_GROUPS[mt] if bool(trk_ok.loc[dt, t])]
+                row_s = sig_hk_track.loc[dt, cand].dropna()
+            else:
+                cand = [g for g in a_tracks if ORIG_MAP.get(g) == mt]
+                row_s = sig_sub.loc[dt, cand].dropna()
+            cur_theme = mt
+            if len(row_s) == 0:
+                pend_w = dict(w_cur)
+                continue
+            s = row_s.sort_values(ascending=False).head(2)
+            w_base = {g: float(wt) for g, wt in zip(s.index, SUB_WEIGHTS)}
+            f_val = float(fast.loc[dt]) if pd.notna(fast.loc[dt]) else 0.0
+            gm = 1.0 if f_val >= GATE_FULL_TH else (0.5 if f_val >= GATE_HALF_TH else 0.0)
+            w_eq = {g: wt * gm for g, wt in w_base.items() if wt * gm > 1e-6}
+            res_w = max(0.0, 1.0 - sum(w_eq.values()))
+            b_ok = bool(bond_ma_ok.loc[dt])
+            w_new = dict(w_eq)
+            if res_w > 1e-6:
+                w_new["_BOND_" if b_ok else "_CASH_"] = res_w
+
+            turn_sig = sum(abs(w_new.get(g, 0) - w_cur.get(g, 0)) for g in set(w_new) | set(w_cur)) / 2.0
+            nxt_fri = fri[fri.index(dt) + 1] if fri.index(dt) + 1 < len(fri) else None
+            days = sub_cal[(sub_cal > dt) & (sub_cal <= nxt_fri)] if nxt_fri is not None else sub_cal[sub_cal > dt]
+            fwd = None
+            if len(days):
+                dr_s = pd.Series(0.0, index=days)
+                for g, wt in w_new.items():
+                    if g == "_BOND_":
+                        dr_s = dr_s + wt * bond_ret.loc[days]
+                    elif g == "_CASH_":
+                        dr_s = dr_s + wt * cash_r.loc[days]
+                    else:
+                        dr_s = dr_s + wt * hyb_ret.loc[days, g]
+                fwd = round(float(((1 + dr_s).prod() - 1) * 100), 2)
+
+            disp_picks = []
+            for g, wt in sorted(w_new.items(), key=lambda kv: -kv[1]):
+                if g == "_BOND_" or g == "_CASH_" or wt <= 1e-6:
+                    continue
+                disp_picks.append(dict(group=g, label=short_etf[g], weight=int(round(wt * 100)), base_weight=int(round(w_base[g] * 100)),
+                                       src="ETF", code=etf_of[g], score=round(float(row_s.loc[g]), 1)))
+            b_wt = w_new.get("_BOND_", 0.0)
+            if b_wt > 1e-6:
+                disp_picks.append(dict(group="国债", label="10年国债ETF", weight=int(round(b_wt * 100)), base_weight=0,
+                                       src="国债", code="511260.SH", score=None, is_bond=True))
+            cash_pct = int(round(w_new.get("_CASH_", 0.0) * 100))
+            sw_row = dict(
+                date=str(dt.date()), theme=mt, theme_score=round(float(row_t[mt]), 1), is_hk=bool(is_hk_theme),
+                top1_theme=raw_top1, top1_score=round(float(row_t[raw_top1]), 1), buffered=bool(buffered),
+                gate_mult=gm, gate_score=round(f_val, 2), cash_weight=cash_pct,
+                bond_ma_ok=b_ok, picks=disp_picks, fwd_ret=fwd,
+            )
+            last_snap = dict(sw_row, row_t=row_t, w_base=w_base, w_eq=w_eq, w_new_full=w_new, f_val=f_val, gm=gm)
+            if turn_sig > 0.005 or len(switches) == 0:
+                switches.append(sw_row)
+            pend_w = w_new
 
     r_s = pd.Series(r_list, index=sub_cal)
     strat_nav = (1 + r_s).cumprod()
-    bi_nav = (1 + pd.Series(r_bi, index=sub_cal)).cumprod()
-    hs_nav = (1 + b_nav.pct_change(fill_method=None).fillna(0).loc[sub_cal]).cumprod()
-    ew_nav = (1 + ret_t.loc[sub_cal].mean(axis=1)).cumprod()
-    old_top5 = load_old_curves(sub_cal)
+    hs_nav = (d["b_nav"].reindex(sub_cal) / d["b_nav"].loc[sub_cal[0]])
+    ew_nav = (1 + ret_t0.loc[sub_cal].mean(axis=1)).cumprod()
 
     st = perf_detail(strat_nav, r_s, sub_cal)
     yrs = (sub_cal[-1] - sub_cal[0]).days / 365.25
-    st["turnover"] = round(float(np.sum(turn_list) / yrs), 1)
+    st["turnover"] = round(float(np.mean(turn_list) * 52), 2)
     st["weeks"] = len(fri)
+
+    if sub_cal[-1] <= pd.Timestamp("2026-12-23"):
+        assert abs(st["cagr"] - 34.65) < 0.05 and abs(st["mdd"] - (-21.81)) < 0.05, "本策略 S1+港股 回测复现校验失败: %s" % st
 
     pre = r_s.loc["2017-01-01":"2021-12-31"]
     post = r_s.loc["2022-01-01":]
@@ -477,101 +670,126 @@ def main():
             continue
         row = {"year": y}
         for key, n_s in [("strat", strat_nav), ("hs300", hs_nav), ("equal20", ew_nav)]:
-            if n_s is None:
-                row[key] = None
-                continue
             prev = n_s[n_s.index < sub_cal[mask][0]]
             base = prev.iloc[-1] if len(prev) else 1.0
             row[key] = round(float(n_s.iloc[np.where(mask)[0][-1]] / base - 1) * 100, 2)
         yearly.append(row)
 
-    # 细分板块贡献（持仓期加权收益贡献）
-    contrib = {}
-    w_mat = pd.DataFrame(0.0, index=sub_cal, columns=hyb_ret.columns)
-    cur_w = {}
-    for dt in sub_cal:
-        if dt in fri_set:
-            mt = sig_t.loc[dt].dropna().idxmax()
-            cand = [g for g, th_name in SUB_TO_THEME.items() if th_name == mt]
-            s = sig_g.loc[dt, cand].dropna().nlargest(2)
-            cur_w = {g: float(wt) for g, wt in zip(s.index, SUB_WEIGHTS)}
-        for g, wt in cur_w.items():
-            w_mat.loc[dt, g] = wt
-    for g in hyb_ret.columns:
-        m = w_mat[g] > 0
+    w_mat = pd.DataFrame(0.0, index=sub_cal, columns=all_tracks)
+    for i, dt in enumerate(sub_cal):
+        for g, wt in w_hist[i].items():
+            if g in w_mat.columns:
+                w_mat.loc[dt, g] = wt
+    contrib = []
+    for g in all_tracks:
+        m = w_mat[g] > 1e-6
         if m.sum() < 5:
             continue
         sub_r = hyb_ret.loc[sub_cal, g][m]
-        contrib[g] = dict(group=g, label=GROUP_ETF[g][0], code=GROUP_ETF[g][1], theme=SUB_TO_THEME[g], days=int(m.sum()),
-                          ret=round(float(((1 + sub_r).prod() - 1) * 100), 2),
-                          win=round(float((sub_r > 0).mean() * 100), 1))
-    contrib_rows = sorted(contrib.values(), key=lambda x: -x["ret"])
+        th_name = HK_TRACK_GROUP[g] if g in HK_TRACK_GROUP else ORIG_MAP.get(g)
+        contrib.append(dict(group=g, label=short_etf[g], code=etf_of[g], theme=th_name, days=int(m.sum()),
+                            ret=round(float(((1 + sub_r).prod() - 1) * 100), 2),
+                            win=round(float((sub_r > 0).mean() * 100), 1)))
+    contrib_rows = sorted(contrib, key=lambda x: -x["ret"])
 
-    # 最新持仓与主线内细分排名
     last_d = sub_cal[-1]
     last_fri = fri[-1]
-    cur_theme = sig_t.loc[last_fri].dropna().idxmax()
-    cand = [g for g, th_name in SUB_TO_THEME.items() if th_name == cur_theme]
-    sub_rk = sig_g.loc[last_fri, cand].dropna().sort_values(ascending=False)
-    picks = []
-    for i, (g, sc) in enumerate(sub_rk.head(2).items()):
-        wt = int(round(SUB_WEIGHTS[i] * 100))
-        etf_ok = bool(is_etf.loc[last_fri, g])
-        picks.append(dict(group=g, label=GROUP_ETF[g][0], weight=wt, src="ETF" if etf_ok else "指数",
-                          code=etf_c.loc[last_fri, g] if etf_ok else GROUP_ETF[g][1],
-                          score=round(float(sc), 1),
-                          rs120=round(float((rel_g[g] / rel_g[g].shift(120) - 1).loc[last_fri] * 100), 1),
-                          rs20=round(float((rel_g[g] / rel_g[g].shift(20) - 1).loc[last_fri] * 100), 1)))
-    cash_w = 100 - sum(p["weight"] for p in picks)
-    sub_rank = [dict(group=g, label=GROUP_ETF[g][0], code=GROUP_ETF[g][1], score=round(float(sc), 1),
-                     rs120=round(float((rel_g[g] / rel_g[g].shift(120) - 1).loc[last_fri] * 100), 1),
-                     rs20=round(float((rel_g[g] / rel_g[g].shift(20) - 1).loc[last_fri] * 100), 1)) for g, sc in sub_rk.head(5).items()]
+    cur_theme = last_snap["theme"]
+    cur_is_hk = cur_theme in HK_GROUPS
+    raw_top1 = last_snap["top1_theme"]
+    f_val = last_snap["f_val"]
+    gm = last_snap["gm"]
+    gate_label = "满仓" if gm >= 0.99 else ("半仓" if gm >= 0.25 else "空仓")
+    w_base = last_snap["w_base"]
+    score_ser_sub = sig_hk_track.loc[last_fri] if cur_is_hk else sig_sub.loc[last_fri]
+    all_picks = last_snap["picks"]
+    eq_picks = [p for p in all_picks if not p.get("is_bond")]
+    cash_w = last_snap["cash_weight"]
+    bond_w = sum(p["weight"] for p in all_picks if p.get("is_bond"))
+    live_map = w_hist[-1]
+    target_eq_map = last_snap["w_eq"]
+    live_diff = any(abs(live_map.get(g, 0.0) - target_eq_map.get(g, 0.0)) > 0.005 for g in set(live_map) | set(target_eq_map))
+
+    cand_all = list(HK_GROUPS[cur_theme]) if cur_is_hk else [g for g in a_tracks if ORIG_MAP.get(g) == cur_theme]
+    sub_rk = score_ser_sub.loc[cand_all].dropna().sort_values(ascending=False)
+    sub_rank = []
+    for i, (g, sc) in enumerate(sub_rk.head(6).items()):
+        bw = w_base.get(g, 0.0) if i < 2 else 0.0
+        sub_rank.append(dict(group=g, label=short_etf[g], code=etf_of[g], score=round(float(sc), 1),
+                             rs120=round(float(d["rs120"].loc[last_fri, g]), 1),
+                             rs20=round(float(d["rs20"].loc[last_fri, g]), 1),
+                             base_w=int(round(bw * 100)), target_w=int(round(bw * gm * 100))))
+
+    last_row_t = last_snap["row_t"]
     theme_top5 = [dict(theme=t, score=round(float(v), 1),
-                       rs120=round(float((rel_t[t] / rel_t[t].shift(120) - 1).loc[last_fri] * 100), 1),
-                       rs20=round(float((rel_t[t] / rel_t[t].shift(20) - 1).loc[last_fri] * 100), 1))
-                  for t, v in sig_t.loc[last_fri].dropna().sort_values(ascending=False).head(5).items()]
+                       rs120=round(float(rs120_t_disp.loc[last_fri, t]), 1),
+                       rs20=round(float(rs20_t_disp.loc[last_fri, t]), 1))
+                  for t, v in last_row_t.sort_values(ascending=False).head(5).items()]
+    theme_rank = int(1 + (last_row_t > last_row_t[cur_theme] + 1e-9).sum())
+    theme_gap = round(max(0.0, float(last_row_t[raw_top1] - last_row_t[cur_theme])), 1)
+    others_max = float(max(v for k, v in last_row_t.items() if k != cur_theme)) if len(last_row_t) > 1 else float(last_row_t[cur_theme])
+    chase_gap = round(max(0.0, others_max - float(last_row_t[cur_theme])), 1)
 
     tot_amt = amt_t.sum(axis=1).replace(0, np.nan)
     sh20 = amt_t.div(tot_amt, axis=0).rolling(20, min_periods=10).mean()
-    crowd = float((sh20.iloc[-750:] <= sh20.iloc[-1]).mean().loc[cur_theme] * 100)
+    crowd = float((sh20.iloc[-750:] <= sh20.iloc[-1]).mean().loc[cur_theme] * 100) if cur_theme in sh20.columns else 0.0
 
-    next_fri = last_d + pd.Timedelta(days=(4 - last_d.weekday()) % 7 or 7)
-
-    # 正式模拟盘（100 万本金，今日建账，下周一开盘成交）
-    paper = run_sector_paper(picks, str(last_fri.date()))
+    next_fri = last_fri + pd.Timedelta(days=7)
+    paper = run_sector_paper(all_picks, str(last_fri.date()))
 
     stats_tbl = [dict(name="本策略", **st)]
     for name, n_s in [("20主题等权", ew_nav), ("沪深300", hs_nav)]:
         rr = n_s.pct_change(fill_method=None).fillna(0).iloc[1:]
         stats_tbl.append(dict(name=name, **perf_detail(n_s / n_s.iloc[0], rr, sub_cal)))
-
     bt = {"strat": [round(float(x - 1), 4) for x in strat_nav],
           "hs300": [round(float(x - 1), 4) for x in hs_nav],
           "equal20": [round(float(x - 1), 4) for x in ew_nav]}
 
+    act_map = {"hike": "加息", "hike_fixed": "加息", "cut": "降息", "cut_fixed": "降息", "hold": "维持利率", "sep_only": "点阵图更新"}
+    last_ev = fed["ev"].iloc[-1] if fed is not None else None
+    hk_gate = dict(
+        s1_on=bool(s1_daily.loc[:last_d].iloc[-1]),
+        cut_y1_bp=round(float(last_ev["cut_y1_bp"]), 1) if last_ev is not None and pd.notna(last_ev["cut_y1_bp"]) else None,
+        meeting_date=str(last_ev.name.date()) if last_ev is not None else "",
+        meeting_action=act_map.get(str(last_ev["action"]), str(last_ev["action"])) if last_ev is not None else "",
+    )
+
+    method = (
+        "第一层（定主线）：20 个 A 股大主题（市值加权）进攻得分 = 80% × 120 日相对沪深300超额收益分位 + 20% × 20 日相对超额收益分位。"
+        "当美联储点阵宽松信号开启时（点阵图隐含明年末降息 ≥50bp 且议息声明非强鹰，会议结果自次一日起生效），6 个港股细分主题组（科技、医药、消费、汽车、红利、金融，共 12 条港股通细分赛道与固定港股通 ETF）按同一得分标尺加入主线竞争；"
+        "信号关闭或对应 ETF 上市未满约 60 个交易日时，港股组不参与竞争。若最高得分出现精确并列，选近 20 日相对沪深300超额收益更高者。仅当第 1 名领先当前主线超过 3 分才切换主线（缓冲防抖）；若宽松信号关闭导致当前持有的港股主线失去资格，下一信号周直接切回 A 股第 1 名。"
+        "第二层（选工具）：在主线内按对应全收益指数计算进攻得分（港股组内赛道映射到 A 股赛道同一分位标尺），选前 2 个赛道配置基准权重 60% / 40%（只有 1 个赛道时配 60%），实盘标的固定为该赛道指定 ETF。"
+        "信号始终用全收益指数计算；收益在 ETF 上市后取固定 ETF 的复权日收益（close/pre_close，含分红除权），上市前用同一全收益指数收益补齐（港股标的仅在 ETF 上市满 60 日后可入选，回测持仓无上市前指数成交）。"
+        "仓位闸门（进攻型三级）：沪深300 六维快频分 F ≥ −0.15 满仓，−0.65 ≤ F < −0.15 半仓（×0.5），F < −0.65 清仓（A 股与港股主线统一适用）。"
+        "闲置余仓管理（国债趋势过滤）：未被权益占用的余仓，在 10 年国债ETF（511260）收盘价高于其 60 日均线时配置 10 年国债ETF，低于或等于 60 日均线（或上市未满 60 个交易日）时退回短融（511360 日收益计息）；国债持仓买卖同样按换手率扣单边万五费用。"
+        "每周五收盘评估信号；如需调仓，在下一交易日（通常为周一，节假日顺延）9:25 以开盘价（集合竞价价）卖出旧标的、9:30 开盘买入新标的（回测与模拟盘均按当日开盘价成交），单边万五按换手双边扣除。历史业绩不代表未来表现。"
+    )
     payload = dict(
         asof=str(last_d.date()), start=str(sub_cal[0].date()), end=str(sub_cal[-1].date()),
-        next_rebalance=str(next_fri.date()),
+        next_rebalance=str(next_fri.date()), eval_date=str(last_fri.date()),
         metrics=st, subperiod=dict(pre=dict(label="2017–2021", **pre_st), post=dict(label="2022 至今", **post_st)),
         dates=[str(d.date()) for d in sub_cal], backtest=bt, stats_table=stats_tbl,
-        yearly=yearly, switches=switches[-16:], contrib=contrib_rows,
-        current=dict(theme=cur_theme, theme_score=round(float(sig_t.loc[last_fri, cur_theme]), 1),
-                     theme_rs120=round(float((rel_t[cur_theme] / rel_t[cur_theme].shift(120) - 1).loc[last_fri] * 100), 1),
-                     theme_rs20=round(float((rel_t[cur_theme] / rel_t[cur_theme].shift(20) - 1).loc[last_fri] * 100), 1),
-                     theme_crowd=round(crowd, 1), picks=picks, cash_weight=cash_w,
+        yearly=yearly, switches=switches[-16:], contrib=contrib_rows, hk_gate=hk_gate,
+        current=dict(theme=cur_theme, is_hk=bool(cur_is_hk), theme_score=round(float(last_row_t[cur_theme]), 1),
+                     theme_rank=theme_rank, top1_theme=raw_top1, top1_score=round(float(last_snap["top1_score"]), 1),
+                     theme_gap=theme_gap, chase_gap=chase_gap, buf_threshold=int(MAIN_BUF), buffered=bool(last_snap["buffered"]),
+                     gate_score=round(float(f_val), 2), gate_mult=gm, gate_label=gate_label,
+                     theme_rs120=round(float(rs120_t_disp.loc[last_fri, cur_theme]), 1),
+                     theme_rs20=round(float(rs20_t_disp.loc[last_fri, cur_theme]), 1),
+                     theme_crowd=round(crowd, 1), picks=eq_picks, all_picks=all_picks, cash_weight=cash_w, bond_weight=bond_w,
+                     bond_ma_ok=bool(last_snap["bond_ma_ok"]), live_diff=bool(live_diff),
                      sub_rank=sub_rank, theme_top5=theme_top5),
         paper=paper,
-        method=("第一层：20 大主题（市值加权）进攻得分 = 80% × 120日相对沪深300超额分位 + 20% × 20日相对超额分位，只选第 1 名主线；"
-                "第二层：在该主线内按同一得分选前 2 个细分赛道，权重 60%/40%（不足 2 个细分时余仓留现金）。"
-                "细分 ETF 上市满 120 日且 20 日日均成交额 ≥0.5 亿前用市值加权细分行业指数，之后用真实 ETF 复权收益（食品饮料仅匹配不含白酒的全指食品ETF）。"
-                "每周五收盘评估并成交，单边万五按换手双边扣除。历史业绩不代表未来表现。"),
+        method=method,
     )
     js = "window.WAW = window.WAW || {};\nwindow.WAW.sector_strat=%s;\n" % json.dumps(
         payload, ensure_ascii=False, separators=(",", ":"))
-    open(OUT, "w", encoding="utf-8").write(js)
-    ptxt = " + ".join("%s %d%%" % (p["group"], p["weight"]) for p in picks)
-    print("两层板块策略 → %s（%.1f KB）｜ 年化 %+.2f%% ｜ 回撤 %.2f%% ｜ 夏普 %.2f ｜ 卡玛 %.2f ｜ 当前：%s → %s" % (
-        OUT, os.path.getsize(OUT) / 1024, st["cagr"], st["mdd"], st["sharpe"], st["calmar"], cur_theme, ptxt))
+    tmp = OUT + ".tmp"
+    open(tmp, "w", encoding="utf-8").write(js)
+    os.replace(tmp, OUT)
+    ptxt = " + ".join("%s %d%%" % (p["label"], p["weight"]) for p in all_picks) + (" + 短融现金 %d%%" % cash_w if cash_w > 0 else "")
+    print("本策略（板块轮动）→ %s（%.1f KB）｜ 年化 %+.2f%% ｜ 回撤 %.2f%% ｜ 夏普 %.2f ｜ 卡玛 %.2f ｜ 换手 %.2f ｜ 当前主线：%s（%s，F=%.2f）→ %s" % (
+        OUT, os.path.getsize(OUT) / 1024, st["cagr"], st["mdd"], st["sharpe"], st["calmar"], st["turnover"], cur_theme, gate_label, f_val, ptxt))
 
 
 if __name__ == "__main__":

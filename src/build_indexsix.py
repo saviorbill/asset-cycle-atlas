@@ -141,7 +141,8 @@ def main():
         rows = fred.series(sid)
         if rows:
             s = pd.Series({pd.Timestamp(d): (np.nan if v == "." else float(v)) for d, v in rows.items()}).sort_index()
-            fr[sid] = to_weekly(s, wd)
+            # 海外数据周五值在北京时间周六才产生，统一 shift(1) 确保 A 股周五收盘时只用得到周四及以前的值
+            fr[sid] = to_weekly(s.shift(1), wd)
 
     def z(s, win=156):
         return zscore_pct(s, win)
@@ -211,8 +212,9 @@ def main():
 
     ROLL_WIN = int(os.environ.get("WAW_ROLL_WIN", "0"))  # 0=expanding（默认，线上口径）；>0=滚动窗口周数（实验用）
 
-    def state_weights(zdf, fwd, state):
+    def state_weights(zdf, fwd, state, horizon=4):
         """按市场状态给指标加权：只用该状态下的历史 IC，每 4 周重估，权重非负。
+        剔除最后 horizon 周重叠未实现标签（时点 k 只使用 i <= k-horizon 的未来收益，i+horizon <= k），杜绝标签重叠未来函数。
         WAW_ROLL_WIN>0 时只用最近 ROLL_WIN 周样本（rolling），否则用全部历史（expanding）。"""
         W = pd.DataFrame(np.nan, index=zdf.index, columns=zdf.columns)
         last = None
@@ -220,12 +222,13 @@ def main():
         for k in range(n):
             if k >= 156 and (k - 156) % 4 == 0:
                 st = state.iloc[k]
-                lo = max(0, k - ROLL_WIN) if ROLL_WIN else 0
+                hi = max(0, k - horizon + 1)   # 最大样本索引 i = k-horizon，fwd[i] 于时点 k 已实现
+                lo = max(0, hi - ROLL_WIN) if ROLL_WIN else 0
                 row = {}
                 for c in zdf.columns:
-                    z = zdf[c].iloc[lo:k]
-                    f = fwd.iloc[lo:k]
-                    m = (state.iloc[lo:k] == st)
+                    z = zdf[c].iloc[lo:hi]
+                    f = fwd.iloc[lo:hi]
+                    m = (state.iloc[lo:hi] == st)
                     df = pd.concat([z[m], f[m]], axis=1).dropna()
                     if len(df) >= 30:
                         ic = df.iloc[:, 0].corr(df.iloc[:, 1], method="spearman")

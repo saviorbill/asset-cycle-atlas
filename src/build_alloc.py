@@ -35,6 +35,9 @@ CASH_CODE = get_etf_code("短融ETF")
 QDII_PREM_TH = 0.12
 RPS_N = 52
 TOP_N = 2
+GATE_FULL_TH = 0.0
+GATE_HALF_TH = -0.4
+GATE_HALF_MULT = 0.5
 COST = 0.0005          # 单边万五
 
 
@@ -133,6 +136,49 @@ def cs_z(df):
     return df.sub(mu, axis=0).div(sd, axis=0)
 
 
+def build_open_weekly_returns(wd, etf, extra_etf, universe, cash_code, ret_fallback):
+    """构造「下周一开盘调仓」周收益：隔夜跳空 ov（上周五复权收盘→本周一复权开盘）与日内 intra（本周一开盘→本周五复权收盘）。
+    复权开盘价 = 复权净值 × (open/close)，规避 ETF 份额拆分/折算的未复权假跳空；ETF 未上市期回退用风格指数周收益。"""
+    cols_in = ["ts_code", "trade_date", "open", "close", "pct_chg"]
+    d_all = pd.concat([etf[cols_in], extra_etf[cols_in]] if extra_etf is not None else [etf[cols_in]], ignore_index=True)
+    d_all = d_all.dropna(subset=["open", "close", "pct_chg"])
+    code_of = {"红利低波": STYLE_ETF["红利低波"], "创成长": STYLE_ETF["创成长"],
+               "创业板指": "159915.SZ", "中证1000": "512100.SH",
+               **{k: v for k, v in ALT.items()}, "白银": "161226.SZ"}
+    fb_map = dict(FALLBACK_ALT)
+    fb_map["白银"] = "161226.SZ"
+
+    mon_onav, fri_cnav, mon_cnav = {}, {}, {}
+    for name in list(universe) + ["现金"]:
+        code = cash_code if name == "现金" else code_of[name]
+        fb = cash_code if name == "现金" else fb_map.get(name, code)
+        g_fb = d_all[d_all.ts_code == fb].drop_duplicates("trade_date").sort_values("trade_date").set_index("trade_date")
+        g_new = d_all[d_all.ts_code == code].drop_duplicates("trade_date").sort_values("trade_date").set_index("trade_date")
+        if code != fb and len(g_new):
+            r_ser = pd.concat([g_fb["pct_chg"].astype(float)[lambda x: x.index < g_new.index[0]] / 100, g_new["pct_chg"].astype(float) / 100])
+            o_rat = pd.concat([g_fb["open"].astype(float)[lambda x: x.index < g_new.index[0]] / g_fb["close"].astype(float)[lambda x: x.index < g_new.index[0]],
+                               (g_new["open"].astype(float) / g_new["close"].astype(float))])
+        else:
+            r_ser = g_fb["pct_chg"].astype(float) / 100
+            o_rat = (g_fb["open"].astype(float) / g_fb["close"].astype(float))
+        nav_c = (1 + r_ser.fillna(0)).cumprod()
+        nav_o = nav_c * o_rat.reindex(nav_c.index).fillna(1.0)
+        mon_cnav[name] = nav_c.resample("W-FRI").last().reindex(wd)
+        mon_onav[name] = nav_o.resample("W-FRI").first().reindex(wd)
+        fri_cnav[name] = nav_c.resample("W-FRI").last().reindex(wd)
+
+    mo_o, mo_c, fc_c = pd.DataFrame(mon_onav), pd.DataFrame(mon_cnav), pd.DataFrame(fri_cnav)
+    cols = list(universe)
+    has_etf = mo_o[cols].notna() & fc_c[cols].notna()
+    intra_etf = (fc_c[cols] / mo_o[cols] - 1.0).fillna(0.0)
+    ov_etf = (mo_o[cols] / mo_c[cols].shift(1) - 1.0).fillna(0.0)   # 上周五复权收盘 = mo_c.shift(1)
+    fb_df = ret_fallback[cols].reindex(wd).fillna(0.0)
+    intra = intra_etf.where(has_etf, fb_df).fillna(0.0)
+    ov = ov_etf.where(has_etf & has_etf.shift(1).fillna(False), 0.0).fillna(0.0)
+    intra["现金"] = (fc_c["现金"] / mo_o["现金"] - 1.0).fillna(0.0)
+    return ov, intra
+
+
 def perf(x):
     nav = (1 + x).cumprod()
     yrs = len(x) / 52.0
@@ -159,12 +205,12 @@ def main():
     px = pd.read_csv(INDEX_CSV, parse_dates=["date"]).set_index("date")
     px = px[px > 0]
     cols = {c: px[c].resample("W-FRI").last().reindex(wd).ffill() for c in LOCAL_IDX + ["沪深300"]}
-    etf = pd.read_csv(os.path.join(DATA_DIR, "alt_etf_daily.csv"), usecols=["ts_code", "trade_date", "close", "pct_chg"])
+    etf = pd.read_csv(os.path.join(DATA_DIR, "alt_etf_daily.csv"), usecols=["ts_code", "trade_date", "open", "close", "pct_chg"])
     etf["trade_date"] = pd.to_datetime(etf["trade_date"].astype(str))
     extra_pq = os.path.join(CACHE_DIR, "selected_etf_daily.parquet")
     extra_etf = None
     if os.path.exists(extra_pq):
-        extra_etf = pd.read_parquet(extra_pq, columns=["ts_code", "trade_date", "close", "pct_chg"])
+        extra_etf = pd.read_parquet(extra_pq, columns=["ts_code", "trade_date", "open", "close", "pct_chg"])
         extra_etf["trade_date"] = pd.to_datetime(extra_etf["trade_date"].astype(str))
     for n, code in ALT.items():
         r = load_etf_ret(etf, extra_etf, code, FALLBACK_ALT[n])
@@ -228,10 +274,19 @@ def main():
         w = hold / TOP_N                                  # 每个 1/N，空位为现金
     else:
         w = hold.div(hold.sum(axis=1).replace(0, np.nan), axis=0)
-    w_l = w.shift(1)
-    port = (w_l * ret).sum(axis=1)
-    if POS_CASH:
-        port = port + (1 - w_l.sum(axis=1)).fillna(0) * cash_ret_w
+    w_l = w.shift(1)   # 信号周五收盘生成 → 下周一开盘执行的新仓权重（t 周收益用 w.shift(1)，隔夜部分用 w.shift(2)）
+    ov_w, in_w = build_open_weekly_returns(wd, etf, extra_etf, UNIVERSE, CASH_CODE, ret)
+
+    def open_exec_port(w_target):
+        """w_target: 未加闸门的原始目标权重 DataFrame（列 UNIVERSE）。返回下周一开盘调仓的周收益与换手。"""
+        new_w = w_target.shift(1).reindex(wd).fillna(0.0)
+        old_w = w_target.shift(2).reindex(wd).fillna(0.0)
+        new_cash = (1 - new_w.sum(axis=1)).clip(lower=0)
+        p_on = (old_w * ov_w[UNIVERSE]).sum(axis=1)
+        p_in = (new_w * in_w[UNIVERSE]).sum(axis=1) + new_cash * in_w["现金"]
+        return p_on + p_in, new_w
+
+    port, _ = open_exec_port(w)
     turnover = (w_l - w_l.shift(1)).abs().sum(axis=1) / 2
     port_net = port - turnover * COST * 2
     bench_eq = ret[EQ].mean(axis=1)                   # 4 大 A 股风格等权（股市基准）
@@ -275,9 +330,13 @@ def main():
                 extra_cost = (w_l["黄金ETF"] - gold_w).diff().abs().fillna(0)   # 黄金↔短融切换的额外换手
             except Exception as e:  # noqa: BLE001
                 print("[warn] 黄金闸门读取失败：%s" % e)
-        base_cash = (1 - w_l.sum(axis=1)).clip(lower=0).fillna(0) if POS_CASH else 0
-        port_gated = ((weq * ret[EQ]).sum(axis=1) + (w_alt * ret[alt_cols]).sum(axis=1)
-                      + (blocked + base_cash) * cash_ret - turnover * COST * 2 - extra_cost * COST * 2).dropna()
+        # 三级缓冲闸门目标权重：A 股权益 F≥0 满仓(×1)、−0.4≤F<0 半仓(×0.5)、F<−0.4 清零转短融；非 A 股资产不乘此闸门
+        w_gated_target = w.copy()
+        gvec_sig = pd.Series(np.where(gate >= GATE_FULL_TH, 1.0, np.where(gate >= GATE_HALF_TH, GATE_HALF_MULT, 0.0)), index=wd)
+        w_gated_target[EQ] = w[EQ].mul(gvec_sig, axis=0)
+        port_g_raw, new_w_g = open_exec_port(w_gated_target)
+        to_g = (new_w_g - new_w_g.shift(1)).abs().sum(axis=1) / 2
+        port_gated = (port_g_raw - to_g * COST * 2 - extra_cost * COST * 2).dropna()
         # 杠杆实验（WAW_ALLOC_LEV，默认 1）：借款部分按 FIN 年化计息，交易成本随名义本金放大
         LEV = float(os.environ.get("WAW_ALLOC_LEV", "1"))
         if LEV != 1:
@@ -311,7 +370,7 @@ def main():
 
         # 收益贡献分解（信号版口径，算术累计近似）
         wg = w_l.copy()
-        wg[EQ] = wg[EQ].mul(gpos.reindex(w_l.index), axis=0)
+        wg[EQ] = wg[EQ].mul(gvec_sig.shift(1).reindex(w_l.index).fillna(0.0), axis=0)
         cg = (wg * ret).reindex(port_gated.index)
         contrib = {k: round(float(v), 1) for k, v in (cg.sum() * 100).items()}
 
@@ -385,7 +444,18 @@ def main():
         mm = mm[mm.index >= start]
         month_win = round(float((mm > 0).mean()) * 100)
 
+    # 最近已完成的周五正式信号（供模拟盘挂单与页面目标配置使用，周中未完成本周不当作新信号）
+    now_ts = pd.Timestamp.now()
+    cutoff_d = now_ts.normalize() if (now_ts.hour * 60 + now_ts.minute >= 15 * 60 + 5) else (now_ts.normalize() - pd.Timedelta(days=1))
+    _sig_idxs = [i for i, d in enumerate(wd) if d <= cutoff_d]
+    i_sig = _sig_idxs[-1] if _sig_idxs else len(wd) - 1
+    d_sig = wd[i_sig]
+    f_sig = float(gate.iloc[i_sig]) if pd.notna(gate.iloc[i_sig]) else 0.0
+    gm_sig = float(gvec_sig.iloc[i_sig]) if pd.notna(gvec_sig.iloc[i_sig]) else 0.0
+    signal_info = dict(date=str(d_sig.date()), picks=list(holds_list[i_sig]), f_score=round(f_sig, 4), gate_mult=gm_sig)
+
     payload = dict(
+        signal=signal_info,
         asof=wd[-1].strftime("%Y-%m-%d"),
         etf_codes={**STYLE_ETF, "创业板指": "159915.SZ", "中证1000": "512100.SH",
                    **ALT, "白银": "161226.SZ", "短融ETF": CASH_CODE},
@@ -400,7 +470,7 @@ def main():
         signal_stats=signal_stats, contrib=contrib,
         holdings=dict(
             recent=[dict(d=d.strftime("%Y-%m-%d"),
-                         g=(None if _gate_fast is None else (1 if (_gate_fast.get(d) or 0) >= 0 else 0)),
+                         g=(None if _gate_fast is None else float(gvec_sig.shift(1).reindex(w_l.index).loc[d])),
                          h=[c for c in UNIVERSE if w_l.loc[d].get(c, 0) > 0])
                     for d in w_l.dropna().index[-104:]],
             weeks={c: int((w_l[c] > 0).sum()) for c in UNIVERSE},
@@ -417,8 +487,8 @@ def main():
                    if port_gated is not None else None),
             yearly=yearly),
         method=("%d 资产（红利低波 + 创成长 + 创业板指 + 中证1000 + 黄金 + 10年国债 + 纳指 + 白银）·" % len(UNIVERSE)
-                + "52 周相对强度 + 距 3 年高点 + 13 周低波 · 前 2 名 各半仓 · 跌出前 4 才换仓 · "
-                + "沪深300 评分 ≥0 满仓权益、<0 清零（清出部分换短融）· "
+                + "52 周相对强度 + 距 3 年高点 + 13 周低波 · 前 2 名 各半仓 · 跌出前 4 才换仓 · 周五信号下周一开盘价成交 · "
+                + "沪深300 评分 ≥0 满仓权益、−0.4~0 半仓、<−0.4 清零（清出部分换短融）· "
                 + "纳指 20 日平均溢价 >12%% 暂停买入（本期溢价 %+.2f%%，%s）· 双边万五已扣。" % (
                     float(prem20.iloc[-1]) * 100, "已触发过滤" if bool(qdii_blocked.iloc[-1]) else "未触发")),
     )

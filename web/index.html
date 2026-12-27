@@ -8,7 +8,7 @@
 <meta http-equiv="Expires" content="0" />
 <title>Where are we? · 金融资产周期复盘</title>
 <link rel="preload" href="fonts/noto-serif-sc.woff2" as="font" type="font/woff2" crossorigin />
-<link rel="stylesheet" href="style.css?v=2026122206" />
+<link rel="stylesheet" href="style.css?v=2026122718" />
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%235B8CFF'/%3E%3Cstop offset='1' stop-color='%231E4FD8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='40' height='40' rx='10' fill='url(%23g)'/%3E%3Ccircle cx='20' cy='20' r='11.5' fill='none' stroke='%23FFFFFF' stroke-width='3' stroke-dasharray='61.2 11' stroke-linecap='round'/%3E%3Ccircle cx='30.2' cy='14.7' r='3.2' fill='%23FFFFFF'/%3E%3C/svg%3E" />
 <link rel="icon" type="image/png" sizes="256x256" href="favicon.png?v=202612142340" />
 <link rel="apple-touch-icon" href="favicon.png?v=202612142340" />
@@ -592,7 +592,7 @@
 
           <div class="eds-doc" id="hero-doc" hidden>
             <div class="doc-params">
-              <div class="dp"><b>周度评分</b>政策 / 资金 / 基本面 / 技术 / 情绪 / 海外六个维度的加权分，范围 −1 ~ +1，0 为中性；≥ 0 建议持有，&lt; 0 建议空仓。</div>
+              <div class="dp"><b>周度评分</b>政策 / 资金 / 基本面 / 技术 / 情绪 / 海外六个维度的加权分，范围 −1 ~ +1，0 为中性；本策略用作沪深300 三级缓冲闸门：≥ 0 满仓权益，−0.4~0 半仓（A股目标权重减半），&lt; −0.4 清仓转短融；黄金、国债、纳指、白银等非 A 股资产不受此闸门影响。</div>
               <div class="dp"><b>置信度</b>评分对未来 13 周收益的历史预测力（IC）：≥ 0.10 为高、≥ 0.05 为中、其余为低。</div>
               <div class="dp"><b>IC</b>分数与未来收益的相关性（Spearman 秩相关），0 表示无预测力；全部按「只用当时可见数据」滚动计算，无未来函数。</div>
               <div class="dp"><b>状态自适应权重</b>每月按「只用当时可见数据」重估每个指标在当前市场状态下的历史 IC，只用正 IC 的指标；样本不足或全部失效时回退等权。挑战者因子权重减半观察。</div>
@@ -665,14 +665,16 @@
       <section class="eds-sec" style="padding-top:24px">
         <div class="eds-head" style="flex-wrap:wrap;gap:12px">
           <div style="display:flex;align-items:baseline;gap:10px">
-            <h3>板块评分排行</h3><span class="wks-count" id="wks-count">20</span>
+            <h3>板块评分排行</h3><span class="wks-count" id="wks-count">20</span><span style="font-size:12px;color:var(--muted);font-weight:400">热度观察 · 非买卖信号</span>
           </div>
-          <a href="#sector" class="doc-btn" style="margin:0;text-decoration:none">查看板块轮动策略 →</a>
-          <div class="wks-table-tools">
-            <input type="search" id="wks-search" placeholder="搜索行业…" style="display:none" />
-            <div class="wks-seg" id="wks-kind">
-              <button type="button" class="on" data-wkskind="themes">20 大主题</button>
-              <button type="button" data-wkskind="industries">110 个行业</button>
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+            <a href="#sector" class="doc-btn" style="margin:0;text-decoration:none">查看板块轮动策略 →</a>
+            <div class="wks-table-tools">
+              <input type="search" id="wks-search" placeholder="搜索行业…" style="display:none" />
+              <div class="wks-seg" id="wks-kind">
+                <button type="button" class="on" data-wkskind="themes">20 大主题</button>
+                <button type="button" data-wkskind="industries">110 个行业</button>
+              </div>
             </div>
           </div>
         </div>
@@ -732,6 +734,20 @@
             <div id="wks-events" class="wks-timeline" style="margin-top:10px"></div>
           </div>
         </div>
+      </section>
+      <section class="eds-sec" id="ss-s-pool">
+        <div class="eds-head"><h3>事件催化与动量对照</h3><span class="meta" id="ss-pool-meta">近 7 日事件催化热度 · 与上方五维评分互补</span></div>
+        <div class="bt-split" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:44px">
+          <div>
+            <div class="ph-sub-t">催化先行 · 利好密集但动量未进前 5</div>
+            <div id="ss-pool-left" style="margin-top:6px"></div>
+          </div>
+          <div>
+            <div class="ph-sub-t">动量前 5 主线 · 催化是否跟上</div>
+            <div id="ss-pool-right" style="margin-top:6px"></div>
+          </div>
+        </div>
+        <div class="eds-foot" id="ss-pool-note" style="margin-top:14px"></div>
       </section>
     </div>
 
@@ -939,13 +955,13 @@
     <div class="wrap" style="padding-bottom:70px">
       <section class="eds-hero" id="ss-top" style="padding:38px 0 22px">
         <div class="eds-hero-l">
-          <div class="kicker">STRATEGY · 板块轮动</div>
+          <div class="kicker">STRATEGY · 本策略</div>
           <div class="eds-verdict" id="ss-act" style="font-size:40px">—</div>
           <div class="wbar" id="ss-wbar"></div>
         </div>
         <div class="eds-hero-r hero-sig" style="display:flex;flex-direction:column;justify-content:center;gap:20px">
           <div class="kvr" id="ss-signal">—</div>
-          <div class="kvr" id="ss-hold-info">—</div>
+          <div class="kvr" id="ss-gate">—</div>
           <div class="kvr" id="ss-hdd">—</div>
         </div>
       </section>
@@ -967,31 +983,32 @@
       </section>
 
       <section class="eds-sec" id="ss-s-how">
-        <div class="eds-head"><h3>策略怎么工作 · 主线定方向，细分选工具</h3><span class="meta">第一层 20大主题选第1名主线 · 第二层 主线内细分 Top2（60%/40%）· 每周五收盘评估</span></div>
+        <div class="eds-head"><h3>本策略怎么工作</h3><span class="meta">主线 3 分缓冲切换 · 细分 ETF Top2（60/40）· 美联储点阵宽松期可纳入港股主线</span></div>
         <div class="bt-split" style="grid-template-columns:300px minmax(0,1fr)">
           <div>
-            <div class="hrow"><span>第一层 · 主线持仓</span><b>Top1 集中</b></div>
-            <div class="hrow"><span>第二层 · 细分配置</span><b>Top2 · 60/40</b></div>
-            <div class="hrow"><span>评估与调仓频率</span><b>每周五收盘</b></div>
+            <div class="hrow"><span>主线切换条件</span><b style="font-size:16px">领先 &gt;3 分才换</b></div>
+            <div class="hrow"><span>细分 ETF 配置</span><b>Top2 · 60/40</b></div>
+            <div class="hrow"><span>六维仓位闸门</span><b id="ss-gate-row">—</b></div>
+            <div class="hrow"><span>港股主线准入</span><b id="ss-hk-admit">—</b></div>
             <div class="hrow"><span>年化单边换手</span><b id="ss-turn">—</b></div>
             <div class="eds-foot" id="ss-hline"></div>
             <button class="doc-btn" id="ss-doc-btn" type="button">规则说明 ＋</button>
           </div>
-          <div id="ss-score-bar" class="chart" style="height:360px"></div>
+          <div id="ss-score-bar" class="chart" style="height:340px"></div>
         </div>
       </section>
 
       <div class="eds-doc" id="ss-doc" hidden>
         <div class="doc-params">
-          <div class="dp"><b>第一层：20 大主题定主线</b>进攻得分 = 80% × 120 日相对沪深300超额收益分位 + 20% × 20 日相对超额收益分位，只选排名第 1 的主线。</div>
-          <div class="dp"><b>第二层：主线内细分 Top2（60/40）</b>在该主线内部按同一得分选前 2 名细分板块，分别配置 60% 和 40%；若该主线仅有 1 个细分板块，则配置 60%，其余 40% 持有现金。</div>
-          <div class="dp"><b>估值与收益口径</b>细分 ETF 上市满 120 个交易日且近 20 日日均成交额 ≥0.05 亿元后，按真实 ETF 复权收盘价计算收益（含分红除权，食品饮料仅选用不含白酒的全指食品ETF）；此前使用全 A 个股市值加权的细分行业指数计算。</div>
-          <div class="dp"><b>评估与成交</b>每周五收盘计算信号并按收盘价调仓（尾盘集合竞价可执行，未成交顺延至下周一开盘），单边万五按换手双边扣除成本。</div>
+          <div class="dp"><b>第一层：主线竞争与港股准入（3 分缓冲）</b>20 个 A 股主题按进攻得分竞争主线（80% × 120 日 + 20% × 20 日相对沪深300超额收益分位）。仅当「美联储点阵宽松信号」开启——即美联储最新点阵图隐含到明年末降息幅度达到 50bp 以上、且议息会议声明措辞不属强鹰派（会议结果自次一日起生效）——6 个港股细分主题组（科技、医药、消费、汽车、红利、金融，共 12 条港股通细分赛道、对应 12 只固定港股通 ETF）才加入主线竞争；信号关闭时港股不参与。第 1 名领先当前主线 &gt;3 分才换主线；若两条主线得分精确并列，选近 20 日相对超额收益更高者。若正持有港股主线而宽松信号关闭，则下一信号周切回 A 股第 1 名主线。</div>
+          <div class="dp"><b>第二层：主线内 ETF Top2（60/40）</b>在主线对应细分赛道内，按各自跟踪全收益指数的同一进攻得分选前 2 名，基准权重 60% / 40%；若主线只有 1 个细分赛道，基准权重为 60%，剩余 40% 配短融。</div>
+          <div class="dp"><b>进攻型六维闸门与收益口径</b>用沪深300六维快频分 F 控制权益比例（A 股与港股主线统一适用）：F ≥ −0.15 满仓（基准权重 ×1），−0.65 ≤ F &lt; −0.15 半仓（×0.5），F &lt; −0.65 清仓。（本策略阈值 −0.15 / −0.65，与指数策略的 0 / −0.4 不同；半仓 = 基准权重 ×0.5。）港股标的固定为对应港股通 ETF，上市满约 60 个交易日后才可入选；收益在 ETF 上市后用固定 ETF 真实复权收益，信号用全收益指数计算（不受分红除权干扰）。</div>
+          <div class="dp"><b>调仓时点、模拟盘持仓与闲置资金</b>每周五收盘计算信号；如需调仓，在下一交易日（通常周一）9:25 以开盘价卖出、9:30 开盘买入（均按开盘价成交），周中不调仓，单边万五按换手双边扣除成本；规则参数升级也只从下一个周五新信号起执行。页面顶部大字展示「最新周五信号的模型目标」，下方「实盘持仓记录」展示模拟盘真实已成交的持仓——两者只在周五出信号到下一交易日开盘成交之间短暂不同。未配权益的闲置余仓按「10 年国债趋势」配置：当 10 年国债ETF（511260）收盘价高于其 60 日均线时，余仓买入国债ETF 增强收益；低于或等于 60 日均线时退回短融（511360）计息，国债买卖同样计交易成本。</div>
         </div>
       </div>
 
       <section class="eds-sec" id="ss-s-hold">
-        <div class="eds-head"><h3>持仓与调仓</h3><span class="meta">主线 Top1 集中 · 细分 Top2（60/40）· 每周五收盘评估</span></div>
+        <div class="eds-head"><h3>持仓与调仓</h3><span class="meta">主线 Top1 + 3 分缓冲 · 细分 ETF Top2（60/40）· 统一进攻型三级闸门</span></div>
         <div class="eds-sub" style="border-top:0;padding-top:0;margin-top:0" id="ss-sub-title">当前主线内部细分得分排行</div>
         <div class="arank" id="ss-rank"></div>
         <div class="seg ph-win" id="ss-tabs" style="margin-top:24px">
@@ -1002,57 +1019,6 @@
         <div id="sst-switches" style="margin-top:16px"><div id="ss-switches"></div></div>
         <div id="sst-contrib" hidden style="margin-top:16px"><div id="ss-contrib"></div></div>
         <div id="sst-yearly" hidden style="margin-top:16px"><div id="ss-yearly"></div></div>
-      </section>
-
-      <section class="eds-sec" id="ss-s-pool">
-        <div class="eds-head"><h3>主线观察池与去弱留强</h3><span class="meta" id="ss-pool-meta">影子信号运行中 · 不直接驱动调仓</span></div>
-        <svg class="pool-flow" viewBox="0 0 1240 182" role="img" aria-label="标的选择与去弱留强流程">
-          <defs>
-            <marker id="pf-arrow" markerWidth="7" markerHeight="5" refX="6" refY="2.5" orient="auto">
-              <polygon points="0 0, 7 2.5, 0 5" fill="#2F6BFF"/>
-            </marker>
-          </defs>
-          <g fill="none" stroke="#2F6BFF" stroke-width="1.2">
-            <line x1="285" y1="88" x2="312" y2="88" marker-end="url(#pf-arrow)"/>
-            <line x1="605" y1="88" x2="632" y2="88" marker-end="url(#pf-arrow)"/>
-            <line x1="925" y1="88" x2="952" y2="88" marker-end="url(#pf-arrow)"/>
-          </g>
-          <g font-family="-apple-system, PingFang SC, sans-serif">
-            <rect x="0" y="6" width="280" height="166" rx="10" fill="#FFFFFF" stroke="#E5EBF3"/>
-            <rect x="18" y="22" width="40" height="24" rx="6" fill="rgba(47,107,255,.08)"/>
-            <text x="38" y="39" fill="#2F6BFF" font-size="12.5" font-weight="700" font-family="ui-monospace, Menlo, monospace" text-anchor="middle">01</text>
-            <text x="262" y="39" fill="#8A97A8" font-size="11" text-anchor="end">每周五</text>
-            <text x="18" y="80" fill="#0A1220" font-size="18" font-weight="700">候选筛选</text>
-            <text x="18" y="108" fill="#5B6979" font-size="13">120/20日相对强度取前5名</text>
-            <text x="18" y="132" fill="#8A97A8" font-size="12.5">集中持有1条主线，不分散</text>
-            <rect x="320" y="6" width="280" height="166" rx="10" fill="#FFFFFF" stroke="#E5EBF3"/>
-            <rect x="338" y="22" width="40" height="24" rx="6" fill="rgba(47,107,255,.08)"/>
-            <text x="358" y="39" fill="#2F6BFF" font-size="12.5" font-weight="700" font-family="ui-monospace, Menlo, monospace" text-anchor="middle">02</text>
-            <text x="582" y="39" fill="#8A97A8" font-size="11" text-anchor="end">每日早晚</text>
-            <text x="338" y="80" fill="#0A1220" font-size="18" font-weight="700">催化确认</text>
-            <text x="338" y="108" fill="#5B6979" font-size="13">宏观政策 · 产业 · 海外映射 · 龙头</text>
-            <text x="338" y="132" fill="#8A97A8" font-size="12.5">方向 × 强度 × 7日半衰累计</text>
-            <rect x="640" y="6" width="280" height="166" rx="10" fill="#FFFFFF" stroke="#E5EBF3"/>
-            <rect x="658" y="22" width="40" height="24" rx="6" fill="rgba(47,107,255,.08)"/>
-            <text x="678" y="39" fill="#2F6BFF" font-size="12.5" font-weight="700" font-family="ui-monospace, Menlo, monospace" text-anchor="middle">03</text>
-            <text x="902" y="39" fill="#8A97A8" font-size="11" text-anchor="end">持有期</text>
-            <text x="658" y="80" fill="#0A1220" font-size="18" font-weight="700">留强持有</text>
-            <text x="658" y="108" fill="#5B6979" font-size="13">催化延续且20日强度未破位</text>
-            <text x="658" y="132" fill="#8A97A8" font-size="12.5">坚定持有，不被日内噪音洗出</text>
-            <rect x="960" y="6" width="280" height="166" rx="10" fill="#FFFFFF" stroke="#E5EBF3"/>
-            <rect x="978" y="22" width="40" height="24" rx="6" fill="rgba(47,107,255,.08)"/>
-            <text x="998" y="39" fill="#2F6BFF" font-size="12.5" font-weight="700" font-family="ui-monospace, Menlo, monospace" text-anchor="middle">04</text>
-            <text x="1222" y="39" fill="#8A97A8" font-size="11" text-anchor="end">周五切换</text>
-            <text x="978" y="80" fill="#0A1220" font-size="18" font-weight="700">去弱替换</text>
-            <text x="978" y="108" fill="#5B6979" font-size="13">利好出尽且20日强度转负</text>
-            <text x="978" y="132" fill="#8A97A8" font-size="12.5">换入催化与价格共振主线</text>
-          </g>
-        </svg>
-        <div class="eds-sub" style="margin-top:24px">主线观察池（动量 Top 5 + 池外催化关注）</div>
-        <div id="ss-pool-table"></div>
-        <div class="eds-sub" style="margin-top:26px">近期重大事件（含海外快讯）</div>
-        <div id="ss-pool-events"></div>
-        <div class="eds-foot" id="ss-pool-note" style="margin-top:14px"></div>
       </section>
 
       <section class="eds-sec" id="ss-s-doc">
@@ -1355,13 +1321,13 @@
 <script src="data-overlay.js?v=2026121301"></script>
 <script src="corr.js?v=2026121703"></script>
 <script src="riskret.js?v=2026121301"></script>
-<script src="home.js?v=202612222245"></script>
-<script src="btc.js?v=202612222245"></script>
+<script src="home.js?v=202612251802"></script>
+<script src="btc.js?v=202612251802"></script>
 <script src="regime_ic.js?v=2026120301"></script>
 <script src="factorlab.js?v=202612101007"></script>
 <script src="sixdim.js?v=2026121901"></script>
 <script src="cta.js?v=2026122102"></script>
-  <script src="alloc.js?v=2026121901"></script>
+  <script src="alloc.js?v=2026122421"></script>
 <script src="option.js?v=2026121605"></script>
 <script src="ptl.js?v=2026121102"></script>
 <script src="phase.js?v=2026120402"></script>
@@ -1369,14 +1335,14 @@
 <script src="gold.js?v=2026121618"></script>
 <script src="silver.js?v=2026121618"></script>
 <script src="metal_kline.js?v=2026121703"></script>
-<script src="paper.js?v=2026121901"></script>
+<script src="paper.js?v=2026122421"></script>
 <script src="astate.js?v=2026120101"></script>
 <script src="weekly_changes.js?v=2026121618"></script>
 <script src="sectors_city.js?v=2026121619"></script>
-<script src="sector_strat.js?v=2026121901"></script>
-<script src="strategy_monitor.js?v=2026121901"></script>
-<script src="catalyst_pool.js?v=2026121901"></script>
+<script src="sector_strat.js?v=2026122415"></script>
+<script src="strategy_monitor.js?v=2026122303"></script>
+<script src="catalyst_pool.js?v=2026122419"></script>
 <script src="invest.js?v=2026122205"></script>
-<script src="app.js?v=2026122206"></script>
+<script src="app.js?v=2026122718"></script>
 </body>
 </html>

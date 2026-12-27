@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """股指期权策略（一种策略、三种触发方式）→ web/option.js
 
-策略组合（本金 50 万，固定金额下注、不滚复利，次日结算价成交，成本 2 元/张 + 万 2 滑点）：
+策略组合（本金 50 万，固定金额下注、不滚复利，次日结算价近似成交，成本 2 元/张 + 单边 2.5% 盘口价差冲击）：
   1. rebound     触发一·短线急跌反弹：5 日跌幅 ≤−6% → 15–45 天期 3% 虚值 Call，持有 3 个交易日（DTE≤15 提前平），每次 5%（25,000 元）
   2. panic_fix   触发二·急跌错杀修复：20 日跌幅 ≤−12% 且 250 日分位 ≤50% → 15–45 天期 5% 虚值 Call，持有 9 个交易日，每次 5%（25,000 元）
   3. lottery     触发三·底部低虚值埋伏：250 日分位 ≤5% 且 20 日跌 ≥5% → 15–45 天期 5% 虚值 Call，持有 9 个交易日，每次 1%（5,000 元）
@@ -25,6 +25,7 @@ from exp_two_regimes import pick_call, build_ctx  # noqa: E402
 OUT = os.path.join(ROOT, "web", "option.js")
 PAPER_FP = os.path.join(APP_DATA, "option_paper_state.json")
 EQ0 = 500_000.0
+SLIP = 0.025   # 单边盘口价差与冲击成本（按权利金 2.5%）
 MIN_DTE_EXIT = 15
 
 STRATS = {
@@ -64,7 +65,7 @@ def run_strategy(ctx, strat_key, strat, cal):
             pos["held"] += 1
             dte = (pos["mat"] - d).days
             if pos["held"] >= strat["hold"] or dte <= MIN_DTE_EXIT or i == len(cal) - 1:
-                proceeds = pos["lots"] * pos["mult"] * pos["last_px"] - pos["lots"] * (2.0 + 0.0002 * pos["entry_px"] * pos["mult"])
+                proceeds = pos["lots"] * pos["mult"] * pos["last_px"] - pos["lots"] * (2.0 + SLIP * pos["last_px"] * pos["mult"])
                 pnl = proceeds - pos["cost"]
                 cash += proceeds
                 pos["pnl"] = pnl
@@ -77,7 +78,7 @@ def run_strategy(ctx, strat_key, strat, cal):
         if pos is None and pend is not None:
             leg = pick_call(day, S1, strat["otm"], strat["dte"][0], strat["dte"][1])
             if leg:
-                unit = leg["px"] * leg["mult"] + 2.0 + 0.0002 * leg["px"] * leg["mult"]
+                unit = leg["px"] * leg["mult"] + 2.0 + SLIP * leg["px"] * leg["mult"]
                 lots = int(np.floor(budget / unit))
                 if lots < 1 and unit <= 0.08 * EQ0:
                     lots = 1
@@ -217,7 +218,7 @@ def main():
             leg = pick_call(ctxs[st["col"]]["by_day"][d], S1, st["otm"], st["dte"][0], st["dte"][1])
             if leg:
                 budget = st["bet"] * EQ0
-                unit = leg["px"] * leg["mult"] + 2.0 + 0.0002 * leg["px"] * leg["mult"]
+                unit = leg["px"] * leg["mult"] + 2.0 + SLIP * leg["px"] * leg["mult"]
                 lots = max(1, int(np.floor(budget / unit)))
                 pending_orders.append(dict(strat=st["label"], sig_date=pend["sig_d"].strftime("%Y-%m-%d"),
                                            exec_note="次一交易日买入", code=f"MO{leg['mat'].strftime('%y%m')}-C-{int(leg['K'])}",
@@ -347,7 +348,7 @@ def main():
                  rule="中证1000 250 日分位 ≤5% 且 20 日跌 ≥5%，次日直接买", contract="15–45 天期 · 5% 虚值 Call", hold="9 个交易日"),
         ],
         method=("股指期权策略：一种策略、三种触发方式，共用 50 万本金，固定金额下注、不滚复利；信号次日按结算价成交，"
-                "成本 2 元/张 + 万 2 滑点；同一触发同一时刻最多 1 笔。"
+                "成本 2 元/张 + 单边 2.5% 盘口价差冲击；同一触发同一时刻最多 1 笔。"
                 "高位回避红线：250 日分位 ≥85% 且 60 日涨幅 ≥30% 时屏蔽所有新开仓。"
                 "回测起点受期权上市时间限制：中证1000（MO）2022-07-22 起、沪深300（IO）2019-12-23 起。"
                 "触发三由早期 15% 高虚值改为 5% 低虚值：22 年与真实行情均显示高虚值彩票 99% 利润依赖 2024-09 单次行情，"

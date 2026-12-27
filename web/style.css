@@ -822,6 +822,8 @@ footer.foot { border-top: 1px solid var(--line); padding: 34px 0 48px; font-size
 .pool-tbl td.l { overflow-wrap: break-word; }
 .pool-tbl tr.grp td { padding: 14px 0 4px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line); }
 #ss-pool-table .pool-tbl th:last-child, #ss-pool-table .pool-tbl td:last-child { text-align: center; }
+.cat-tbl th:last-child, .cat-tbl td:last-child { padding-left: 20px; padding-right: 0; }
+.cat-tbl th:nth-child(2), .cat-tbl td:nth-child(2) { padding-left: 16px; }
 #bt-stats .bench, #alloc-stats .bench { font-size: 12.5px; color: var(--muted); margin-top: 10px; }
 
 /* L2 跨指数配置（hero 左栏内嵌） */
@@ -1549,3 +1551,27 @@ footer.foot { border-top: 1px solid var(--line); padding: 34px 0 48px; font-size
 #fw-feedback { animation: fwDash 1.7s linear infinite; }
 @keyframes fwDash { to { stroke-dashoffset: -20; } }
 @media (prefers-reduced-motion: reduce) { #fw-feedback { animation: none; } }
+
+/* #ss-stats 是 6 列表格（含卡玛列），单独给列宽，避免沿用 5 列 34%+16.5%×5=116.5% 撑出横向滚动 */
+#ss-stats { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+#ss-stats .stats-tbl th:first-child { width: 24%; }
+#ss-stats .stats-tbl th:nth-child(n+2) { width: 15.2%; }
+@media (max-width: 520px) {
+  #ss-stats .stats-tbl td, #ss-stats .stats-tbl th { padding: 8px 3px; font-size: 11.5px; }
+  #ss-stats .stats-tbl th:first-child { width: 26%; }
+  #ss-stats .stats-tbl th:nth-child(n+2) { width: 14.8%; }
+}
+
+@media (max-width: 520px) {
+  /* 窄屏表头允许换行，避免「信号日（周五）」「信号后组合收益」等 nowrap 表头把表格撑宽 */
+  #sst-switches .pool-tbl th, #sst-contrib .pool-tbl th { white-space: normal; }
+  #sst-switches .pool-tbl th, #sst-switches .pool-tbl td,
+  #sst-contrib .pool-tbl th, #sst-contrib .pool-tbl td { padding: 8px 5px; font-size: 11.5px; }
+}
+
+@media (max-width: 520px) {
+  /* 细分行在窄屏下用固定的 215px 名称列会把「条形」挤没（390）或撑出屏幕（360） */
+  #ss-rank .arow { grid-template-columns: minmax(0, 118px) minmax(0, 1fr) 42px 40px !important; gap: 8px; }
+  #ss-rank .arow .nm { font-size: 12px; }
+  #ss-rank .arow .sc { font-size: 12px; }
+}

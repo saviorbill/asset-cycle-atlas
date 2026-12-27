@@ -444,6 +444,8 @@ def main():
     th = pd.read_parquet(os.path.join(CACHE_DIR, "theme_daily.parquet"))
     ind["date"] = pd.to_datetime(ind["date"])
     th["date"] = pd.to_datetime(th["date"])
+    # 「其他」是 1~14 只小票的杂项桶（数据 2026-07 起已停更），不参与 20 大主题排行
+    th = th[th["theme"] != "其他"].copy()
     ref_date = max(ind["date"].max(), th["date"].max())
     latest_ymd = ref_date.strftime("%Y%m%d")
 

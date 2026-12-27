@@ -1,11 +1,12 @@
 # -*- coding: utf-8 -*-
-"""AFG 中国宏观数据（~/Desktop/AFG中国宏观数据.xls，用户手动月度更新）→ 应用数据/afg_macro_monthly.csv
+"""AFG 中国宏观数据（Datayes 导出日历轴表，含增量合并工作表）→ 应用数据/afg_macro_monthly.csv
 
 来源为 Datayes 导出的日历轴拼盘（日频行、月度指标按发布日落值）。本脚本：
 1. 逐列提取非空点 → 重采样为月末值（月频）
 2. 只保留六维候选所需列（M1/M2、社融结构、PPI 双轨、PMI、增长、利率）
 3. 输出干净月频宽表，供 build_factor_factory.py 构建候选因子
-用户更新方式：每月从 Datayes 重新导出覆盖桌面同名 xls 即可（列结构勿改）。
+文件优先级：AFG中国宏观数据_merged.xlsx（历史+月度增量合并工作表）→ 桌面 ~/Desktop/AFG中国宏观数据.xls
+→ 资产数据/A股-宏观数据/AFG中国宏观数据.xls（原始主表备份）。
 失败时保留旧文件，不阻断 run.py。
 """
 import os
@@ -17,7 +18,13 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
 from config import APP_DATA  # noqa: E402
 
-SRC = os.path.expanduser("~/Desktop/AFG中国宏观数据.xls")
+_AFG_DIR = os.path.expanduser("~/Desktop/资产数据/A股-宏观数据")
+_CANDIDATES = [
+    os.path.join(_AFG_DIR, "AFG中国宏观数据_merged.xlsx"),
+    os.path.expanduser("~/Desktop/AFG中国宏观数据.xls"),
+    os.path.join(_AFG_DIR, "AFG中国宏观数据.xls"),
+]
+SRC = next((p for p in _CANDIDATES if os.path.exists(p)), _CANDIDATES[0])
 OUT = os.path.join(APP_DATA, "afg_macro_monthly.csv")
 
 KEEP = {

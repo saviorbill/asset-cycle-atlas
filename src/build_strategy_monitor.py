@@ -128,7 +128,7 @@ def main():
     if ss and sp:
         pend = sp.get("pending")
         strategies.append(compare_strategy(
-            "sector", "板块轮动策略", "#sector", ss["dates"], ss["backtest"]["strat"],
+            "sector", "板块策略", "#sector", ss["dates"], ss["backtest"]["strat"],
             sp.get("nav", []), ss["metrics"]["mdd"], bt_ic=ss["subperiod"]["post"]["sharpe"],
             ppy=252, note="周频评估 · 100 万本金整手成交",
             pending=(pend["exec_date"] + " 开盘 " + pend["note"]) if pend else None,

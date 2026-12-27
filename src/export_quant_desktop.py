@@ -75,7 +75,7 @@ def export_index():
              [dict(asset=k, weeks=v) for k, v in d["holdings"]["weeks"].items()])
     g = st["gated"]
     write_md(os.path.join(out, "策略说明.md"), "指数策略（大类资产周频轮动）", [
-        "- **规则**：4 大 A 股风格（红利低波 + 创成长 + 创业板指 + 中证1000）+ 黄金 + 10年国债 + 纳指 + 白银，按 52 周相对强度 + 距 3 年高点 + 13 周低波打截面分，选前 2 名各半仓（跌出前 4 才换）；沪深300 周度评分 ≥0 满仓权益、<0 清零转短融；纳指 20 日平均溢价 >12% 暂停买入。",
+        "- **规则**：4 大 A 股风格（红利低波 + 创成长 + 创业板指 + 中证1000）+ 黄金 + 10年国债 + 纳指 + 白银，按 52 周相对强度 + 距 3 年高点 + 13 周低波打截面分，选前 2 名各半仓（跌出前 4 才换）；沪深300 六维评分 ≥0 满仓、−0.4~0 半仓（A股权益减半）、<−0.4 清仓转短融（三级缓冲，仅作用于 A 股风格）；纳指 20 日平均溢价 >12% 暂停买入；信号周五收盘生成、下周一开盘价成交。",
         "- **ETF 筛选**：规模适中、综合费率最低、跟踪误差较低、溢价率最低（`src/select_etf.py`）。",
         "- **当前持仓**：%s（数据截至 %s）。" % (" + ".join(r["name"] for r in d["ranking"] if r["pick"]), d["asof"]),
         "- **近10年回测**：年化 %+.1f%% ｜ 夏普 %.2f ｜ 最大回撤 %.1f%% ｜ 月胜率 %s%%。" % (
@@ -95,23 +95,33 @@ def export_sector():
     save_csv(os.path.join(out, "分年度收益.csv"), d["yearly"])
     sw = []
     for r in d["switches"]:
+        cfg = " + ".join("%s %d%%(%s)" % (p["label"], p["weight"], p["code"]) for p in r["picks"])
+        if r.get("cash_weight", 0) > 0:
+            cfg += (" + " if cfg else "") + "短融现金 %d%%" % r["cash_weight"]
         sw.append(dict(date=r["date"], theme=r["theme"], theme_score=r["theme_score"],
-                       picks=" + ".join("%s %d%%(%s)" % (p["label"], p["weight"], p["code"]) for p in r["picks"]),
-                       fwd_ret=r["fwd_ret"]))
+                       gate_score=r.get("gate_score"), gate_mult=r.get("gate_mult"),
+                       picks=cfg, fwd_ret=r["fwd_ret"]))
     save_csv(os.path.join(out, "近期调仓记录.csv"), sw)
     save_csv(os.path.join(out, "细分板块收益贡献.csv"), d["contrib"])
     m = d["metrics"]
-    write_md(os.path.join(out, "策略说明.md"), "板块轮动策略（主线 Top1 + 细分 Top2）", [
-        "- **第一层定主线**：20 大主题（市值加权）进攻得分 = 80% × 120日相对沪深300超额分位 + 20% × 20日相对超额分位，只选第 1 名主线。",
-        "- **第二层选细分**：主线内部同一得分选前 2 个细分，权重 60% / 40%；ETF 上市满 120 日且 20 日日均额 ≥0.05 亿前用市值加权细分指数。",
-        "- **调仓**：每周五收盘评估并按收盘价成交，单边万五按换手双边扣除。",
-        "- **当前持仓**：主线 %s（得分 %.1f）→ %s（数据截至 %s）。" % (
-            cur["theme"], cur["theme_score"],
-            " + ".join("%s %d%%（%s）" % (p["label"], p["weight"], p["code"]) for p in cur["picks"]), d["asof"]),
-        "- **回测（%s ~ %s）**：年化 %+.2f%% ｜ 夏普 %.2f ｜ 最大回撤 %.2f%% ｜ 卡玛 %.2f ｜ 年换手 %.1f 倍。" % (
-            d["start"], d["end"], m["cagr"], m["sharpe"], m["mdd"], m["calmar"], m["turnover"]),
-        "- **网站**：http://localhost:8765/web/index.html#sector",
-    ])
+    cash_txt = " + 短融现金 %d%%" % cur["cash_weight"] if cur.get("cash_weight", 0) > 0 else ""
+    pos_txt = " + ".join("%s %d%%（%s）" % (p["label"], p["weight"], p["code"]) for p in cur.get("all_picks", cur["picks"])) + cash_txt
+    lines = [
+        "- **第一层定主线（含港股宽松期准入）**：20 个 A 股主题（市值加权）进攻得分 = 80%×120 日超额分位 + 20%×20 日超额分位；当美联储点阵宽松信号开启（点阵图隐含明年末降息 ≥50bp 且声明非强鹰，会议日+1天生效）时，6 个港股细分主题组（科技、医药、消费、汽车、红利、金融，共 12 条港股通细分赛道对应 12 只固定非 QDII 港股通 ETF）加入主线竞争，宽松信号关闭则港股退出竞争；第 1 名领先当前主线超过 3 分才切换主线，若持有港股主线而宽松信号关闭则下一信号周切回 A 股第 1 名。",
+        "- **第二层选 ETF**：主线内按跟踪全收益指数同一得分选 Top2，基准权重 60% / 40%（主线只有 1 个赛道时配 60%，其余进短融）；实盘标的固定为该赛道指定 ETF。",
+        "- **进攻型三级闸门（A 股与港股主线同样适用）**：沪深300 六维快频分 F ≥ −0.15 满仓，−0.65 ≤ F < −0.15 半仓（权益目标权重 ×0.5），F < −0.65 清仓。半仓系数保持 0.5，清仓线放宽至 −0.65 避免过早清空。余仓按国债趋势配置：10 年国债ETF（511260）高于 60 日均线时余仓买国债ETF，线下退回短融（511360）计息，国债买卖同样计双边万五费用。",
+        "- **收益与成交口径**：信号始终用全收益指数计算；ETF 上市后收益取固定那只 ETF 的复权日收益（含分红除权），上市前用同一全收益指数收益补齐。周五收盘出信号、下一交易日开盘价成交，单边万五按换手双边扣除；闲置资金按短融ETF（511360）日收益计息。",
+        "- **当前信号（信号日 %s）**：主线 %s（得分 %.1f，20 主题第 %d，最大追赶分差 %.1f）｜ 闸门：%s（六维分 %.2f）→ %s。" % (
+            d.get("eval_date", ""), cur["theme"], cur["theme_score"], cur.get("theme_rank", 1), cur.get("chase_gap", 0),
+            cur.get("gate_label", "满仓"), cur.get("gate_score", 0), pos_txt),
+        "- **回测（%s ~ %s）**：年化 %+.2f%% ｜ 夏普 %.2f ｜ 最大回撤 %.2f%% ｜ 卡玛 %.2f ｜ 最长水下 %d 交易日 ｜ 年单边换手 %.2f 倍。" % (
+            d["start"], d["end"], m["cagr"], m["sharpe"], m["mdd"], m["calmar"], m["max_uw"], m["turnover"]),
+    ]
+    hg = d.get("hk_gate") or {}
+    lines.append("- **港股准入开关当前状态**：点阵宽松信号 %s（点阵隐含明年末降息变动 %s bp，最近议息 %s %s）；港股标的仅在对应 ETF 上市满约 60 个交易日后可入选。" % (
+        "开启" if hg.get("s1_on") else "关闭", hg.get("cut_y1_bp"), hg.get("meeting_date"), hg.get("meeting_action")))
+    lines.append("- **网站**：http://localhost:8765/web/index.html#sector")
+    write_md(os.path.join(out, "策略说明.md"), "本策略", lines)
 
 
 def export_cta():
@@ -128,7 +138,7 @@ def export_cta():
     save_csv(os.path.join(out, "模拟盘成交记录.csv"), d["paper"].get("trades", []))
     save_csv(os.path.join(out, "模拟盘净值.csv"), d["paper"].get("history", []))
     write_md(os.path.join(out, "策略说明.md"), "CTA 商品趋势策略", [
-        "- **规则**：多周期趋势三通道投票定方向（≥2 同向），结合基差（carry）与板块预算分配多空权重，波动率目标控制总风险。",
+        "- **规则**：多周期趋势三通道投票定方向（≥2 同向），结合基差（carry）与板块预算分配多空权重，波动率目标控制总风险；周定方向、日频调敞口，每日收盘定目标、下一交易日开盘成交，含移仓与双边万四成本。",
         "- **当前持仓品种数**：%d 只（数据截至 %s）。" % (len(in_pool), d["asof"]),
         "- **模拟盘净值**：%.4f（起始日 %s）。" % (d["paper"]["nav"], d["paper"]["start"]),
         "- **网站**：http://localhost:8765/web/index.html#cta",
@@ -145,7 +155,7 @@ def export_option():
              [dict(strategy=k, **v) for k, v in d["stats"].items()])
     save_csv(os.path.join(out, "回测成交明细.csv"), d["trades"])
     write_md(os.path.join(out, "策略说明.md"), "股指期权策略（中证1000/沪深300 事件驱动）", [
-        "- **规则**：短线急跌反弹（5日跌幅≤−6%）、急跌错杀修复（20日≤−12% 且 250日分位≤50%）、底部低虚值埋伏等触发式买方策略，固定小预算、次日结算价成交。",
+        "- **规则**：短线急跌反弹（5日跌幅≤−6%）、急跌错杀修复（20日≤−12% 且 250日分位≤50%）、底部低虚值埋伏等触发式买方策略，固定小预算、次日成交（成本 2 元/张 + 单边 2.5% 盘口价差冲击）。",
         "- **当前持仓**：%d 笔；待执行：%d 笔（数据截至 %s）。" % (len(d["positions"]), len(d["pending"]), d["asof"]),
         "- **模拟盘净值**：%.4f（起始日 %s）。" % (d["paper"]["nav"], d["paper"]["start"]),
         "- **评估纪律**：每 20~30 笔平仓评估胜率与盈亏比，样本未满不调参。",

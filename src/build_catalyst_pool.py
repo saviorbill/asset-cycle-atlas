@@ -71,7 +71,7 @@ def theme_catalyst_stats(cats, asof):
                                       direction=int(r["direction"]), strength=int(r["strength"]),
                                       category=r["category"], url=r.get("source_url", "")))
     for t in THEMES:
-        top_ev[t] = sorted(top_ev[t], key=lambda x: (-abs(x["direction"] * x["strength"]), x["date"]), reverse=False)[:3]
+        top_ev[t] = sorted(top_ev[t], key=lambda x: (-abs(x["direction"] * x["strength"]), x["date"]), reverse=False)[:5]
     return heat7, heat30, cnt7, pos7, neg7, top_ev
 
 
@@ -158,6 +158,7 @@ def main():
                                   rs120=round(float(rs120.get(theme, 0)), 1),
                                   rs20=round(float(rs20.get(theme, 0)), 1),
                                   crowd_pct=round(float(crowd_pct.get(theme, 0)) * 100, 0), cat_heat_7d=c7,
+                                  events_7d=int(cnt7.get(theme, 0)), pos_7d=int(pos7.get(theme, 0)), neg_7d=int(neg7.get(theme, 0)),
                                   status=st_txt, status_cls=st_cls, top_events=top_ev[theme]))
     outside_watch.sort(key=lambda x: -abs(x["cat_heat_7d"]))
 
@@ -172,7 +173,7 @@ def main():
                             strength=int(r["strength"]), themes=parse_themes(r["themes"]),
                             source_name=r["source_name"], source_url=r["source_url"])
                        for _, r in cats.sort_values("dt", ascending=False).head(10).iterrows()],
-        method="观察池取20大主题120/20日相对强度前5名；催化热度 = Σ(方向×强度×0.5^(天数/7))；仅作影子信号，不直接驱动日内交易。",
+        method="催化热度 = Σ(方向×强度×0.5^(天数/7))；仅作事件与动量热度观察参考，不构成买卖信号。",
     )
     js = "window.WAW = window.WAW || {};\nwindow.WAW.catalyst_pool=%s;" % json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
     open(OUT, "w", encoding="utf-8").write(js)
