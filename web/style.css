@@ -1575,3 +1575,8 @@ footer.foot { border-top: 1px solid var(--line); padding: 34px 0 48px; font-size
   #ss-rank .arow .nm { font-size: 12px; }
   #ss-rank .arow .sc { font-size: 12px; }
 }
+
+@media (max-width: 520px) {
+  /* 指标条 20px 字号在 390 宽下「307 交易日」会被折成两行（307 交 / 易日） */
+  #ss-metrics .mrow .mv { font-size: clamp(11px, 3.8vw, 16px); }
+}
