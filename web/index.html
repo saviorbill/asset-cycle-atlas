@@ -8,7 +8,7 @@
 <meta http-equiv="Expires" content="0" />
 <title>Where are we? · 金融资产周期复盘</title>
 <link rel="preload" href="fonts/noto-serif-sc.woff2" as="font" type="font/woff2" crossorigin />
-<link rel="stylesheet" href="style.css?v=2026122721" />
+<link rel="stylesheet" href="style.css?v=2026122705" />
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%235B8CFF'/%3E%3Cstop offset='1' stop-color='%231E4FD8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='40' height='40' rx='10' fill='url(%23g)'/%3E%3Ccircle cx='20' cy='20' r='11.5' fill='none' stroke='%23FFFFFF' stroke-width='3' stroke-dasharray='61.2 11' stroke-linecap='round'/%3E%3Ccircle cx='30.2' cy='14.7' r='3.2' fill='%23FFFFFF'/%3E%3C/svg%3E" />
 <link rel="icon" type="image/png" sizes="256x256" href="favicon.png?v=202612142340" />
 <link rel="apple-touch-icon" href="favicon.png?v=202612142340" />
@@ -546,6 +546,7 @@
               <div class="kicker">Strategy · 大类资产周频轮动</div>
               <div class="eds-verdict" id="av-act" style="font-size:44px">—</div>
               <div class="wbar hv-bar" id="av-wbar"></div>
+              <div class="strat-live-line" id="av-live-line"></div>
             </div>
             <div class="eds-hero-r hero-sig hv-r">
               <div class="kvr" id="av-signal">—</div>
@@ -584,7 +585,7 @@
                 <div class="vs-track" style="margin:14px 0 10px"><i class="vs-mark" id="vm-fast"></i></div>
                 <div class="dformula" id="v-formula"></div>
                 <div id="dims-fast"></div>
-                <button class="doc-btn" id="hero-doc-btn" type="button" style="margin-top:20px">评分说明 ＋</button>
+                <button class="doc-btn" id="hero-doc-btn" type="button" style="margin-top:16px;font-size:13px;padding:7px 16px">规则说明 ＋</button>
               </div>
               <div id="radar-fast" class="chart" style="height:380px"></div>
             </div>
@@ -599,6 +600,8 @@
             </div>
             <div class="eds-sub">六个维度怎么构建 · 当前各指标得分</div>
             <div class="doc-dims" id="doc-dims"></div>
+            <div class="dp" id="hero-doc-live" style="margin-top:14px"></div>
+            <div class="dp" style="grid-column:1 / -1"><b>收益口径与已知局限</b><div id="av-method" class="strat-meth" style="margin-top:4px"></div></div>
           </div>
 
           <section class="eds-sec" id="s-hold">
@@ -650,11 +653,7 @@
             <div id="av-fcdoc" hidden style="margin-top:16px"><div id="factor-table"></div><div class="eds-foot" id="factor-note"></div></div>
           </section>
 
-          <section class="eds-sec" id="s-doc">
-            <div class="eds-head"><h3>策略说明与局限</h3></div>
-            <button class="doc-btn" id="av-mbtn" type="button">规则、成本与已知局限 ＋</button>
-            <div id="av-mdoc" hidden style="margin-top:16px"><div class="eds-foot" id="av-method" style="margin-top:0"></div></div>
-          </section>
+
         </div>
       </div>
     </div>
@@ -784,6 +783,7 @@
           <div class="kicker">CTA · 商品期货趋势跟踪</div>
           <div class="eds-verdict" id="cta-act" style="font-size:44px">—</div>
           <div class="wbar" id="cta-wbar"></div>
+          <div class="strat-live-line" id="cta-live-line"></div>
         </div>
         <div class="eds-hero-r hero-sig" style="display:flex;flex-direction:column;justify-content:center;gap:20px">
           <div class="kvr" id="cta-signal">—</div>
@@ -809,16 +809,17 @@
       </section>
 
       <section class="eds-sec" id="cta-s-how">
-        <div class="eds-head"><h3>策略怎么工作 · 多周期趋势与风控</h3><span class="meta">方向与单位每周五确定 · 仓位风控每日调整</span></div>
-        <div class="bt-split" style="grid-template-columns:300px minmax(0,1fr)">
-          <div>
+        <div class="eds-head"><h3>本策略怎么工作</h3><span class="meta">方向周五确定 · 风控每日调整</span></div>
+        <div class="bt-split strat-kv-wrap">
+          <div class="strat-kv-col">
             <div class="hrow"><span>组合目标波动</span><b id="cta-tvol">15%</b></div>
             <div class="hrow"><span>当前总敞口</span><b id="cta-gross">—</b></div>
             <div class="hrow"><span>在持品种数</span><b id="cta-npos">—</b></div>
-            <div class="eds-foot" id="cta-hline"></div>
-            <button class="doc-btn" id="cta-doc-btn" type="button">规则说明 ＋</button>
+            <div class="hrow"><span>品种池规则</span><b>前 8 · 单板块≤2</b></div>
+            <div class="hrow"><span>调仓与风控</span><b>周定方向 · 日调敞口</b></div>
+            <button class="doc-btn" id="cta-doc-btn" type="button" style="margin-top:16px;font-size:13px;padding:7px 16px">规则说明 ＋</button>
           </div>
-          <div id="cta-exposure" class="chart" style="height:360px"></div>
+          <div id="cta-exposure" class="chart" style="height:300px"></div>
         </div>
       </section>
 
@@ -829,6 +830,8 @@
           <div class="dp"><b>基差复合</b>主力与次近月合约年化基差：贴水与趋势同向满仓，升水反向半仓，规避换月损耗。</div>
           <div class="dp"><b>品种池 · 每周五</b>按综合分优选前 8 名，单板块最多 2 个；已持有品种排名跌出前 16 名或趋势转弱才换出。</div>
           <div class="dp"><b>仓位风控 · 每日</b>单单位风险 1% ATR（名义本金≤25% 权益），单板块敞口≤1/3，组合按 15% 目标波动缩放，总敞口≤3.5 倍；每日按最新数据重算。</div>
+          <div class="dp" id="cta-doc-live"></div>
+          <div class="dp" style="grid-column:1 / -1"><b>收益口径与已知局限</b><div id="cta-method" class="strat-meth" style="margin-top:4px"></div></div>
         </div>
       </div>
 
@@ -854,11 +857,7 @@
         <div id="cta-scrdoc" hidden style="margin-top:16px"><div id="cta-scr-table"></div><div class="eds-foot">筛选规则（近 3 年窗口）：120 日趋势效率比 ER ≥ 0.09、10 日假突破率 ≤ 50%、ATR ≥ 1%、上市满 1 年。策略内 ER 过滤阈值 0.08。</div></div>
       </section>
 
-      <section class="eds-sec" id="cta-s-doc">
-        <div class="eds-head"><h3>策略说明与局限</h3></div>
-        <button class="doc-btn" id="cta-mbtn" type="button">规则、成本与已知局限 ＋</button>
-        <div id="cta-mdoc" hidden style="margin-top:16px"><div class="eds-foot" id="cta-method" style="margin-top:0"></div></div>
-      </section>
+
     </div>
   </section>
 
@@ -869,13 +868,12 @@
           <div class="kicker">OPTIONS · 股指期权策略</div>
           <div class="eds-verdict" id="opt-act" style="font-size:44px">—</div>
           <div class="wbar" id="opt-wbar"></div>
+          <div class="strat-live-line" id="opt-live-line"></div>
         </div>
         <div class="eds-hero-r hero-sig" style="display:flex;flex-direction:column;justify-content:center;gap:20px">
           <div class="kvr" id="opt-signal">—</div>
           <div class="eds-hero-sub" id="opt-risk" hidden></div>
-          <div class="kvr opt-trig"><span class="kvl">触发一</span><span class="kvv"><b>短线反弹</b> 5 日急跌 ≤−6%（5% 仓）</span></div>
-          <div class="kvr opt-trig"><span class="kvl">触发二</span><span class="kvv"><b>错杀修复</b> 20 日急跌 ≤−12% 且分位 ≤50%（5% 仓）</span></div>
-          <div class="kvr opt-trig"><span class="kvl">触发三</span><span class="kvv"><b>底部埋伏</b> 一年分位 ≤5% 且 20 日跌 ≥5%（1% 仓）</span></div>
+          <div class="kvr"><span class="kvl">在持合约</span><span class="kvv" id="opt-hero-pos">—</span></div>
           <div class="kvr" id="opt-hdd" hidden></div>
         </div>
       </section>
@@ -903,17 +901,17 @@
       </section>
 
       <section class="eds-sec" id="opt-s-how">
-        <div class="eds-head"><h3>策略怎么工作 · 单笔盈亏分布</h3><span class="meta">左侧埋伏、右侧不追 · 绝大部分交易小亏或微赚，极少数交易贡献主要利润</span></div>
-        <div class="bt-split" style="grid-template-columns:300px minmax(0,1fr)">
-          <div>
+        <div class="eds-head"><h3>本策略怎么工作</h3><span class="meta">三种触发 · 小亏试错博赔率</span></div>
+        <div class="bt-split strat-kv-wrap">
+          <div class="strat-kv-col">
             <div class="hrow"><span>触发一 · 短线反弹</span><b>5% / 次</b></div>
             <div class="hrow"><span>触发二 · 错杀修复</span><b>5% / 次</b></div>
             <div class="hrow"><span>触发三 · 底部埋伏</span><b>1% / 次</b></div>
             <div class="hrow"><span>在持期权仓数</span><b id="opt-npos">—</b></div>
-
-            <button class="doc-btn" id="opt-doc-btn" type="button">规则说明 ＋</button>
+            <div class="hrow"><span>单次最大占用</span><b>11%</b></div>
+            <button class="doc-btn" id="opt-doc-btn" type="button" style="margin-top:16px;font-size:13px;padding:7px 16px">规则说明 ＋</button>
           </div>
-          <div id="opt-pnl-dist" class="chart" style="height:360px"></div>
+          <div id="opt-pnl-dist" class="chart" style="height:300px"></div>
         </div>
       </section>
 
@@ -923,6 +921,8 @@
           <div class="dp"><b>触发二 · 急跌错杀修复</b>中证1000 近 20 日跌幅 ≤−12% 且 250 日分位 ≤50% 时，次日直接买 15–45 天期、5% 虚值 Call，固定持有 9 个交易日平仓（每次 5% 权利金）。</div>
           <div class="dp"><b>触发三 · 底部低虚值埋伏</b>中证1000 250 日价格分位 ≤5% 且 20 日跌幅 ≥5% 时，次日直接买 15–45 天期、5% 虚值 Call，固定持有 9 个交易日平仓（每次 1% 权利金）。</div>
           <div class="dp"><b>高位回避红线</b>当 250 日价格分位 ≥85% 且近 60 日涨幅 ≥30% 时，屏蔽所有新开仓信号。</div>
+          <div class="dp" id="opt-doc-live"></div>
+          <div class="dp" style="grid-column:1 / -1"><b>收益口径与已知局限</b><div id="opt-method" class="strat-meth" style="margin-top:4px"></div></div>
         </div>
       </div>
 
@@ -941,11 +941,10 @@
       </section>
 
       <section class="eds-sec" id="opt-s-doc">
-        <div class="eds-head"><h3>策略说明与局限</h3><span class="meta">22 年指数大样本：底部暴涨的发生频率与触发边界</span></div>
+        <div class="eds-head"><h3>历史底部大涨统计</h3></div>
         <div class="eds-sub" style="border-top:0;padding-top:0;margin-top:0">三大指数历史“9·24 式暴涨”出现次数（2004/2005 ～ 2026-12-10，40 日冷却去重）</div>
         <div id="opt-surge924"></div>
-        <button class="doc-btn" id="opt-mbtn" type="button" style="margin-top:16px">规则、成本与已知局限 ＋</button>
-        <div id="opt-mdoc" hidden style="margin-top:16px"><div class="eds-foot" id="opt-method" style="margin-top:0"></div></div>
+
       </section>
     </div>
   </section>
@@ -958,6 +957,7 @@
           <div class="kicker">STRATEGY · 本策略</div>
           <div class="eds-verdict" id="ss-act" style="font-size:40px">—</div>
           <div class="wbar" id="ss-wbar"></div>
+          <div class="strat-live-line" id="ss-live-line"></div>
         </div>
         <div class="eds-hero-r hero-sig" style="display:flex;flex-direction:column;justify-content:center;gap:20px">
           <div class="kvr" id="ss-signal">—</div>
@@ -983,18 +983,17 @@
       </section>
 
       <section class="eds-sec" id="ss-s-how">
-        <div class="eds-head"><h3>本策略怎么工作</h3><span class="meta">主线 3 分缓冲切换 · 细分 ETF Top2（60/40）· 美联储点阵宽松期可纳入港股主线</span></div>
-        <div class="bt-split" style="grid-template-columns:300px minmax(0,1fr)">
-          <div>
-            <div class="hrow"><span>主线切换条件</span><b style="font-size:16px">领先 &gt;3 分才换</b></div>
+        <div class="eds-head"><h3>本策略怎么工作</h3><span class="meta">主线 3 分缓冲切换 · 细分 ETF Top2（60/40）</span></div>
+        <div class="bt-split strat-kv-wrap">
+          <div class="strat-kv-col">
+            <div class="hrow"><span>主线切换条件</span><b>领先 &gt;3 分</b></div>
             <div class="hrow"><span>细分 ETF 配置</span><b>Top2 · 60/40</b></div>
             <div class="hrow"><span>六维仓位闸门</span><b id="ss-gate-row">—</b></div>
             <div class="hrow"><span>港股主线准入</span><b id="ss-hk-admit">—</b></div>
             <div class="hrow"><span>年化单边换手</span><b id="ss-turn">—</b></div>
-            <div class="eds-foot" id="ss-hline"></div>
-            <button class="doc-btn" id="ss-doc-btn" type="button">规则说明 ＋</button>
+            <button class="doc-btn" id="ss-doc-btn" type="button" style="margin-top:16px;font-size:13px;padding:7px 16px">规则说明 ＋</button>
           </div>
-          <div id="ss-score-bar" class="chart" style="height:340px"></div>
+          <div id="ss-score-bar" class="chart" style="height:300px"></div>
         </div>
       </section>
 
@@ -1003,7 +1002,9 @@
           <div class="dp"><b>第一层：主线竞争与港股准入（3 分缓冲）</b>20 个 A 股主题按进攻得分竞争主线（80% × 120 日 + 20% × 20 日相对沪深300超额收益分位）。仅当「美联储点阵宽松信号」开启——即美联储最新点阵图隐含到明年末降息幅度达到 50bp 以上、且议息会议声明措辞不属强鹰派（会议结果自次一日起生效）——6 个港股细分主题组（科技、医药、消费、汽车、红利、金融，共 12 条港股通细分赛道、对应 12 只固定港股通 ETF）才加入主线竞争；信号关闭时港股不参与。第 1 名领先当前主线 &gt;3 分才换主线；若两条主线得分精确并列，选近 20 日相对超额收益更高者。若正持有港股主线而宽松信号关闭，则下一信号周切回 A 股第 1 名主线。</div>
           <div class="dp"><b>第二层：主线内 ETF Top2（60/40）</b>在主线对应细分赛道内，按各自跟踪全收益指数的同一进攻得分选前 2 名，基准权重 60% / 40%；若主线只有 1 个细分赛道，基准权重为 60%，剩余 40% 配短融。</div>
           <div class="dp"><b>进攻型六维闸门与收益口径</b>用沪深300六维快频分 F 控制权益比例（A 股与港股主线统一适用）：F ≥ −0.15 满仓（基准权重 ×1），−0.65 ≤ F &lt; −0.15 半仓（×0.5），F &lt; −0.65 清仓。（本策略阈值 −0.15 / −0.65，与指数策略的 0 / −0.4 不同；半仓 = 基准权重 ×0.5。）港股标的固定为对应港股通 ETF，上市满约 60 个交易日后才可入选；收益在 ETF 上市后用固定 ETF 真实复权收益，信号用全收益指数计算（不受分红除权干扰）。</div>
-          <div class="dp"><b>调仓时点、模拟盘持仓与闲置资金</b>每周五收盘计算信号；如需调仓，在下一交易日（通常周一）9:25 以开盘价卖出、9:30 开盘买入（均按开盘价成交），周中不调仓，单边万五按换手双边扣除成本；规则参数升级也只从下一个周五新信号起执行。页面顶部大字展示「最新周五信号的模型目标」，下方「实盘持仓记录」展示模拟盘真实已成交的持仓——两者只在周五出信号到下一交易日开盘成交之间短暂不同。未配权益的闲置余仓按「10 年国债趋势」配置：当 10 年国债ETF（511260）收盘价高于其 60 日均线时，余仓买入国债ETF 增强收益；低于或等于 60 日均线时退回短融（511360）计息，国债买卖同样计交易成本。</div>
+          <div class="dp"><b>调仓时点、模拟盘持仓与闲置资金</b>每周五收盘计算信号；如需调仓，在下一交易日（通常周一）9:25 以开盘价卖出、9:30 开盘买入（均按开盘价成交），周中不调仓，单边万五按换手双边扣除成本；规则参数升级也只从下一个周五新信号起执行。页面顶部大字展示「模型目标」（最新周五信号目标，下一交易日开盘才成交），色条下方同时列出模拟盘「当前持有」的真实仓位——两者只在周五出信号到下一交易日开盘成交之间不同。未配权益的闲置余仓按「10 年国债趋势」配置：当 10 年国债ETF（511260）收盘价高于其 60 日均线时，余仓买入国债ETF 增强收益；低于或等于 60 日均线时退回短融（511360）计息，国债买卖同样计交易成本。</div>
+          <div class="dp" id="ss-doc-live"></div>
+          <div class="dp" style="grid-column:1 / -1"><b>收益口径与已知局限</b><div id="ss-method" style="margin-top:4px;line-height:1.8"></div></div>
         </div>
       </div>
 
@@ -1021,11 +1022,6 @@
         <div id="sst-yearly" hidden style="margin-top:16px"><div id="ss-yearly"></div></div>
       </section>
 
-      <section class="eds-sec" id="ss-s-doc">
-        <div class="eds-head"><h3>策略说明与局限</h3></div>
-        <button class="doc-btn" id="ss-mbtn" type="button">规则、成本与已知局限 ＋</button>
-        <div id="ss-mdoc" hidden style="margin-top:16px"><div class="eds-foot" id="ss-method" style="margin-top:0"></div></div>
-      </section>
     </div>
   </section>
 
@@ -1343,6 +1339,6 @@
 <script src="strategy_monitor.js?v=2026122303"></script>
 <script src="catalyst_pool.js?v=2026122419"></script>
 <script src="invest.js?v=2026122205"></script>
-<script src="app.js?v=2026122718"></script>
+<script src="app.js?v=2026122707"></script>
 </body>
 </html>

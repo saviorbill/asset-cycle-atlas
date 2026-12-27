@@ -1435,7 +1435,7 @@
     const doc = $('#hero-doc');
     if (!doc) return;
     doc.hidden = !doc.hidden;
-    hdb.textContent = '评分说明 · 参数含义与六维构建 ' + (doc.hidden ? '＋' : '－');
+    hdb.textContent = '规则说明 ' + (doc.hidden ? '＋' : '－');
   });
 
   function renderAState() {
@@ -1710,15 +1710,12 @@
   bindDocToggle('av-glbtn', 'av-gldoc', '跨市场长期验证', () => renderGlobal());
   bindDocToggle('av-rgbtn', 'av-rgdoc', '指标什么时候有效');
   bindDocToggle('av-fcbtn', 'av-fcdoc', '在测的新因子');
-  bindDocToggle('av-mbtn', 'av-mdoc', '规则、成本与已知局限');
   bindDocToggle('av-ppbtn', 'av-ppdoc', '实盘持仓记录');
   bindDocToggle('cta-ppbtn', 'cta-ppdoc', '实盘持仓记录');
   bindDocToggle('cta-doc-btn', 'cta-doc', '规则说明');
   bindDocToggle('cta-scrbtn', 'cta-scrdoc', '品种池趋势筛选');
-  bindDocToggle('cta-mbtn', 'cta-mdoc', '规则、成本与已知局限');
   bindDocToggle('opt-ppbtn', 'opt-ppdoc', '实盘持仓记录');
   bindDocToggle('opt-doc-btn', 'opt-doc', '规则说明');
-  bindDocToggle('opt-mbtn', 'opt-mdoc', '规则、成本与已知局限');
   // 相关性与收益风险互斥展开（手风琴：开一个收另一个）
   (function () {
     const pairs = [['corr-btn', 'corr-doc', '资产相关性', () => renderCorr()],
@@ -2980,10 +2977,23 @@
           '<span style="color:#9AA5B1">■</span> 闲置 ' + fmt(cashW, 1) + '%</div>';
     }
     const sg = $('#cta-signal');
-    if (sg) sg.innerHTML = '<span class="kvl">信号</span><span class="kvv">25 品种扫描 · 多 ' + longs.length + ' / 空 ' + shorts.length + '</span>';
+    if (sg) sg.innerHTML = '<span class="kvl">信号方向</span><span class="kvv"><b>多 ' + longs.length + ' · 空 ' + shorts.length + '</b>（25 品种）</span>';
+    const cl = $('#cta-live-line');
+    if (cl) {
+      const CP = C.paper || {};
+      const posMap = CP.positions || {};
+      let nl = 0, ns = 0;
+      Object.keys(posMap).forEach(k => { if (posMap[k] > 0.0001) nl++; else if (posMap[k] < -0.0001) ns++; });
+      const simTxt = '模拟盘多 ' + nl + ' · 空 ' + ns + '（净值 ' + fmt(CP.nav || 1, 4) + '）';
+      if (CP.pending && CP.pending.exec_date) {
+        cl.innerHTML = '模型目标：多 ' + longs.length + ' · 空 ' + shorts.length + ' → <b>' + String(CP.pending.exec_date).slice(5) + '</b> 开盘调仓 ｜ ' + simTxt;
+      } else {
+        cl.innerHTML = '信号日 ' + (C.asof || '') + ' ｜ ' + simTxt;
+      }
+    }
     const rk = $('#cta-risk');
-    if (rk) { rk.hidden = false; rk.innerHTML = '<span class="kvl">当前敞口</span><span class="kvv">多头 ' +
-      fmt(sumL, 1) + '% + 空头 ' + fmt(sumS, 1) + '% · 组合目标波动 ' + C.target_vol + '%</span>'; }
+    if (rk) { rk.hidden = false; rk.innerHTML = '<span class="kvl">当前敞口</span><span class="kvv">多 ' +
+      fmt(sumL, 1) + '% / 空 ' + fmt(sumS, 1) + '%</span>'; }
     const dd = $('#cta-hdd');
     if (dd) {
       const cur = (C.backtest && C.backtest.cta) || [];
@@ -3017,9 +3027,9 @@
       '<span style="font-size:16px;font-weight:700;color:var(--ink)">实盘模拟</span>' +
       '<span style="font-size:16px;font-weight:700;color:var(--ink)">净值 ' + fmt(P.nav || 1, 4) +
       '（<span style="color:' + (retP >= 0 ? UP : DOWN) + '">' + (retP >= 0 ? '+' : '') + retP.toFixed(2) + '%</span>）</span>' +
-      '' +
+      '<span style="font-size:13px;color:var(--muted)">当前在持：' + (Object.keys(P.positions || {}).length ? '多 ' + Object.keys(P.positions || {}).filter(k => P.positions[k] > 0.0001).length + ' · 空 ' + Object.keys(P.positions || {}).filter(k => P.positions[k] < -0.0001).length : '空仓') + '</span>' +
       (P.pending ? '<span style="font-size:12.5px;background:#FFF7E8;color:#8A5A00;border-radius:6px;padding:3px 10px">待执行：' +
-        P.pending.exec_date + ' 开盘调仓：' + P.pending.note + '</span>' : '') + '</div>';
+        P.pending.exec_date + ' 开盘 → ' + String(P.pending.note || '').replace(/^调仓\s*/, '') + '</span>' : '') + '</div>';
 
     const tr = $('#cta-pp-trades');
     const top8 = longs.concat(shorts).filter(r => r.in_pool).sort((a, b) => (a.rank || 99) - (b.rank || 99));
@@ -3033,7 +3043,7 @@
     const tv = $('#cta-tvol'); if (tv) tv.textContent = C.target_vol + '%';
     const gr = $('#cta-gross'); if (gr) gr.textContent = fmt(gross, 1) + '%';
     const np = $('#cta-npos'); if (np) np.textContent = (longs.length + shorts.length) + ' / 25';
-    const hl = $('#cta-hline'); if (hl) hl.textContent = '基差过滤：贴水与趋势同向满仓，升水反向半仓；120 日趋势效率比 < 0.08 震荡市不开新仓。';
+
 
     const ar = $('#cta-rank');
     if (ar) {
@@ -3065,7 +3075,7 @@
         '<div class="eds-foot">单板块合计敞口不超过组合总单位的 1/3（组合风控上限）</div>';
     }
     const sw = $('#cta-switches');
-    if (sw) sw.innerHTML = '<div class="eds-foot">方向与单位每周五确定；按综合分优选 前 8 名（单板块≤2），已持有品种跌出前 16 名或趋势转弱才换出；下一交易日开盘执行。</div>';
+    if (sw) sw.innerHTML = '<div class="eds-foot">方向周五确定、下一交易日开盘执行 · 具体换仓规则见「规则说明」。</div>';
     const yr = $('#cta-yearly');
     if (yr && C.backtest.yearly) {
       const yc = v => '<td style="color:' + (v >= 0 ? UP : DOWN) + '">' + fmtSigned(v, 1, '%') + '</td>';
@@ -3073,8 +3083,15 @@
         C.backtest.yearly.map(r => '<tr><td class="l">' + r.year + '</td>' + yc(r.ret) + yc(r.blend) + '</tr>').join('') + '</table>';
     }
     const cm = $('#cta-method');
-    if (cm) cm.innerHTML = C.method + '<br>已知局限：回测按名义权重计算，未按合约乘数取整手数（黄金、原油等单手名义本金较大，小资金需替代工具）；'
-      '未模拟涨跌停无法平仓的尾部风险；模拟盘按下一交易日开盘价成交、按日结算，历史业绩不代表未来表现。';
+    if (cm) cm.innerHTML =
+      '<div style="margin:4px 0">· 交易与成本：周五定方向与基础单位、每日按目标敞口调仓，下一交易日开盘成交；含移仓与双边万四成本，回测按名义权重计未按合约乘数取整手数。</div>' +
+      '<div style="margin:4px 0">· 收益口径：25 个商品期货主力连续复权序列，按目标波动缩放敞口；模拟盘按日结算连续复权收益，净值逐日跟踪。</div>' +
+      '<div style="margin:4px 0">· 已知局限：黄金、原油等单手名义本金较大，小资金实盘难以直接按期货复制；未模拟涨跌停无法平仓的尾部风险；历史业绩不代表未来。</div>';
+    const cdl = $('#cta-doc-live');
+    if (cdl) {
+      cdl.innerHTML = '<b>当前参数状态</b>目标波动 ' + C.target_vol + '% · 当前总敞口 ' + fmt(gross, 1) + '%（多 ' + fmt(sumL, 1) + '% / 空 ' + fmt(sumS, 1) + '%）· 方向持仓 ' +
+        (longs.length + shorts.length) + ' 个 · ER 阈值 0.08、组合总敞口上限 3.5 倍。';
+    }
 
     const ec = chart('cta-exposure');
     if (ec) {
@@ -3098,8 +3115,8 @@
       const mk = (name, data, color, w) => ({
         name: name, type: 'line', data: data, showSymbol: false, smooth: true,
         lineStyle: { width: w, color: color }, itemStyle: { color: color }, emphasis: { disabled: true } });
-      const series = [mk('本策略（多周期+基差风控）', C.backtest.cta, NAVY, 2.2)];
-      const sel = { '本策略（多周期+基差风控）': true };
+      const series = [mk('本策略', C.backtest.cta, NAVY, 2.2)];
+      const sel = { '本策略': true };
       if (C.backtest.blend50) {
         series.push(mk('50%轮动+50%CTA', C.backtest.blend50, '#C77D2E', 1.7));
         sel['50%轮动+50%CTA'] = true;
@@ -3152,7 +3169,7 @@
         '</td><td>' + fmt(sh, 2) + '</td><td style="color:' + DOWN + '">' + fmtSigned(mdd, 1, '%') + '</td><td>' + (vol == null ? '—' : fmt(vol, 1) + '%') + '</td></tr>';
       const bs = C.blend_stats || {};
       cs.innerHTML = '<table class="ind-table stats-tbl"><tr><th class="l"></th><th>年化</th><th>夏普</th><th>最大回撤</th><th>年化波动</th></tr>' +
-        row('本策略（多周期+基差风控）', st.cagr, st.sharpe, st.mdd, st.vol) +
+        row('本策略', st.cagr, st.sharpe, st.mdd, st.vol) +
         (bs.cagr != null ? row('50%轮动+50%CTA', bs.cagr, bs.sharpe, bs.mdd, bs.vol) : '') +
         row('经典海龟（55 日突破）', 17.5, 0.80, -46.8, 23.4) + '</table>' +
         '';
@@ -3238,7 +3255,6 @@
 
   bindDocToggle('ss-ppbtn', 'ss-ppdoc', '实盘持仓记录');
   bindDocToggle('ss-doc-btn', 'ss-doc', '规则说明');
-  bindDocToggle('ss-mbtn', 'ss-mdoc', '规则、成本与已知局限');
   $$('#ss-tabs .seg-btn').forEach(b => b.addEventListener('click', () => {
     $$('#ss-tabs .seg-btn').forEach(x => x.classList.toggle('on', x === b));
     ['switches', 'contrib', 'yearly'].forEach(k => {
@@ -3256,7 +3272,7 @@
     const nmOf = p => p.label || p.group;
     const act = $('#ss-act');
     if (act) {
-      const titleTxt = picks.length ? '最新信号：' + picks.map(nmOf).join(' + ') : '最新信号：空仓 · 转短融';
+      const titleTxt = picks.length ? '模型目标：' + picks.map(nmOf).join(' + ') : '模型目标：空仓 · 转短融';
       act.textContent = titleTxt;
       act.className = 'eds-verdict flat';
     }
@@ -3275,12 +3291,26 @@
       wb.innerHTML = '<div class="wbar-track">' + segs + '</div>' +
         '<div class="eds-foot wbar-legend" style="margin-top:8px">' + leg + '</div>';
     }
+    const PP = S.paper || { nav: 1, history: [], positions: [] };
+    const ll = $('#ss-live-line');
+    if (ll) {
+      const pTot0 = (PP.nav || 1) * (PP.init_cap || 1000000);
+      const cashPct0 = pTot0 > 0 ? (PP.cash || 0) / pTot0 * 100 : 0;
+      const posT0 = (PP.positions || []).map(x => x.name + ' ' + fmt(x.w, 1) + '%').join(' + ') +
+        (cashPct0 > 0.5 ? ((PP.positions || []).length ? ' + ' : '') + '现金 ' + fmt(cashPct0, 1) + '%' : '');
+      if (PP.pending && PP.pending.exec_date) {
+        const ed = String(PP.pending.exec_date).slice(5);
+        ll.innerHTML = (S.eval_date || '').slice(5) + ' 信号 → <b>' + ed + '</b> 开盘生效 ｜ 实盘：<b>' + (posT0 || '空仓') + '</b>';
+      } else {
+        ll.innerHTML = (S.eval_date || '').slice(5) + ' 信号 ｜ 实盘与目标一致：<b>' + (posT0 || '空仓') + '</b>';
+      }
+    }
     const sg = $('#ss-signal');
     if (sg) sg.innerHTML = '<span class="kvl">当前主线</span><span class="kvv"><b>' + cur.theme + '</b> · ' + fmt(cur.theme_score, 1) + ' 分（第 ' + (cur.theme_rank || 1) + ' 名）</span>';
     const gt = $('#ss-gate');
     if (gt) {
       const gc = cur.gate_mult >= 0.99 ? UP : cur.gate_mult >= 0.25 ? '#B7791F' : DOWN;
-      gt.innerHTML = '<span class="kvl">仓位闸门</span><span class="kvv"><b style="color:' + gc + '">' + (cur.gate_label || '满仓') + '</b>（六维分 ' + fmt(cur.gate_score, 2) + ' · 本策略阈值 −0.15 / −0.65）</span>';
+      gt.innerHTML = '<span class="kvl">仓位闸门</span><span class="kvv"><b style="color:' + gc + '">' + (cur.gate_label || '满仓') + '</b>（F = ' + (cur.gate_score > 0 ? '+' : '') + fmt(cur.gate_score, 2) + '）</span>';
     }
     const dd = $('#ss-hdd');
     if (dd && B.strat) {
@@ -3312,7 +3342,7 @@
       '（<span style="color:' + (retP >= 0 ? UP : DOWN) + '">' + (retP >= 0 ? '+' : '') + retP.toFixed(2) + '%</span>）</span>' +
       '<span style="font-size:13px;color:var(--muted)">当前持有：' + (pPosTxt || '空仓') + '</span>' +
       (P.pending ? '<span style="font-size:12.5px;background:#FFF7E8;color:#8A5A00;border-radius:6px;padding:3px 10px">待执行：' +
-        P.pending.exec_date + ' 开盘调仓：' + P.pending.note + '</span>' : '') + '</div>';
+        P.pending.exec_date + ' 开盘 → ' + String(P.pending.note || '').replace(/^调仓至\s*/, '') + '</span>' : '') + '</div>';
     const ppDoc = $('#ss-pp-trades');
     if (ppDoc) {
       const totAsset = (P.nav || 1) * (P.init_cap || 1000000);
@@ -3327,27 +3357,29 @@
     }
     const ppNote = $('#ss-pp-note');
     if (ppNote) {
-      const oldFoodNote = (P.positions || []).some(x => x.code === '159151.SZ')
-        ? ' 注：2026-12-21 的买入按调整前口径（食品ETF 159151.SZ，酒/食 60/40）成交；规则更新不回溯改单，下一信号（2026-12-28 开盘）起按新口径执行。' : '';
-      ppNote.textContent = (P.method || '') + oldFoodNote;
+      ppNote.textContent = P.method || '';
     }
 
     const tn = $('#ss-turn'); if (tn) tn.textContent = fmt(st.turnover, 1) + ' 倍';
-    const gr = $('#ss-gate-row'); if (gr) gr.textContent = (cur.gate_label || '满仓') + '（F ' + fmt(cur.gate_score, 2) + ' · 基准仓位 ×' + (cur.gate_mult == null ? 1 : cur.gate_mult) + '）';
+    const gr = $('#ss-gate-row');
+    if (gr) {
+      gr.textContent = (cur.gate_label || '满仓') + '（×' + (cur.gate_mult == null ? 1 : cur.gate_mult) + '）';
+      gr.title = '沪深300 六维分 F = ' + fmt(cur.gate_score, 2) + '；本策略闸门阈值：满仓 ≥−0.15、半仓 −0.65~−0.15、清仓 <−0.65';
+    }
     const hg = S.hk_gate || {};
     const ha = $('#ss-hk-admit');
+    const cbTxt = hg.cut_y1_bp == null ? '—' : ((hg.cut_y1_bp >= 0 ? '+' : '') + fmt(hg.cut_y1_bp, 1) + 'bp');
     if (ha) {
-      if (hg.s1_on) { ha.textContent = '开启'; ha.style.color = UP; }
-      else {
-        const cb = hg.cut_y1_bp == null ? '—' : ((hg.cut_y1_bp >= 0 ? '+' : '') + fmt(hg.cut_y1_bp, 1) + 'bp');
-        ha.textContent = '关闭（隐含 ' + cb + '，需 ≥50bp）';
-        ha.style.color = 'var(--ink)';
-      }
+      ha.textContent = hg.s1_on ? '开启' : '关闭';
+      ha.style.color = hg.s1_on ? UP : 'var(--ink)';
+      ha.title = '美联储点阵隐含明年末降息变动 ' + cbTxt + '，开启需 ≥50bp 且声明非强鹰';
     }
-    const hl = $('#ss-hline');
-    if (hl) hl.textContent = '每周五收盘评估、下一交易日开盘调仓，周中不调仓。港股仅在美联储点阵宽松信号开启时（当前点阵隐含明年末降息变动 ' +
-      (hg.cut_y1_bp != null ? (hg.cut_y1_bp >= 0 ? '+' : '') + fmt(hg.cut_y1_bp, 1) + 'bp' : '—') +
-      '）才参与主线竞争。本策略闸门阈值：满仓 ≥ −0.15、半仓 −0.65 ~ −0.15、清仓 < −0.65，半仓 = 基准权重 ×0.5（与指数策略的 0 / −0.4 不同）；未配权益的余仓在国债高于 60 日均线时买 10 年国债ETF、线下放短融。上方大字为最新信号目标，实盘持仓见下方记录。';
+    const dlive = $('#ss-doc-live');
+    if (dlive) {
+      dlive.innerHTML = '<b>当前参数状态</b>沪深300 六维 F = ' + fmt(cur.gate_score, 2) + '（本策略闸门：满仓 ≥−0.15、半仓 −0.65~−0.15、清仓 &lt;−0.65，半仓系数 0.5；与指数策略的 0 / −0.4 档位不同）；' +
+        '美联储点阵宽松信号当前' + (hg.s1_on ? '<span style="font-weight:700;color:var(--up)">开启</span>' : '<span style="font-weight:700;color:var(--ink)">关闭</span>') + '（点阵隐含明年末降息变动 ' + cbTxt + '，开启需 ≥50bp 且声明非强鹰），' +
+        (hg.s1_on ? '港股主线组参与竞争。' : '港股主线组不参与竞争，只做 A 股。');
+    }
     const stTitle = $('#ss-sub-title');
     if (stTitle) stTitle.textContent = '当前主线「' + cur.theme + '」可交易 ETF 信号排行（已乘闸门比例，信号日 ' + (S.eval_date || '') + '）';
 
@@ -3398,8 +3430,10 @@
     if (cm) {
       const wy = (S.yearly || []).slice().sort((a, b) => a.strat - b.strat)[0];
       const worstTxt = wy ? '历史表现最弱年份为 ' + wy.year + ' 年（' + fmtSigned(wy.strat, 1, '%') + '）' : '';
-      cm.innerHTML = S.method + '<br>已知局限：主线集中持仓，若主线判断失误或六维闸门误判仍会承受板块级回撤（' + worstTxt + '）；' +
-        '细分 ETF 上市前使用全收益指数收益回测，指数本身不可直接买入，上市前区间业绩仅供近似参考；港股仅在美联储点阵宽松信号开启且对应 ETF 上市满约 60 个交易日后参与竞争，信号关闭后下一信号周切回 A 股；港股通 ETF 受港股交易日与汇率波动影响。';
+      cm.innerHTML =
+        '<div style="margin:4px 0">· 交易与成本：周五收盘出信号，下一交易日按开盘价成交，单边万五按换手双边扣除；历史规则调整不回溯已成交仓位。</div>' +
+        '<div style="margin:4px 0">· 收益口径：信号用全收益指数（不受分红除权干扰）；细分 ETF 上市前以指数收益近似（不可直接买入，业绩为近似参考），上市后用固定 ETF 复权收益；港股通 ETF 另受汇率与港股交易日影响。</div>' +
+        '<div style="margin:4px 0">· 已知局限：主线集中持仓，主线判断或六维闸门误判仍会承受板块级回撤（' + worstTxt + '）；港股准入关闭时若仍持有港股主线，下一信号周直接切回 A 股第 1 名。</div>';
     }
 
     const ec = chart('ss-score-bar');
@@ -3466,7 +3500,7 @@
         S.stats_table.map(row).join('') + '</table>';
     }
     const nt = $('#ss-note');
-    if (nt) nt.textContent = '回测区间 ' + S.start + ' ~ ' + S.end + ' · 周五收盘出信号，下一交易日 9:25 开盘卖、9:30 开盘买（按开盘价成交） · 交易均计单边万五 · 信号用全收益指数，无未来函数。';
+    if (nt) nt.textContent = '回测区间 ' + S.start + ' ~ ' + S.end + ' · 交易与信号口径见「规则说明」';
   }
 
   function renderCatalystPool() {
@@ -3550,11 +3584,19 @@
         '</div><div class="eds-foot" style="margin-top:6px"><span style="color:#0A1830">■</span> 触发一 5% · <span style="color:#0E9F6E">■</span> 触发二 5% · <span style="color:#2F6BFF">■</span> 触发三 1% · 现金 89% · 单次最大占用 11%</div>';
     }
     const sg = $('#opt-signal');
+    const fired = mo.reb_fire || mo.fix_fire || mo.lot_fire;
     if (sg) {
-      const fired = mo.reb_fire || mo.fix_fire || mo.lot_fire;
-      sg.innerHTML = '<span class="kvl">信号</span><span class="kvv">中证1000：5日 ' + fmtSigned(mo.r5, 1, '%') + ' · 20日 ' +
-        fmtSigned(mo.r20, 1, '%') + ' · 分位 ' + fmt(mo.pct250, 1) + '%' +
-        (mo.overheat ? ' · <span style="color:' + DOWN + '">高位红线回避</span>' : (fired ? ' · <span style="color:' + UP + '">已触发</span>' : ' · 未触发')) + '</span>';
+      const stHtml = mo.overheat ? '<span style="color:' + DOWN + '">高位回避</span>' : (fired ? '<span style="color:' + UP + '">已触发</span>' : '未触发');
+      sg.innerHTML = '<span class="kvl">当前信号</span><span class="kvv">中证1000 ' + stHtml + '</span>';
+      sg.title = '5日 ' + fmtSigned(mo.r5, 1, '%') + ' · 20日 ' + fmtSigned(mo.r20, 1, '%') + ' · 250日分位 ' + fmt(mo.pct250, 1) + '%';
+    }
+    const ohp = $('#opt-hero-pos');
+    if (ohp) ohp.innerHTML = '<b>' + pos.length + '</b> 笔' + (pend.length ? ' · 待买 ' + pend.length + ' 笔' : '');
+    const ol = $('#opt-live-line');
+    if (ol) {
+      const OP = O.paper || {};
+      const sTxt = pos.length ? '在持 ' + pos.map(p => p.code).join('、') : (pend.length ? '空仓（有待执行买单）' : '空仓等待信号');
+      ol.innerHTML = '扫描日 ' + (O.asof || '') + ' ｜ 模拟盘净值 <b>' + fmt(OP.nav || 1, 4) + '</b>（' + (((OP.nav || 1) - 1) >= 0 ? '+' : '') + (((OP.nav || 1) - 1) * 100).toFixed(2) + '%）· ' + sTxt;
     }
     const rk = $('#opt-risk');
     if (rk) { rk.textContent = ''; rk.style.display = 'none'; }
@@ -3622,7 +3664,7 @@
         '<td>' + fmt(s.pf, 2) + '</td><td>' + fmt(s.max_mult, 1) + 'x</td><td style="color:' + DOWN + '">' + fmtSigned(s.mdd, 1, '%') + '</td>' +
         '<td>' + s.n_trades + ' / ' + fmt(s.win_rate, 0) + '%</td></tr>';
       cs.innerHTML = '<table class="ind-table stats-tbl"><tr><th class="l">策略 / 触发方式</th><th>累计收益</th><th>去 9·24 收益(净赚)</th><th>赔率 PF</th><th>最大倍数</th><th>最大回撤</th><th>笔数/胜率</th></tr>' +
-        row('边缘策略（组合）', O.stats.combo, ex.combo, null, true) +
+        row('本策略（组合）', O.stats.combo, ex.combo, null, true) +
         row('触发一 · 短线反弹', O.stats.rebound, ex.rebound, '#0A1830') +
         row('触发二 · 错杀修复', O.stats.panic_fix, ex.panic_fix, '#0E9F6E') +
         row('触发三 · 底部埋伏', O.stats.lottery, ex.lottery, '#2F6BFF') + '</table>' +
@@ -3631,7 +3673,15 @@
     const nt = $('#opt-note');
     if (nt) nt.textContent = '';
     const cm = $('#opt-method');
-    if (cm) cm.innerHTML = O.method;
+    if (cm) cm.innerHTML =
+      '<div style="margin:4px 0">· 本金与成本：共用 50 万本金，固定金额下注、不滚复利；信号次日按结算价成交，成本 2 元/张 + 单边 2.5% 盘口价差冲击，同一触发同一时刻最多 1 笔。</div>' +
+      '<div style="margin:4px 0">· 样本起点：受期权上市时间限制（中证1000 MO 2022-07 起，沪深300 IO 2019-12 起）；触发三已由早期 15% 高虚值改为 5% 低虚值，避免利润过度依赖单次 9·24 行情。</div>' +
+      '<div style="margin:4px 0">· 已知局限：大底起涨样本外不可预测（ML AUC≈0.50），极端恐慌期可能连续多笔小额亏损；未计入涨跌停无法成交的极端流动性风险，历史业绩不代表未来。</div>';
+    const odl = $('#opt-doc-live');
+    if (odl) {
+      odl.innerHTML = '<b>当前参数状态</b>扫描日 ' + (O.asof || '') + ' · 中证1000 5 日涨跌 ' + fmtSigned(mo.r5, 1, '%') + '、20 日涨跌 ' + fmtSigned(mo.r20, 1, '%') +
+        '、250 日分位 ' + fmt(mo.pct250, 1) + '%（' + (mo.overheat ? '触发高位红线，屏蔽新开仓' : '未触发高位红线') + '）；当前持仓 ' + pos.length + ' 笔、待执行买单 ' + pend.length + ' 笔。';
+    }
 
     const pc = chart('opt-pnl-dist');
     if (pc) {
@@ -3686,11 +3736,11 @@
               '<td class="l" style="color:' + (hot ? '#1647C7' : MUTED) + ';font-weight:' + (hot ? '600' : '400') + '">' + r.fit + '</td></tr>';
           }).join('') + '</table>';
       }).join('') +
-        '<div class="eds-foot">说明：名义杠杆 = 指数现价 ÷ 期权结算价（实际价格弹性 ≈ 名义杠杆 × Delta）；盈亏平衡涨幅 = (行权价 + 权利金) ÷ 现价 − 1（持有到期的保本线，短线交易无需等到该涨幅）；Delta 为 BS 模型估算值。浅蓝底为边缘策略主力价位区（3%~6% 低虚值）。</div>';
+        '<div class="eds-foot">注：名义杠杆 = 现价 ÷ 结算价；浅蓝底为本策略主力行权价位区（3%~6% 低虚值）。</div>';
     }
     const yr = $('#opt-yearly');
     if (yr) {
-      yr.innerHTML = '<table class="ind-table" style="width:100%"><tr><th class="l">年份</th><th>边缘策略收益</th><th>组合盈亏（元）</th><th>触发一 · 短线</th><th>触发二 · 错杀</th><th>触发三 · 埋伏</th></tr>' +
+      yr.innerHTML = '<table class="ind-table" style="width:100%"><tr><th class="l">年份</th><th>本策略收益</th><th>组合盈亏（元）</th><th>触发一 · 短线</th><th>触发二 · 错杀</th><th>触发三 · 埋伏</th></tr>' +
         (O.yearly || []).map(r => '<tr><td class="l">' + r.year + '</td><td style="color:' + (r.ret >= 0 ? UP : DOWN) + '">' + fmtSigned(r.ret, 1, '%') +
           '</td><td>' + fmtSigned(r.pnl, 0) + '</td><td>' + fmtSigned(r.reb, 0) + '</td><td>' + fmtSigned(r.fix, 0) + '</td><td>' + fmtSigned(r.lot, 0) + '</td></tr>').join('') + '</table>';
     }
@@ -3707,7 +3757,7 @@
       const mk = (name, data, color, w) => ({
         name: name, type: 'line', data: data, showSymbol: false, smooth: false,
         lineStyle: { width: w, color: color }, itemStyle: { color: color }, emphasis: { disabled: true } });
-      const comboLine = mk('边缘策略（组合）', O.curves.combo, NAVY, 2.4);
+      const comboLine = mk('本策略', O.curves.combo, NAVY, 2.4);
       comboLine.endLabel = { show: true, formatter: p => fmtSigned(p.value * 100, 0, '%'), color: NAVY, fontSize: 11, fontWeight: 700, distance: 6 };
       const series = [comboLine,
         mk('触发一 · 短线急跌反弹', O.curves.rebound, '#5B6979', 1.5),
@@ -3812,9 +3862,14 @@
       '<span style="font-size:16px;font-weight:700;color:var(--ink)">净值 ' + fmt(nv, 4) +
       '（<span style="color:' + (ret >= 0 ? UP : DOWN) + '">' + (ret >= 0 ? '+' : '') + ret.toFixed(2) + '%</span>）</span>' +
       '';
+    const pTot = nv * (P.init_cap || 1000000);
+    const pCash = pTot > 0 ? (P.cash || 0) / pTot * 100 : 0;
+    const pPos = (P.positions || []).map(x => x.name + ' ' + fmt(x.w, 1) + '%').join(' + ') +
+      (pCash > 0.5 ? ((P.positions || []).length ? ' + ' : '') + '现金 ' + fmt(pCash, 1) + '%' : '');
+    h += '<span style="font-size:13px;color:var(--muted)">当前持有：' + (pPos || '空仓') + '</span>';
     if (P.pending) {
       h += '<span style="font-size:12.5px;background:#FFF7E8;color:#8A5A00;border-radius:6px;padding:3px 10px">待执行：' +
-        P.pending.exec_date + ' 开盘调仓：' + P.pending.note + '</span>';
+        P.pending.exec_date + ' 开盘 → ' + String(P.pending.note || '').replace(/^调仓至\s*/, '') + '</span>';
     }
     h += '</div>';
     strip.innerHTML = h;
@@ -4021,7 +4076,7 @@
     if (avs && item) {
       avs.innerHTML =
         '<span class="kvl">A股信号</span><span class="kvv">信号日 ' + (sigP ? sigP.date : A.asof) + ' · F = <b>' + (f300 > 0 ? '+' : '') + fmt(f300, 2) + '</b> · 闸门：<b>' +
-          (gm === 1 ? '满仓' : gm === 0.5 ? '半仓' : '清仓') + '</b>（阈值 0 / −0.4）</span>';
+          (gm === 1 ? '满仓' : gm === 0.5 ? '半仓' : '清仓') + '</b></span>';
     }
     // 当前组合权重条（与 C 位同口径）
     const wb = $('#av-wbar');
@@ -4097,8 +4152,30 @@
     }
     const am = $('#av-method');
     if (am) {
-      am.innerHTML = A.method + '<br>特征与方向全部来自先验、无拟合参数。已知局限：红利低波与创成长 ETF 2019 年上市，上市前以对应指数收益代理（未含股息再投资，红利类实际全收益略高）；' +
-        '白银现货存在跟踪误差（可交易工具为 161226 LOF）；组合收益部分依赖 2016–2026 黄金与债券牛市；短融ETF 2020-09 上市前按零收益现金处理。历史业绩不代表未来。';
+      am.innerHTML =
+        '<div style="margin:4px 0">· 交易与成本：特征与方向先验设定，周五收盘信号、下周一开盘成交，双边万五已扣；短融ETF 仅作余仓工具不入打分池。</div>' +
+        '<div style="margin:4px 0">· 收益口径：8 资产池（4 风格 + 黄金/国债/纳指/白银），风格 ETF 上市前以指数收益代理（未含完整股息与跟踪误差，红利类实际全收益略高）；白银可交易工具为 161226 LOF（161226.SZ），短融ETF 2020-09 上市前按零收益现金处理。</div>' +
+        '<div style="margin:4px 0">· 已知局限：收益部分依赖 2016–2026 黄金与债券长牛，若金债长期走熊收益中枢会下移；历史业绩不代表未来。</div>';
+    }
+    const hdl = $('#hero-doc-live');
+    if (hdl) {
+      const sigD = sigP || {};
+      hdl.innerHTML = '<b>当前参数状态</b>信号日 ' + (sigD.date || A.asof) + ' · 沪深300 F = ' + (f300 > 0 ? '+' : '') + fmt(f300, 2) +
+        '（闸门 ' + (gm === 1 ? '满仓 ×1' : gm === 0.5 ? '半仓 ×0.5' : '清仓 ×0') + '）；截面 Top2：' + picks.join('、') +
+        '；纳指ETF 20 日平均溢价 ' + (A.qdii ? fmtSigned(A.qdii.prem20, 2, '%') : '—') + '（' + (A.qdii && A.qdii.blocked ? '已触发 >12% 暂停买入' : '未触发 12% 过滤') + '）。';
+    }
+    const allv = $('#av-live-line');
+    if (allv) {
+      const LP = W.paper || {};
+      const lTot = (LP.nav || 1) * (LP.init_cap || 1000000);
+      const lCash = lTot > 0 ? (LP.cash || 0) / lTot * 100 : 0;
+      const lPos = (LP.positions || []).map(x => x.name + ' ' + fmt(x.w, 1) + '%').join(' + ') +
+        (lCash > 0.5 ? ((LP.positions || []).length ? ' + ' : '') + '现金 ' + fmt(lCash, 1) + '%' : '');
+      if (LP.pending && LP.pending.exec_date) {
+        allv.innerHTML = (sigP ? sigP.date : '').slice(5) + ' 信号 → <b>' + String(LP.pending.exec_date).slice(5) + '</b> 开盘生效 ｜ 实盘：<b>' + (lPos || '空仓') + '</b>';
+      } else {
+        allv.innerHTML = (sigP ? sigP.date : '').slice(5) + ' 信号 ｜ 实盘与目标一致：<b>' + (lPos || '空仓') + '</b>';
+      }
     }
     renderPaper();
 
