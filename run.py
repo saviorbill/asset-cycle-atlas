@@ -74,6 +74,7 @@ if __name__ == "__main__":
     run("export_quant_desktop.py")
     run("log_recommendation.py")
     run("score_recommendations.py")
+    run("bump_asset_versions.py")
     print("\n✅ 全部完成。")
     print("   网站应用：打开 web/index.html")
     print("   复盘报告：dashboard/review_report.html")

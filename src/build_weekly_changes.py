@@ -235,7 +235,7 @@ def main():
                  or (pd.Timestamp(t["close"]) > ref - pd.Timedelta(days=7) and pd.Timestamp(t["close"]) <= ref)]
     ex924 = (op.get("ex924") or {}).get("combo") or {}
     strat_opt = dict(
-        fired=bool(mon.get("reb_fire") or mon.get("fix_fire") or mon.get("lot_fire")),
+        fired=bool(mon.get("fired") or mon.get("w_fire") or mon.get("crash_fire")),
         n_pos=len(op.get("positions") or []), n_pend=len(op.get("pending") or []),
         pct250=mon.get("pct250"), gap_now=gap_now, gap_prev=gap_prev,
         gap_delta=round(gap_now - gap_prev, 2) if gap_prev is not None else None,

@@ -89,6 +89,13 @@ def main():
             tail = [ln for ln in (r.stdout or "").splitlines() if ln.strip()][-2:]
             log("原始数据更新完成：%s" % " ｜ ".join(tail))
 
+        rq = subprocess.run([PY, os.path.join(ROOT, "src", "update_qdii.py")],
+                            cwd=ROOT, env=env, capture_output=True, text=True)
+        if rq.returncode == 0:
+            log("QDII 增量更新完成：" + [ln for ln in (rq.stdout or "").splitlines() if ln.strip()][-1])
+        else:
+            log("QDII 增量更新跳过（沿用本地 QDII 缓存）：%s" % (rq.stderr or rq.stdout)[-200:])
+
         r = subprocess.run([PY, os.path.join(ROOT, "run.py"), "--site-only"],
                            cwd=ROOT, env=env, capture_output=True, text=True)
         if r.returncode != 0:

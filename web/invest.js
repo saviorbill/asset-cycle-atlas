@@ -18,16 +18,11 @@
 
   /* ---------- 四步：数据 → 信号 → 组合风控 → 信号提醒 ---------- */
   const COLS = [
-    { x: 26, busX: 166, num: '01', title: '多源数据接入',
-      sub: '全A · 主题 · 商品 · 期权 · 宏观' },
-    { x: 314, busX: 454, num: '02', title: '信号打分',
-      sub: '六维评分 · 两层动量 · 三通道 · 期权触发' },
-    { x: 602, busX: 742, num: '03', title: '仓位与风控',
-      sub: '目标波动 · 板块预算 · 60-40 · 固定下注' },
-    { x: 890, busX: 1030, num: '04', title: '信号提醒',
-      sub: '每日信号 · 调仓提示 · 持仓跟踪' },
-    { x: 1178, busX: 1318, num: '05', title: '策略检验',
-      sub: '回测 · 样本外 · 模拟盘' },
+    { x: 26, busX: 166, num: '01', title: '多源数据接入' },
+    { x: 314, busX: 454, num: '02', title: '信号打分' },
+    { x: 602, busX: 742, num: '03', title: '仓位与风控' },
+    { x: 890, busX: 1030, num: '04', title: '信号提醒' },
+    { x: 1178, busX: 1318, num: '05', title: '策略检验' },
   ];
 
   /* ---------- 表头 ---------- */
@@ -36,10 +31,8 @@
   COLS.forEach((c) => {
     const num = el('text', { x: c.x, y: 62, class: 'if-num' }, hDecor);
     num.textContent = c.num;
-    const title = el('text', { x: c.x, y: 96, class: 'if-title' }, hDecor);
+    const title = el('text', { x: c.x, y: 102, class: 'if-title' }, hDecor);
     title.textContent = c.title;
-    const sub = el('text', { x: c.x, y: 117, class: 'if-sub' }, hDecor);
-    sub.textContent = c.sub;
     const ul = el('line', { x1: c.x, y1: 134, x2: c.x + 100, y2: 134, stroke: '#1d4ed8', 'stroke-width': '3', opacity: '0' }, hDecor);
     colAnimEls.push({ ul, c });
   });

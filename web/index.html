@@ -8,7 +8,7 @@
 <meta http-equiv="Expires" content="0" />
 <title>Where are we? · 金融资产周期复盘</title>
 <link rel="preload" href="fonts/noto-serif-sc.woff2" as="font" type="font/woff2" crossorigin />
-<link rel="stylesheet" href="style.css?v=2026122705" />
+<link rel="stylesheet" href="style.css?v=629d8d40" />
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%235B8CFF'/%3E%3Cstop offset='1' stop-color='%231E4FD8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='40' height='40' rx='10' fill='url(%23g)'/%3E%3Ccircle cx='20' cy='20' r='11.5' fill='none' stroke='%23FFFFFF' stroke-width='3' stroke-dasharray='61.2 11' stroke-linecap='round'/%3E%3Ccircle cx='30.2' cy='14.7' r='3.2' fill='%23FFFFFF'/%3E%3C/svg%3E" />
 <link rel="icon" type="image/png" sizes="256x256" href="favicon.png?v=202612142340" />
 <link rel="apple-touch-icon" href="favicon.png?v=202612142340" />
@@ -63,7 +63,9 @@
         <div class="kicker">FINANCIAL ASSET CYCLE AND STRATEGY</div>
         <h1 class="h1">History rhymes.<br>Act on it.</h1>
         <p class="hero-sub">从历史中探寻当下及未来</p>
-        <div style="margin-top:20px"><a href="#weekly" class="doc-btn" style="margin-top:0">本周变动总览 →</a></div>
+        <div class="hero-cta-row">
+          <a href="#weekly" class="doc-btn" style="margin-top:0">本周变动总览 →</a>
+        </div>
       </div>
       <div class="hero-mark" aria-hidden="true">
         <svg class="cycle-mark" viewBox="0 0 220 220">
@@ -105,6 +107,7 @@
     </div>
     <div class="hero-map" id="world-map" style="margin-top:10px"></div>
     <div class="wrap"><div id="world-list" class="world-list"></div></div>
+    <div class="wrap" style="font-size:11.5px;color:var(--faint);margin-top:4px">收益为年初至今涨跌幅</div>
   </div>
 
   <div class="wrap" style="margin-top:-38px;text-align:center;position:relative;z-index:5">
@@ -385,7 +388,7 @@
       <div class="inv-cat-card">
         <div class="inv-cat-head"><span class="inv-cat-name">期权策略</span><span class="inv-cat-en">OPTIONS</span></div>
         <div class="inv-links">
-          <a class="inv-go" href="#option">股指期权策略<i>→</i></a>
+          <a class="inv-go" href="#option">期权策略<i>→</i></a>
         </div>
       </div>
     </div>
@@ -436,7 +439,7 @@
       <div class="wks-seg" id="a-obs-nav">
         <a href="#a-share" data-aobs="index" class="on">指数</a>
         <a href="#a-share/sector" data-aobs="sector">板块</a>
-        <a href="#a-share/stock" data-aobs="stock">个股</a>
+        <a href="#a-share/stock" data-aobs="stock" hidden>个股</a>
       </div>
       <div class="sec-meta" id="sec-meta" style="font-size:12px"></div>
     </div>
@@ -543,7 +546,7 @@
         <div id="a-view-alloc" hidden>
           <section class="eds-hero" id="s-top" style="padding:38px 0 22px">
             <div class="eds-hero-l hv-l">
-              <div class="kicker">Strategy · 大类资产周频轮动</div>
+              <div class="kicker">Strategy · 大类资产策略</div>
               <div class="eds-verdict" id="av-act" style="font-size:44px">—</div>
               <div class="wbar hv-bar" id="av-wbar"></div>
               <div class="strat-live-line" id="av-live-line"></div>
@@ -809,7 +812,7 @@
       </section>
 
       <section class="eds-sec" id="cta-s-how">
-        <div class="eds-head"><h3>本策略怎么工作</h3><span class="meta">方向周五确定 · 风控每日调整</span></div>
+        <div class="eds-head"><h3>策略怎么工作</h3><span class="meta">方向周五确定 · 风控每日调整</span></div>
         <div class="bt-split strat-kv-wrap">
           <div class="strat-kv-col">
             <div class="hrow"><span>组合目标波动</span><b id="cta-tvol">15%</b></div>
@@ -865,14 +868,13 @@
     <div class="wrap" style="padding-bottom:70px">
       <section class="eds-hero" id="opt-top" style="padding:38px 0 22px">
         <div class="eds-hero-l">
-          <div class="kicker">OPTIONS · 股指期权策略</div>
-          <div class="eds-verdict" id="opt-act" style="font-size:44px">—</div>
+          <div class="kicker">OPTIONS · 期权策略</div>
+          <div class="eds-verdict" id="opt-act" style="font-size:40px">—</div>
           <div class="wbar" id="opt-wbar"></div>
           <div class="strat-live-line" id="opt-live-line"></div>
         </div>
         <div class="eds-hero-r hero-sig" style="display:flex;flex-direction:column;justify-content:center;gap:20px">
           <div class="kvr" id="opt-signal">—</div>
-          <div class="eds-hero-sub" id="opt-risk" hidden></div>
           <div class="kvr"><span class="kvl">在持合约</span><span class="kvv" id="opt-hero-pos">—</span></div>
           <div class="kvr" id="opt-hdd" hidden></div>
         </div>
@@ -880,14 +882,14 @@
       <div id="opt-metrics"></div>
 
       <section class="eds-sec" id="opt-s-perf">
-        <div class="eds-head"><h3>业绩：回测与模拟盘</h3></div>
+        <div class="eds-head"><h3>业绩：回测与实盘</h3></div>
         <div id="opt-pp-strip" style="margin:2px 0 10px"></div>
         <div id="opt-nav" class="chart" style="height:320px"></div>
         <div id="opt-dd-bar" class="dd-bar"></div>
         <div id="opt-dd" class="chart" style="height:120px"></div>
-        <div id="opt-stats" style="margin-top:18px"></div>
+        <div id="opt-stats" style="margin-top:18px;overflow-x:auto"></div>
         <div class="eds-foot" id="opt-note" style="margin-top:8px"></div>
-        <button class="doc-btn" id="opt-ppbtn" type="button" style="margin-top:12px">实盘持仓记录 ＋</button>
+        <button class="doc-btn" id="opt-ppbtn" type="button" style="margin-top:12px">实盘成交与持仓 ＋</button>
         <div id="opt-ppdoc" hidden style="margin-top:12px">
           <div id="opt-pp-trades"></div>
           <div class="eds-foot" id="opt-pp-note"></div>
@@ -895,20 +897,22 @@
       </section>
 
       <section class="eds-sec" id="opt-s-map">
-        <div class="eds-head"><h3>中证1000 信号买卖点 · 每一次下注位置</h3><span class="meta">淡蓝底 = 分位≤5% 埋伏区 · ▲ 触发一买 · ■ 触发二买 · ◆ 触发三买 · ● 平仓(红赚绿亏)</span></div>
+        <div class="eds-head"><h3 id="opt-map-title">信号买卖点 · 每一次下注位置</h3>
+          <span class="meta">标的：中证1000（MO 买 Call）</span>
+        </div>
         <div id="opt-idx-chart" class="chart" style="height:400px"></div>
         <div class="eds-foot" id="opt-idx-note"></div>
       </section>
 
       <section class="eds-sec" id="opt-s-how">
-        <div class="eds-head"><h3>本策略怎么工作</h3><span class="meta">三种触发 · 小亏试错博赔率</span></div>
+        <div class="eds-head"><h3>策略怎么工作</h3><span class="meta">动态减仓 · 不固定持有天数 · 只买 Call</span></div>
         <div class="bt-split strat-kv-wrap">
           <div class="strat-kv-col">
-            <div class="hrow"><span>触发一 · 短线反弹</span><b>5% / 次</b></div>
-            <div class="hrow"><span>触发二 · 错杀修复</span><b>5% / 次</b></div>
-            <div class="hrow"><span>触发三 · 底部埋伏</span><b>1% / 次</b></div>
-            <div class="hrow"><span>在持期权仓数</span><b id="opt-npos">—</b></div>
-            <div class="hrow"><span>单次最大占用</span><b>11%</b></div>
+            <div class="hrow"><span>主腿入场（5 万/注）</span><b>3%虚值 · 踩踏或连跌</b></div>
+            <div class="hrow"><span>彩票入场（1 万/注）</span><b>5%虚值 · 低位地量</b></div>
+            <div class="hrow"><span>动态减仓</span><b>破MA5先减半仓</b></div>
+            <div class="hrow"><span>动态清尾</span><b>峰值回撤35%等</b></div>
+            <div class="hrow"><span>在持合约数</span><b id="opt-npos">—</b></div>
             <button class="doc-btn" id="opt-doc-btn" type="button" style="margin-top:16px;font-size:13px;padding:7px 16px">规则说明 ＋</button>
           </div>
           <div id="opt-pnl-dist" class="chart" style="height:300px"></div>
@@ -917,44 +921,68 @@
 
       <div class="eds-doc" id="opt-doc" hidden>
         <div class="doc-params">
-          <div class="dp"><b>触发一 · 短线急跌反弹</b>中证1000 近 5 日跌幅 ≤−6% 时，次日直接买 15–45 天期、3% 虚值 Call，固定持有 3 个交易日平仓（每次 5% 权利金）。</div>
-          <div class="dp"><b>触发二 · 急跌错杀修复</b>中证1000 近 20 日跌幅 ≤−12% 且 250 日分位 ≤50% 时，次日直接买 15–45 天期、5% 虚值 Call，固定持有 9 个交易日平仓（每次 5% 权利金）。</div>
-          <div class="dp"><b>触发三 · 底部低虚值埋伏</b>中证1000 250 日价格分位 ≤5% 且 20 日跌幅 ≥5% 时，次日直接买 15–45 天期、5% 虚值 Call，固定持有 9 个交易日平仓（每次 1% 权利金）。</div>
-          <div class="dp"><b>高位回避红线</b>当 250 日价格分位 ≥85% 且近 60 日涨幅 ≥30% 时，屏蔽所有新开仓信号。</div>
-          <div class="dp" id="opt-doc-live"></div>
+          <div class="dp"><b>主腿入场（5 万/注 · 3% 虚值 Call）</b>满足任一：①事件恐慌踩踏：全市场跌停 ≥500 家，或跌停 ≥200 家且中证2000 当日跌 ≤−3%（小盘流动性危机、关税冲击等）；②连续下跌：中证1000 10 日跌幅 ≤−12%。信号日收盘确认，次日（T+1）收盘买入（20–60 自然日窗口最近到期月）。</div>
+          <div class="dp"><b>彩票腿入场（1 万/注 · 5% 虚值 Call）</b>同时满足：中证1000 处 250 日分位 ≤5%、20 日跌幅 ≤−5%、地量比值（20 日均成交额 ÷ 250 日均成交额）≤0.78。次日收盘直接买入（不等反弹确认），名义预算 1 万元小注博尾部大赔率。</div>
+          <div class="dp"><b>动态减仓与清尾（不固定持有天数卖出）</b>每日收盘检查：①<strong>破 MA5 减半</strong>：持仓满 3 个交易日、且中证1000 曾收在 MA5 上方后再次跌破 MA5 时，卖出一半手数（每笔记只减一次，剩余 ≥2 手才执行）；②<strong>峰值回撤清尾</strong>：权利金最高曾达到买入价 1.3 倍以上后，若当日权利金从持仓最高收盘价回撤 ≥35%，清掉全部剩余手数；③<strong>弱势清理</strong>：持仓满 10 个交易日仍未回本（权利金低于买入价）清掉剩余；或持仓满 3 天跌破 MA10 且权利金未回本也清掉剩余。无任何固定持有满 N 天全平规则。</div>
+          <div class="dp"><b>保护约束、信号间隔与成本</b>硬保护仅两条：剩余自然日 DTE ≤7 天必须平仓（避免临近到期行权/归零摩擦），以及最长 40 个交易日极端兜底（回测中绝大多数仓位在兜底前已按上面信号退出）。频率控制：同一腿两次入场信号日间隔 ≥45 个交易日，每腿最多同时 2 笔在途（独立预算池，信号按固定名单执行不因平仓早晚漏单）。减仓/平仓均按当日收盘价（结算价）成交，与信号同时点无未来函数；单手 ≤4 万保底买 1 手；成本单边 2.5% 滑点 + 2 元/手；50 万基准账户固定预算不滚复利。只买 Call。</div>
+          <div class="dp" id="opt-doc-live" style="grid-column:1 / -1"></div>
           <div class="dp" style="grid-column:1 / -1"><b>收益口径与已知局限</b><div id="opt-method" class="strat-meth" style="margin-top:4px"></div></div>
         </div>
       </div>
 
       <section class="eds-sec" id="opt-s-hold">
-        <div class="eds-head"><h3>信号监控与成交明细</h3><span class="meta">每日收盘扫描 · 不追涨、不等右侧确认</span></div>
+        <div class="eds-head"><h3>信号监控与成交明细</h3><span class="meta">双腿动态跟踪 · 收盘确认信号</span></div>
         <div class="seg ph-win" id="opt-tabs" style="margin-top:6px">
           <button class="seg-btn on" data-optab="monitor">当前信号监控</button>
           <button class="seg-btn" data-optab="contracts">合约对比（价位×期限）</button>
           <button class="seg-btn" data-optab="yearly">分年度收益</button>
           <button class="seg-btn" data-optab="trades">逐笔成交明细</button>
         </div>
-        <div id="optt-monitor" style="margin-top:16px"><div id="opt-monitor"></div></div>
-        <div id="optt-contracts" hidden style="margin-top:16px"><div id="opt-contracts"></div></div>
-        <div id="optt-yearly" hidden style="margin-top:16px"><div id="opt-yearly"></div></div>
-        <div id="optt-trades" hidden style="margin-top:16px"><div id="opt-trades"></div></div>
-      </section>
-
-      <section class="eds-sec" id="opt-s-doc">
-        <div class="eds-head"><h3>历史底部大涨统计</h3></div>
-        <div class="eds-sub" style="border-top:0;padding-top:0;margin-top:0">三大指数历史“9·24 式暴涨”出现次数（2004/2005 ～ 2026-12-10，40 日冷却去重）</div>
-        <div id="opt-surge924"></div>
-
+        <div id="optt-monitor" style="margin-top:16px;overflow-x:auto"><div id="opt-monitor"></div></div>
+        <div id="optt-contracts" hidden style="margin-top:16px;overflow-x:auto"><div id="opt-contracts"></div></div>
+        <div id="optt-yearly" hidden style="margin-top:16px;overflow-x:auto"><div id="opt-yearly"></div></div>
+        <div id="optt-trades" hidden style="margin-top:16px;overflow-x:auto"><div id="opt-trades"></div></div>
       </section>
     </div>
   </section>
 
   <!-- ===== 板块进攻 Top1 策略（复用 CTA / 期权策略布局模板） ===== -->
-  <section id="view-sector" hidden>
+  <section id="view-sector" class="sector-locked" hidden>
     <div class="wrap" style="padding-bottom:70px">
+      <style>
+        #view-sector.sector-locked > .wrap > *:not(#sector-gate):not(#sector-auth-bar):not(style) { display: none !important; }
+        #sector-gate[hidden], #sector-auth-bar[hidden] { display: none !important; }
+        .sector-gate-box { box-sizing: border-box; width: 100%; max-width: 440px; margin: 0 auto; padding: 84px 16px 100px; text-align: center; }
+        .sector-gate-tag { font-size: 12px; letter-spacing: 3px; color: #8A97A8; margin-bottom: 14px; }
+        .sector-gate-title { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; font-size: 32px; font-weight: 600; color: #0A1220; letter-spacing: 2px; margin: 0 0 10px; }
+        .sector-gate-sub { font-size: 13px; color: #8A97A8; margin-bottom: 32px; }
+        .sector-gate-form { box-sizing: border-box; display: flex; gap: 8px; width: 100%; max-width: 296px; margin: 0 auto; }
+        .sector-gate-form input { flex: 1; min-width: 0; border: 1px solid #DDE4EE; border-radius: 6px; padding: 9px 12px; font-size: 13px; color: #0A1220; background: #fff; outline: none; }
+        .sector-gate-form input:focus { border-color: #2F6BFF; }
+        .sector-gate-form button { border: 0; border-radius: 6px; background: #0A1830; color: #fff; font-size: 13px; padding: 9px 14px; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+        .sector-gate-err { min-height: 18px; margin-top: 10px; font-size: 12px; color: #D23B3B; }
+        .sector-auth-bar { text-align: right; padding-top: 10px; font-size: 12px; color: #8A97A8; }
+        .sector-auth-bar button { background: none; border: 0; padding: 2px 6px; font-size: 12px; color: #8A97A8; cursor: pointer; }
+        .sector-auth-bar button:hover { color: #2F6BFF; }
+      </style>
+      <div id="sector-gate">
+        <div class="sector-gate-box">
+          <div class="sector-gate-tag">板块策略 · 访问受限</div>
+          <h2 class="sector-gate-title">策略抢救中</h2>
+          <div class="sector-gate-sub">暂未对外开放，持有访问权限的用户请输入口令</div>
+          <form class="sector-gate-form" id="sector-gate-form" autocomplete="off">
+            <input type="password" id="sector-pw-input" placeholder="输入访问口令" autocomplete="current-password">
+            <button type="submit">进入</button>
+          </form>
+          <div class="sector-gate-err" id="sector-pw-err"></div>
+        </div>
+      </div>
+      <div id="sector-auth-bar" class="sector-auth-bar" hidden>
+        <button type="button" id="sector-auth-copy">复制专属授权链接</button><span style="margin:0 4px">·</span><button type="button" id="sector-auth-lock">锁定本机</button>
+      </div>
       <section class="eds-hero" id="ss-top" style="padding:38px 0 22px">
         <div class="eds-hero-l">
-          <div class="kicker">STRATEGY · 本策略</div>
+          <div class="kicker">板块策略 · 本策略</div>
           <div class="eds-verdict" id="ss-act" style="font-size:40px">—</div>
           <div class="wbar" id="ss-wbar"></div>
           <div class="strat-live-line" id="ss-live-line"></div>
@@ -970,20 +998,29 @@
       <section class="eds-sec" id="ss-s-perf">
         <div class="eds-head"><h3>业绩：回测与实盘</h3></div>
         <div id="ss-pp-strip" style="margin:2px 0 10px"></div>
+        <div id="ss-ppc-strip" style="margin:2px 0 10px"></div>
         <div id="ss-nav" class="chart" style="height:320px"></div>
+        <div id="ss-ex" class="chart" style="height:120px;margin-top:4px"></div>
         <div id="ss-dd-bar" class="dd-bar"></div>
         <div id="ss-dd" class="chart" style="height:120px"></div>
         <div id="ss-stats" style="margin-top:18px"></div>
         <div class="eds-foot" id="ss-note" style="margin-top:8px"></div>
-        <button class="doc-btn" id="ss-ppbtn" type="button" style="margin-top:12px">实盘持仓记录 ＋</button>
+        <div style="display:flex;gap:12px;margin-top:12px">
+          <button class="doc-btn" id="ss-ppbtn" type="button">本策略 ＋</button>
+          <button class="doc-btn" id="ss-pcb-btn" type="button">本策略（含QDII） ＋</button>
+        </div>
         <div id="ss-ppdoc" hidden style="margin-top:12px">
           <div id="ss-pp-trades"></div>
           <div class="eds-foot" id="ss-pp-note" style="margin-top:8px"></div>
         </div>
+        <div id="ss-ppcdoc" hidden style="margin-top:12px">
+          <div id="ss-ppc-trades"></div>
+          <div class="eds-foot" id="ss-ppc-note" style="margin-top:8px"></div>
+        </div>
       </section>
 
       <section class="eds-sec" id="ss-s-how">
-        <div class="eds-head"><h3>本策略怎么工作</h3><span class="meta">主线 3 分缓冲切换 · 细分 ETF Top2（60/40）</span></div>
+        <div class="eds-head"><h3>策略怎么工作</h3><span class="meta">主线 3 分缓冲切换 · 细分 ETF Top2（60/40）</span></div>
         <div class="bt-split strat-kv-wrap">
           <div class="strat-kv-col">
             <div class="hrow"><span>主线切换条件</span><b>领先 &gt;3 分</b></div>
@@ -1002,7 +1039,8 @@
           <div class="dp"><b>第一层：主线竞争与港股准入（3 分缓冲）</b>20 个 A 股主题按进攻得分竞争主线（80% × 120 日 + 20% × 20 日相对沪深300超额收益分位）。仅当「美联储点阵宽松信号」开启——即美联储最新点阵图隐含到明年末降息幅度达到 50bp 以上、且议息会议声明措辞不属强鹰派（会议结果自次一日起生效）——6 个港股细分主题组（科技、医药、消费、汽车、红利、金融，共 12 条港股通细分赛道、对应 12 只固定港股通 ETF）才加入主线竞争；信号关闭时港股不参与。第 1 名领先当前主线 &gt;3 分才换主线；若两条主线得分精确并列，选近 20 日相对超额收益更高者。若正持有港股主线而宽松信号关闭，则下一信号周切回 A 股第 1 名主线。</div>
           <div class="dp"><b>第二层：主线内 ETF Top2（60/40）</b>在主线对应细分赛道内，按各自跟踪全收益指数的同一进攻得分选前 2 名，基准权重 60% / 40%；若主线只有 1 个细分赛道，基准权重为 60%，剩余 40% 配短融。</div>
           <div class="dp"><b>进攻型六维闸门与收益口径</b>用沪深300六维快频分 F 控制权益比例（A 股与港股主线统一适用）：F ≥ −0.15 满仓（基准权重 ×1），−0.65 ≤ F &lt; −0.15 半仓（×0.5），F &lt; −0.65 清仓。（本策略阈值 −0.15 / −0.65，与指数策略的 0 / −0.4 不同；半仓 = 基准权重 ×0.5。）港股标的固定为对应港股通 ETF，上市满约 60 个交易日后才可入选；收益在 ETF 上市后用固定 ETF 真实复权收益，信号用全收益指数计算（不受分红除权干扰）。</div>
-          <div class="dp"><b>调仓时点、模拟盘持仓与闲置资金</b>每周五收盘计算信号；如需调仓，在下一交易日（通常周一）9:25 以开盘价卖出、9:30 开盘买入（均按开盘价成交），周中不调仓，单边万五按换手双边扣除成本；规则参数升级也只从下一个周五新信号起执行。页面顶部大字展示「模型目标」（最新周五信号目标，下一交易日开盘才成交），色条下方同时列出模拟盘「当前持有」的真实仓位——两者只在周五出信号到下一交易日开盘成交之间不同。未配权益的闲置余仓按「10 年国债趋势」配置：当 10 年国债ETF（511260）收盘价高于其 60 日均线时，余仓买入国债ETF 增强收益；低于或等于 60 日均线时退回短融（511360）计息，国债买卖同样计交易成本。</div>
+          <div class="dp"><b>调仓时点、实盘持仓与闲置资金</b>每周五收盘计算信号；如需调仓，在下一交易日（通常周一）9:25 以开盘价卖出、9:30 开盘买入（均按开盘价成交），周中不调仓，单边万五按换手双边扣除成本；规则参数升级也只从下一个周五新信号起执行。页面顶部大字展示「模型目标」（最新周五信号目标，下一交易日开盘才成交），色条下方同时列出实盘「当前持有」的真实仓位——两者只在周五出信号到下一交易日开盘成交之间不同。未配权益的闲置余仓按「10 年国债趋势」配置：当 10 年国债ETF（511260）收盘价高于其 60 日均线时，余仓买入国债ETF 增强收益；低于或等于 60 日均线时退回短融（511360）计息，国债买卖同样计交易成本。</div>
+          <div class="dp" style="grid-column:1 / -1"><b>本策略（含QDII）分支与实盘</b>紫色曲线自 2021-01-04 起锚定本策略 2020 年末净值在上方收益图分叉（同期指标按 2021-01-04 起计算）。规则：油气 QDII 并入石油石化子赛道池与 A 股油气竞争 Top2 60/40（嘉实 159518 与富国 513350 同指数固定只用嘉实；华宝 162411 与嘉实属同一美股油气上游聚类最多选 1 只，同分优先低费率 ETF）；科技、生物科技、消费 3 个海外 QDII 组独立进入第一层主线竞争（同一 3 分缓冲与 60/40 权重）。QDII 准入：上市满 60 交易日、近 20 日日均成交 ≥0.3 亿、20 日均溢价 ≤12%；净值动量信号滞后 2 个交易日使用。对照实盘与本策略实盘同日（2026-12-18）以 100 万现金起步，按当时信号与真实开盘价逐日重放建仓，之后每周五信号下一交易日开盘同步调仓，持仓明细在下方第二个按钮内查看。</div>
           <div class="dp" id="ss-doc-live"></div>
           <div class="dp" style="grid-column:1 / -1"><b>收益口径与已知局限</b><div id="ss-method" style="margin-top:4px;line-height:1.8"></div></div>
         </div>
@@ -1034,7 +1072,7 @@
         <h2 class="h2">策略检验</h2>
       </div>
     </div>
-    <p class="obs-sub" style="margin:0 0 18px">每日收盘自动对账模拟盘与同期回测 · 每季度评估样本外有效性（样本未满前只记录、不调参）</p>
+    <p class="obs-sub" style="margin:0 0 18px">每周六数据更新后（或手动更新时）自动对账实盘与同期回测 · 每季度评估样本外有效性（样本未满前只记录、不调参）</p>
 
     <section class="eds-sec" style="padding-top:8px">
       <div class="eds-head"><h3>四策略对账总览</h3></div>
@@ -1042,7 +1080,7 @@
     </section>
 
     <section class="eds-sec" style="padding-top:22px">
-      <div class="eds-head"><h3>净值对比 · 近 2 年回测与实盘模拟</h3><span class="meta">粗红线 = 实盘模拟（起点归一）· 点击策略名直达详情</span></div>
+      <div class="eds-head"><h3>净值对比 · 近 2 年回测与实盘</h3><span class="meta">粗红线 = 实盘（起点归一）· 点击策略名直达详情</span></div>
       <div class="mon-grid" id="mon-grid"></div>
     </section>
 
@@ -1313,32 +1351,43 @@
 
 </main>
 
-<script src="echarts.min.js"></script>
-<script src="data-overlay.js?v=2026121301"></script>
-<script src="corr.js?v=2026121703"></script>
-<script src="riskret.js?v=2026121301"></script>
-<script src="home.js?v=202612251802"></script>
-<script src="btc.js?v=202612251802"></script>
-<script src="regime_ic.js?v=2026120301"></script>
-<script src="factorlab.js?v=202612101007"></script>
-<script src="sixdim.js?v=2026121901"></script>
-<script src="cta.js?v=2026122102"></script>
-  <script src="alloc.js?v=2026122421"></script>
-<script src="option.js?v=2026121605"></script>
-<script src="ptl.js?v=2026121102"></script>
-<script src="phase.js?v=2026120402"></script>
-<script src="global.js?v=2026121301"></script>
-<script src="gold.js?v=2026121618"></script>
-<script src="silver.js?v=2026121618"></script>
-<script src="metal_kline.js?v=2026121703"></script>
-<script src="paper.js?v=2026122421"></script>
-<script src="astate.js?v=2026120101"></script>
-<script src="weekly_changes.js?v=2026121618"></script>
-<script src="sectors_city.js?v=2026121619"></script>
-<script src="sector_strat.js?v=2026122415"></script>
-<script src="strategy_monitor.js?v=2026122303"></script>
-<script src="catalyst_pool.js?v=2026122419"></script>
-<script src="invest.js?v=2026122205"></script>
-<script src="app.js?v=2026122707"></script>
+<footer class="site-foot">
+  <div class="wrap site-foot-inner">
+    <div class="site-foot-l" id="today-visit" title="今日去重访客：同一浏览器当天只计 1 人，每日零点重置"><span>今日阅览：</span><b id="tv-num">—</b><span id="tv-unit" hidden> 人</span></div>
+    <div class="site-foot-r">
+      <span class="sf-item">微信：<b id="wx-id-copy" class="sf-copy" title="点击复制微信号">saviorbill</b></span>
+      <span class="sf-sep">·</span>
+      <span class="sf-item">公众号：<b>逆势而为</b></span>
+    </div>
+  </div>
+</footer>
+
+<script src="echarts.min.js?v=ef12c5c6"></script>
+<script>window.WAW_BUILD_V = "6c70ffefb4";</script>
+<script src="data-overlay.js?v=7754e16a"></script>
+<script src="corr.js?v=a1a03eb1"></script>
+<script src="riskret.js?v=474f6697"></script>
+<script src="home.js?v=d9fc5e10"></script>
+<script src="btc.js?v=c75504fa"></script>
+<script src="regime_ic.js?v=855cf02d"></script>
+<script src="factorlab.js?v=e8a81407"></script>
+<script src="sixdim.js?v=bc9c9813"></script>
+<script src="cta.js?v=8929e909"></script>
+  <script src="alloc.js?v=e12211b1"></script>
+<script src="option.js?v=b8e30f7b"></script>
+<script src="ptl.js?v=6d71c271"></script>
+<script src="phase.js?v=0306f2d8"></script>
+<script src="global.js?v=af48d7ae"></script>
+<script src="gold.js?v=26f4c1a8"></script>
+<script src="silver.js?v=48bd69ae"></script>
+<script src="metal_kline.js?v=97c3dc73"></script>
+<script src="paper.js?v=488ca6cd"></script>
+<script src="astate.js?v=b060e6d9"></script>
+<script src="weekly_changes.js?v=5a65a85a"></script>
+<script src="sector_strat.js?v=df16f7c0"></script>
+<script src="strategy_monitor.js?v=78d75104"></script>
+<script src="catalyst_pool.js?v=593182b8"></script>
+<script src="invest.js?v=bde61233"></script>
+<script src="app.js?v=f9b6a79e"></script>
 </body>
 </html>

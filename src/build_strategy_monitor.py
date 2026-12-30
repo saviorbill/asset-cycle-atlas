@@ -38,7 +38,7 @@ def perf_of(nav):
     return float(ret), mdd, sh
 
 
-def compare_strategy(key, name, route, dates, bt_cum, live_rows, bt_mdd_full, bt_ic=None, ppy=52, note="", pending=None, trades_count=0):
+def compare_strategy(key, name, route, dates, bt_cum, live_rows, bt_mdd_full, bt_ic=None, ppy=52, note="", pending=None, trades_count=0, min_points=4, sample_unit="期"):
     bt_s = pd.Series([1.0 + (v or 0.0) for v in bt_cum], index=pd.to_datetime(dates)).sort_index()
     bt_s = bt_s[~bt_s.index.duplicated(keep="last")]
     lv = pd.DataFrame(live_rows).dropna(subset=["d", "nav"]) if live_rows else pd.DataFrame(columns=["d", "nav"])
@@ -74,21 +74,24 @@ def compare_strategy(key, name, route, dates, bt_cum, live_rows, bt_mdd_full, bt
 
     live_ret = round(float(lv.iloc[-1] / lv.iloc[0] - 1) * 100, 2) if len(lv) >= 2 else 0.0
     lv_mdd = float((lv / lv.cummax() - 1.0).min() * 100) if len(lv) >= 2 else 0.0
-    if len(bt_sub) >= 2 and start is not None and lv.index[-1] >= bt_sub.index[0]:
-        bt_same = round(float(bt_sub.asof(lv.index[-1]) / bt_sub.iloc[0] - 1) * 100, 2)
+    pre_bt = bt_s[bt_s.index <= start] if start is not None else pd.Series(dtype=float)
+    if start is not None and lv.index[-1] >= (pre_bt.index[0] if len(pre_bt) else start):
+        base_val = float(pre_bt.iloc[-1]) if len(pre_bt) else float(bt_sub.iloc[0])
+        bt_same = round(float(bt_s.asof(lv.index[-1]) / base_val - 1) * 100, 2)
     else:
         bt_same = None
     diff_pp = round(live_ret - bt_same, 2) if bt_same is not None else None
 
     mdd_ratio = round(abs(lv_mdd / bt_mdd_full), 2) if bt_mdd_full and lv_mdd < -0.05 else 0.0
-    if len(lv) < 4:
-        status, status_note = "样本积累中", "模拟盘运行不足 4 期，暂只做工程对账，不做有效性结论"
+    if len(lv) < min_points:
+        status, status_note = "样本积累中", "实盘运行不足 %d %s（当前 %d），仅记录真实净值对账，暂不做有效性结论" % (min_points, sample_unit, len(lv))
     elif (mdd_ratio and mdd_ratio > 1.3) or (corr is not None and corr < 0.5):
-        status, status_note = "预警", "回撤超过回测 1.3 倍或跟踪相关性低于 0.5，需排查执行或策略失效"
+        status, status_note = "预警", "实盘回撤超过回测 1.3 倍或跟踪相关性低于 0.5，需排查执行或策略失效"
     elif (mdd_ratio and mdd_ratio > 1.0) or (corr is not None and corr < 0.7):
-        status, status_note = "关注", "回撤接近/超过回测极值或跟踪相关性低于 0.7，建议下季度重点复核"
+        status, status_note = "关注", "实盘回撤接近/超过回测极值或跟踪相关性低于 0.7，建议下季度重点复核"
     else:
-        status, status_note = "正常", "模拟盘回撤与跟踪关系处于回测合理区间内"
+        status = "正常"
+        status_note = ("实盘样本未满 8 个周期，跟踪相关性待积累" if corr is None else "实盘回撤与跟踪关系处于回测合理区间内")
 
     # 绘图：近 2 年回测 + 模拟盘叠加（起点=100）
     cut = bt_s.index[-1] - pd.Timedelta(days=730)
@@ -123,7 +126,7 @@ def main():
     strategies = []
 
     # 1. 板块轮动（日频估值，周频信号）
-    ss = load_web_js("sector_strat.js", "sector_strat")
+    ss = load_json(os.path.join(APP_DATA, "sector_strat_plain.json")) or load_web_js("sector_strat.js", "sector_strat")
     sp = load_json(os.path.join(APP_DATA, "sector_strat_state.json"))
     if ss and sp:
         pend = sp.get("pending")
@@ -165,14 +168,14 @@ def main():
     op = load_web_js("option.js", "option")
     if op:
         opp = op.get("paper", {})
-        start_d = opp.get("start", op["asof"])
-        rows = [dict(d=start_d, nav=1.0), dict(d=op["asof"], nav=opp.get("nav", 1.0))] if op["asof"] > start_d else [dict(d=start_d, nav=1.0)]
+        rows = opp.get("history_daily") or opp.get("history") or []
         bt_ic = op["stats"]["combo"]["sharpe"]
         rec = compare_strategy(
-            "option", "股指期权策略", "#option", op["dates"], op["curves"]["combo"],
+            "option", op.get("name", "期权策略"), "#option", op["dates"], op["curves"]["combo"],
             rows, op["stats"]["combo"]["mdd"], bt_ic=bt_ic,
-            ppy=52, note="事件驱动 · 每 20~30 笔平仓评估胜率与盈亏比",
-            pending=None, trades_count=len(op.get("trades", [])))
+            ppy=252, note="事件博弈抄底 · 50 万实盘账本逐日结算 · 年均约1~2笔，以年度维度跟踪",
+            pending=None, trades_count=int(len(opp.get("trades", []))), min_points=30, sample_unit="个交易日")
+        rec["inception"] = opp.get("inception") or rec.get("inception")
         rec["pf"] = op["stats"]["combo"]["pf"]
         rec["win_rate"] = op["stats"]["combo"]["win_rate"]
         strategies.append(rec)
@@ -181,10 +184,10 @@ def main():
         asof=max(x["asof"] for x in strategies if x["asof"]),
         strategies=strategies,
         rules=dict(
-            daily="每日收盘随数据更新自动结算模拟盘，对比同期回测（工程对账）",
+            daily="每周六数据更新后（或手动更新时）自动结算实盘账本，与同期回测逐日对账",
             monthly="每 4 周体检换手率、胜率与回撤极值，只看异常不调参",
             quarterly="每季度（13 周）评估样本外有效性，每半年（26 周）做统计定论",
-            option="股指期权为事件驱动，每累计 20~30 笔平仓评估胜率、盈亏比与最大回撤",
+            option="期权事件抄底为低频策略（年均约1~2笔），以年度维度复盘信号质量与权利金回撤，不因短期未触发调参",
             warn="预警线：回撤 > 1.3×回测最大回撤，或跟踪相关性 < 0.5；关注线：回撤 > 1.0×回测或相关性 < 0.7",
         ),
     )
@@ -193,7 +196,7 @@ def main():
     open(OUT, "w", encoding="utf-8").write(js)
     print("策略体检看板 → %s（%.1f KB，%d 个策略）" % (OUT, os.path.getsize(OUT) / 1024, len(strategies)))
     for x in strategies:
-        print("  %-14s %s ｜ 模拟盘 %+.2f%% vs 回测 %s%% ｜ 相关性 %s ｜ 跟踪误差 %s%%" % (
+        print("  %-14s %s ｜ 实盘 %+.2f%% vs 回测 %s%% ｜ 相关性 %s ｜ 跟踪误差 %s%%" % (
             x["name"], x["status"], x["live_ret"], x["bt_same_ret"], x["corr"], x["te"]))
 
 

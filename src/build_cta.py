@@ -3,7 +3,7 @@
 
 策略：20 日/10 日、55 日/20 日、120 日/60 日三组通道投票 · 120 日趋势效率比≥0.08 · 基差复合 · 周五按综合分优选 前 8 名（单板块≤2，
 缓冲带+8）定方向与单位，仓位风控每日调整（周定方向、日频调敞口）。
-回测与模拟盘执行口径一致：每日收盘确定目标敞口 → 下一交易日开盘价成交，含移仓成本、不计额外固定利息。
+回测与实盘执行口径一致：每日收盘确定目标敞口 → 下一交易日开盘价成交，含移仓成本、不计额外固定利息。
 """
 import json
 import os
@@ -22,7 +22,7 @@ from exp_turtle_cta import run_turtle, perf, COST  # noqa: E402
 
 OUT = os.path.join(ROOT, "web", "cta.js")
 STATE_FP = os.path.join(APP_DATA, "cta_paper_state.json")
-TARGET_VOL = 0.15
+TARGET_VOL = 0.20
 TOP_K = 8
 PER_SECTOR = 2
 BUFFER = 8
@@ -284,6 +284,14 @@ def update_paper(data, weights_now, sig_rows, latest_day):
     # 生成下一交易日待执行调仓单（目标与当前持仓有实质差异时）
     changed = (set(pos.keys()) != set(weights_now.keys())) or any(
         abs(pos.get(k, 0) - weights_now.get(k, 0)) > 0.005 for k in set(pos) | set(weights_now))
+    # 未成交挂单若目标权重与新模型目标不一致（如波动预算调整），按新模型目标刷新，历史净值与持仓不动
+    if pending is not None and latest_day < pd.Timestamp(pending["exec_date"]):
+        p_diff = any(abs(float(pending["weights"].get(k, 0)) - float(weights_now.get(k, 0))) > 0.005 for k in set(pending["weights"]) | set(weights_now))
+        if p_diff:
+            pending["weights"] = dict(weights_now)
+            pending["note"] = "调仓 " + "、".join(
+                "%s%s" % (SYM_CN.get(k.split("_", 1)[1], k.split("_", 1)[1].split(".")[0]), "多" if w > 0 else "空")
+                for k, w in sorted(weights_now.items(), key=lambda x: -abs(x[1])))
     if pending is None and (changed or (not pos and weights_now)):
         note = ("建仓 " if not pos else "调仓 ") + "、".join(
             "%s%s" % (SYM_CN.get(k.split("_", 1)[1], k.split("_", 1)[1].split(".")[0]), "多" if w > 0 else "空")
@@ -307,53 +315,68 @@ def main():
 
     alloc = json.loads(re.search(r"window.WAW.alloc=(\{.*\});",
                                  open(os.path.join(ROOT, "web", "alloc.js")).read(), re.S).group(1))
-    wk_idx = pd.to_datetime(alloc["backtest"]["dates"])   # alloc（轮动）本身是周频，仅用于混合线
-    # 日频序列（2012-01-01 起，与统计口径一致）
+    # 首屏与主图：2012 年起全期回测口径（目标波动 20%）
     dd = daily_ret.loc["2012-01-01":].dropna()
     dates = [d.strftime("%Y-%m-%d") for d in dd.index]
-    cum_cta = [round(float(x), 3) for x in ((1 + dd).cumprod() - 1).values]
+    cum_cta = [round(float(x), 4) for x in ((1 + dd).cumprod() - 1).values]
     r0_d = r0.reindex(dd.index).fillna(0.0)
-    cum_s2 = [round(float(x), 3) for x in ((1 + r0_d).cumprod() - 1).values]
-    wk_cta = (1 + daily_ret).resample("W-FRI").prod() - 1
-    wk_alloc = (1 + pd.Series(alloc["backtest"]["gated"], index=wk_idx, dtype=float)).pct_change(fill_method=None).fillna(0)
-    blend_wk = 0.5 * wk_alloc + 0.5 * wk_cta.reindex(wk_idx).fillna(0)
-    nav_blend = (1 + blend_wk).cumprod()
-    nb = nav_blend.reindex(dd.index).ffill()
-    cum_blend = [None if pd.isna(x) else round(float(x - 1), 3) for x in nb.values]
+    cum_s2 = [round(float(x), 4) for x in ((1 + r0_d).cumprod() - 1).values]
+    p_full = perf(dd)
+    p_turtle_full = perf(r0_d.loc[dd.index])
+    nav_full = (1 + dd).cumprod()
+    mm_full = (1 + dd).resample("ME").prod() - 1
+    stats = dict(cagr=p_full["cagr"], sharpe=p_full["sharpe"], sortino=p_full["sortino"],
+                 mdd=p_full["mdd"], vol=p_full["vol"], calmar=round(p_full["cagr"] / abs(p_full["mdd"]), 2),
+                 max_uw=max_uw(nav_full), month_win=round(float((mm_full > 0).mean()) * 100, 1))
+    classic_full_stats = dict(cagr=p_turtle_full["cagr"], sharpe=p_turtle_full["sharpe"], mdd=p_turtle_full["mdd"], vol=p_turtle_full["vol"])
 
-    p_cta = perf(daily_ret.loc["2012-01-01":])
-    b_x = blend_wk.dropna()
-    b_nav = (1 + b_x).cumprod()
-    b_vol = float(b_x.std() * np.sqrt(52))
-    p_blend = dict(cagr=round(float(b_nav.iloc[-1] ** (52.0 / len(b_x)) - 1) * 100, 2),
-                   sharpe=round(float(b_x.mean() * 52 / b_vol), 2),
-                   mdd=round(float((b_nav / b_nav.cummax() - 1).min()) * 100, 2), vol=round(b_vol * 100, 1))
-    nav_daily = (1 + daily_ret.loc["2012-01-01":]).cumprod()
-    mm = (1 + daily_ret.loc["2012-01-01":]).resample("ME").prod() - 1
-    stats = dict(cagr=p_cta["cagr"], sharpe=p_cta["sharpe"], sortino=p_cta["sortino"],
-                 mdd=p_cta["mdd"], vol=p_cta["vol"], calmar=round(p_cta["cagr"] / abs(p_cta["mdd"]), 2),
-                 max_uw=max_uw(nav_daily), month_win=round(float((mm > 0).mean()) * 100, 1),
-                 blend_cagr=p_blend["cagr"], blend_sharpe=p_blend["sharpe"], blend_mdd=p_blend["mdd"])
+    # 下方对比表：同区间口径（2017-01-23 起，与轮动基准共同有效起点；缺失区间不做 fillna(0)）
+    wk_idx = pd.to_datetime(alloc["backtest"]["dates"])
+    alloc_nav = (1.0 + pd.Series(alloc["backtest"]["gated"], index=wk_idx, dtype=float)).dropna().sort_index()
+    wk_alloc = alloc_nav.pct_change(fill_method=None).dropna()
+    wk_cta = (1 + daily_ret).resample("W-FRI").prod() - 1
+    blend_wk = (0.5 * wk_alloc + 0.5 * wk_cta.reindex(wk_alloc.index)).dropna()
+    first_f = blend_wk.index[0]
+    r0_full = r0.reindex(daily_ret.index)
+    b_nav_wk = (1 + blend_wk).cumprod()
+    b_nav_d = b_nav_wk.reindex(daily_ret.index.union(b_nav_wk.index)).ffill().reindex(daily_ret.index)
+    b_ret_d = b_nav_d.pct_change(fill_method=None)
+    idx17 = daily_ret.loc[first_f:].dropna().index.intersection(b_ret_d.loc[first_f:].dropna().index).intersection(r0_full.loc[first_f:].dropna().index)
+    r_c17, r_b17, r_t17 = daily_ret.loc[idx17], b_ret_d.loc[idx17], r0_full.loc[idx17]
+    def p_stat(r):
+        d = perf(r)
+        return dict(cagr=d["cagr"], sharpe=d["sharpe"], mdd=d["mdd"], vol=d["vol"])
+    st17 = p_stat(r_c17)
+    b_st17 = p_stat(r_b17)
+    t_st17 = p_stat(r_t17)
+    b_series_d = pd.Series(np.nan, index=daily_ret.index)
+    b_series_d.loc[idx17] = ((1 + r_b17).cumprod() - 1.0).values
+    cum_blend = [None if pd.isna(x) else round(float(x), 4) for x in b_series_d.loc[dd.index].values]
 
     yearly = []
-    for y, grp in daily_ret.loc["2012-01-01":].groupby(daily_ret.loc["2012-01-01":].index.year):
+    for y, grp in dd.groupby(dd.index.year):
         if len(grp) >= 20:
-            bw = blend_wk[blend_wk.index.year == y]
-            yearly.append(dict(year=int(y), ret=round(float(((1 + grp).prod() - 1) * 100), 1),
-                               blend=round(float(((1 + bw).prod() - 1) * 100), 1)))
+            row_y = dict(year=int(y), ret=round(float(((1 + grp).prod() - 1) * 100), 1))
+            if y >= int(first_f.year):
+                bw = blend_wk[blend_wk.index.year == y]
+                row_y["blend"] = round(float(((1 + bw).prod() - 1) * 100), 1) if len(bw) >= 10 else None
+            else:
+                row_y["blend"] = None
+            yearly.append(row_y)
 
     paper = update_paper(data, weights_now, sig_rows, latest_day)
     payload = dict(
         asof=latest_day.strftime("%Y-%m-%d"), target_vol=int(TARGET_VOL * 100),
-        dates=dates, backtest=dict(cta=cum_cta, blend50=cum_blend, classic=cum_s2,
-                                   stats=stats, yearly=yearly),
-        signals=sig_rows, blend_stats=p_blend, pool_history=pool_history,
+        dates=dates, bt_window=dict(start=dates[0], end=dates[-1], common_start=str(idx17[0].date())),
+        backtest=dict(cta=cum_cta, blend50=cum_blend, classic=cum_s2,
+                      stats=stats, bt2017=st17, classic_stats=t_st17, classic_full_stats=classic_full_stats, yearly=yearly),
+        signals=sig_rows, blend_stats=b_st17, pool_history=pool_history,
         universe=(pd.read_csv(os.path.join(APP_DATA, "cta_universe.csv")).to_dict("records")
                   if os.path.exists(os.path.join(APP_DATA, "cta_universe.csv")) else []),
         paper=paper,
         method="25 个商品期货主力连续复权 · 20 日/10 日、55 日/20 日、120 日/60 日三组通道投票（≥2 通道同向开仓）· 120 日趋势效率比≥0.08 趋势过滤 · "
                "基差同向满仓/反向半仓 · 周五按综合分优选 前 8 名（单板块≤2、缓冲带+8）并确定下周方向与单位 · "
-               "板块敞口≤1/3 · 组合目标波动 15%（总敞口≤3.5 倍）按日调整 · 每日收盘定目标敞口、下一交易日开盘成交 · 含移仓与双边万四成本。",
+               "板块敞口≤1/3 · 组合目标波动 20%（总敞口≤3.5 倍）按日调整 · 每日收盘定目标敞口、下一交易日开盘成交 · 含移仓与双边万四成本。",
     )
     with open(OUT, "w", encoding="utf-8") as f:
         f.write("/* generated by src/build_cta.py */\nwindow.WAW = window.WAW || {};\nwindow.WAW.cta=")

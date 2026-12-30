@@ -111,6 +111,19 @@ button { font-family: inherit; }
 }
 .nav-asof .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--blue); box-shadow: 0 0 0 4px rgba(47,107,255,.12); }
 
+
+.hero-cta-row { display: flex; align-items: center; gap: 14px; margin-top: 20px; flex-wrap: wrap; }
+.today-visit {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 7px 15px; border-radius: 999px;
+  background: #F7FAFF; border: 1px solid #E3ECFF;
+  font-size: 13px; color: var(--muted); white-space: nowrap; line-height: 1.3;
+}
+.today-visit .tv-dot { width: 7px; height: 7px; border-radius: 50%; background: #2F6BFF; box-shadow: 0 0 0 3px rgba(47,107,255,.12); }
+.today-visit .tv-label { font-weight: 500; }
+.today-visit .tv-num { font-size: 16px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; margin-left: 2px; }
+.today-visit .tv-unit { font-size: 12px; color: var(--muted); }
+
 /* ---------------- 通用排版 ---------------- */
 .kicker { font-size: 12.5px; letter-spacing: .24em; text-transform: uppercase; color: var(--blue); font-weight: 700; }
 .h1 { font-family: var(--display); font-size: 78px; line-height: 1.02; font-weight: 700; letter-spacing: -.035em; margin: 0; color: var(--ink); }
@@ -423,6 +436,20 @@ table.data tr.on td { background: var(--bg-2); font-weight: 700; }
 .placeholder {
   border: 1px dashed var(--line-2); border-radius: 14px;
   padding: 56px; text-align: center; color: var(--muted); font-size: 16px;
+}
+
+
+.site-foot { border-top: 1px solid var(--line, #E6EBF2); background: #FFFFFF; margin-top: 24px; }
+.site-foot-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding-top: 22px; padding-bottom: 28px; }
+
+.site-foot-r { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.site-foot-l, .site-foot-r { font-size: 13px; color: var(--muted); line-height: 1.4; }
+.site-foot-l b, .site-foot-r b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.sf-sep { color: var(--faint, #B7C2CF); }
+.sf-copy { cursor: pointer; }
+.sf-copy:hover { color: var(--blue); }
+@media (max-width: 720px) {
+  .site-foot-inner { flex-direction: column; align-items: flex-start; gap: 12px; padding-top: 18px; padding-bottom: 24px; }
 }
 
 footer.foot { border-top: 1px solid var(--line); padding: 34px 0 48px; font-size: 13px; color: var(--faint); }
@@ -1554,12 +1581,21 @@ footer.foot { border-top: 1px solid var(--line); padding: 34px 0 48px; font-size
 
 /* #ss-stats 是 6 列表格（含卡玛列），单独给列宽，避免沿用 5 列 34%+16.5%×5=116.5% 撑出横向滚动 */
 #ss-stats { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-#ss-stats .stats-tbl th:first-child { width: 24%; }
-#ss-stats .stats-tbl th:nth-child(n+2) { width: 15.2%; }
+#ss-stats .stats-tbl { min-width: 640px; }
+#ss-stats .stats-tbl th:first-child, #ss-stats .stats-tbl td:first-child { width: 19%; }
+#ss-stats .stats-tbl th:nth-child(n+2), #ss-stats .stats-tbl td:nth-child(n+2) { width: 13.5%; }
+.ss-paper-row { display: grid; grid-template-columns: 140px 185px minmax(0, 1fr); align-items: center; gap: 0 12px; }
+.ss-paper-row .ss-plabel { font-size: 14px; font-weight: 700; }
+.ss-paper-row .ss-pnav { font-size: 14px; font-weight: 700; color: var(--ink); white-space: nowrap; }
+.ss-ppend span { display: inline-block; line-height: 1.5; }
+@media (max-width: 720px) {
+  .ss-paper-row { grid-template-columns: 1fr auto; row-gap: 6px; margin-bottom: 8px; }
+  .ss-paper-row .ss-ppend { grid-column: 1 / -1; }
+  .ss-ppend span { white-space: normal !important; display: block; padding: 5px 10px !important; font-size: 12px !important; }
+  #ss-stats .stats-tbl { min-width: 640px; }
+}
 @media (max-width: 520px) {
   #ss-stats .stats-tbl td, #ss-stats .stats-tbl th { padding: 8px 3px; font-size: 11.5px; }
-  #ss-stats .stats-tbl th:first-child { width: 26%; }
-  #ss-stats .stats-tbl th:nth-child(n+2) { width: 14.8%; }
 }
 
 @media (max-width: 520px) {
@@ -1592,4 +1628,46 @@ footer.foot { border-top: 1px solid var(--line); padding: 34px 0 48px; font-size
 @media (max-width: 900px) {
   .strat-kv-wrap { grid-template-columns: 1fr !important; gap: 20px; }
   .strat-live-line { white-space: normal; }
+}
+
+
+@media (max-width: 720px) {
+  #opt-act { font-size: 26px !important; line-height: 1.25; word-break: break-word; overflow-wrap: anywhere; }
+  #opt-s-map .eds-head, #opt-s-how .eds-head, #opt-s-hold .eds-head { flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+  #opt-stats, #opt-monitor, #opt-yearly, #opt-trades, #opt-pp-trades, #opt-contracts { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  #opt-monitor .ind-table th, #opt-monitor .ind-table td,
+  #opt-yearly .ind-table th, #opt-yearly .ind-table td,
+  #opt-trades .ind-table th, #opt-trades .ind-table td,
+  #opt-pp-trades .ind-table th, #opt-pp-trades .ind-table td { white-space: nowrap; padding-left: 0; padding-right: 10px; }
+}
+
+@media (max-width: 720px) {
+  #view-option .wrap { max-width: 100%; overflow-x: hidden; }
+  #view-option .dd-bar { flex-wrap: wrap; gap: 6px; }
+  #opt-s-map .eds-head { flex-direction: column; align-items: flex-start; }
+}
+
+@media (max-width: 720px) {
+  #opt-stats { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  #opt-stats .stats-tbl { min-width: 680px; }
+  #opt-stats .stats-tbl td, #opt-stats .stats-tbl th { white-space: nowrap; overflow: visible; text-overflow: clip; }
+  #opt-metrics .mrow .mv { white-space: nowrap; font-size: clamp(11px, 3.6vw, 16px); }
+}
+
+/* ---- 2026-12-30 手机端三处真实重叠/裁切修复 ---- */
+@media (max-width: 520px) {
+  /* 统一四个策略页指标条字号（CTA 的「313 交易日」在 390 宽会折成两行） */
+  .mrow .mv { font-size: clamp(11px, 3.8vw, 16px); }
+}
+@media (max-width: 720px) {
+  /* 期权统计表：第一列「主腿 · 事件/连跌抄底（5万/注）」等 nowrap 会把字数溢到 +42.0% 上 */
+  #opt-stats .stats-tbl th { white-space: normal; }
+  #opt-stats .stats-tbl td.l { white-space: normal; }
+}
+@media (max-width: 520px) {
+  /* 板块观察「事件催化与动量对照」小表：表头与主题列被 nowrap 裁掉（主题（动量排名）→ 7日催化 等） */
+  .cat-tbl th { white-space: normal; }
+  .cat-tbl td.l { white-space: normal !important; }
+  .cat-tbl th, .cat-tbl td { font-size: 11.5px; padding-left: 4px !important; padding-right: 4px !important; }
+  .cat-tbl th { line-height: 1.35; }
 }

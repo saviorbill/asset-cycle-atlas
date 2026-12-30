@@ -85,7 +85,8 @@ def export_index():
 
 
 def export_sector():
-    d = load_js("sector_strat.js", "sector_strat")
+    plain_fp = os.path.join(APP_DATA, "sector_strat_plain.json")
+    d = json.load(open(plain_fp, encoding="utf-8")) if os.path.exists(plain_fp) else load_js("sector_strat.js", "sector_strat")
     out = os.path.join(DESKTOP, FOLDERS["sector"])
     cur = d["current"]
     save_json(os.path.join(out, "当前信号.json"), cur)
@@ -149,7 +150,7 @@ def export_option():
     d = load_js("option.js", "option")
     out = os.path.join(DESKTOP, FOLDERS["option"])
     save_json(os.path.join(out, "当前信号.json"), dict(
-        asof=d["asof"], monitors=d["monitors"], positions=d["positions"], pending=d["pending"], strat_defs=d["strat_defs"]))
+        asof=d["asof"], monitors=d["monitors"], positions=d["positions"], pending=d["pending"], strat_defs=d.get("strat_defs", d.get("params", {}))))
     save_json(os.path.join(out, "模拟盘状态.json"), d["paper"])
     save_csv(os.path.join(out, "回测业绩摘要.csv"),
              [dict(strategy=k, **v) for k, v in d["stats"].items()])

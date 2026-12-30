@@ -19,7 +19,7 @@ import pyarrow.parquet as pq
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
-from config import INDEX_CSV, CACHE_DIR, APP_DATA, PANEL_PARQUET, STOCK_BASIC_CSV, ETF_DAILY_CSV, ETF_BASIC_CSV  # noqa: E402
+from config import INDEX_CSV, CACHE_DIR, APP_DATA, PANEL_PARQUET, STOCK_BASIC_CSV, ETF_DAILY_CSV, ETF_BASIC_CSV, DATA_DIR  # noqa: E402
 from theme_map import THEME_MAP  # noqa: E402
 
 OUT = os.path.join(ROOT, "web", "sector_strat.js")
@@ -277,7 +277,7 @@ BOND_MA_N = 60
 
 
 def load_paper_px(codes):
-    """模拟盘定价：优先干净口径 fund_daily 缓存，缺失日期回退本地 ETF 日线表（不使用外部网页补价）。"""
+    """实盘定价：优先干净口径 fund_daily 缓存，缺失日期回退本地 ETF 日线表（不使用外部网页补价）。"""
     need = sorted(set(codes) | {PAPER_CASH_CODE})
     frames = []
     clean_pq = os.path.join(CACHE_DIR, "sector_clean_etf_daily.parquet")
@@ -290,17 +290,129 @@ def load_paper_px(codes):
     base = base[base["ts_code"].isin(need)].copy()
     base["date"] = pd.to_datetime(base["trade_date"].astype(str), format="%Y%m%d")
     frames.append(base[["ts_code", "date", "open", "close"]])
+    qd_pq = os.path.join(DATA_DIR, "qdii", "qdii_fund_daily.parquet")
+    if os.path.exists(qd_pq):
+        qd = pd.read_parquet(qd_pq)
+        qd = qd[qd["ts_code"].isin(need)].copy()
+        if len(qd):
+            qd["date"] = pd.to_datetime(qd["trade_date"].astype(str), format="%Y%m%d")
+            frames.append(qd[["ts_code", "date", "open", "close"]])
     df = pd.concat(frames, ignore_index=True)
     df = df.drop_duplicates(["ts_code", "date"], keep="first").sort_values(["ts_code", "date"])
     return {code: g.set_index("date").sort_index() for code, g in df.groupby("ts_code")}
 
 
-def run_sector_paper(target_picks, signal_date):
-    """正式模拟盘：100 万本金，周五信号 → 下一交易日开盘整手调仓，闲置资金按短融ETF收益计息。"""
+def init_c_paper_state_replay(state_fp, target_seq, inception_date, signal_asof_last):
+    """按主实盘同一 inception 日、100 万现金起步，用历史周五信号与真实开盘价逐日重放生成 C 实盘初始状态（仅起点不一致时执行一次）。"""
+    cash = float(PAPER_INIT_CAP)
+    positions, trades = {}, []
+    pending = None
+    last_sig = ""
+    sig_map = {x["signal_date"]: x["target_picks"] for x in target_seq if x["signal_date"] >= inception_date}
+    code_names = {}
+    for x in target_seq:
+        for p in x["target_picks"]:
+            code_names[p["code"]] = p["label"]
+    for p in (target_seq[-1]["target_picks"] if target_seq else []):
+        code_names[p["code"]] = p["label"]
+    code_names["511260.SH"] = "10年国债ETF"
+
+    need_codes = sorted(set(list(code_names.keys()) + [PAPER_CASH_CODE]))
+    px = load_paper_px(need_codes)
+    px = {c: df for c, df in px.items() if len(df)}
+    hs_days = pd.to_datetime(pd.read_csv(INDEX_CSV, usecols=["date"])["date"].astype(str), errors="coerce").dropna()
+    data_max = min([df.index.max() for df in px.values()] + ([hs_days.max()] if len(hs_days) else []))
+    start = pd.Timestamp(inception_date)
+    cash_ret = px[PAPER_CASH_CODE]["close"].pct_change() if PAPER_CASH_CODE in px else None
+    trade_days = px[PAPER_CASH_CODE].index
+    trade_days = trade_days[(trade_days >= start) & (trade_days <= data_max)]
+    nav = [dict(d=str(start.date()), nav=1.0)]
+    done = {nav[0]["d"]}
+    label_of = dict(code_names)
+
+    for d in trade_days:
+        ds = str(d.date())
+        if pending:
+            ed_req = pd.Timestamp(pending["exec_date"])
+            need_c = list(set(list(pending["target"].keys()) + list(positions.keys())))
+            if d >= ed_req and all(c in px and d in px[c].index for c in need_c):
+                ed = d
+                nav_open = cash + sum(sh * float(px[c].loc[ed, "open"]) for c, sh in positions.items() if c in px)
+                for c in list(positions.keys()):
+                    if c not in px or ed not in px[c].index:
+                        continue
+                    pr = float(px[c].loc[ed, "open"])
+                    sh_now = positions[c]
+                    cur_val = sh_now * pr
+                    tgt_val = pending["target"].get(c, 0.0) * nav_open
+                    if tgt_val == 0 or cur_val - tgt_val > max(500.0, 0.003 * nav_open):
+                        sh_sell = sh_now if tgt_val == 0 else min(sh_now, int((cur_val - tgt_val) / (pr * (1 - COST))))
+                        if sh_sell > 0:
+                            cash += sh_sell * pr * (1 - COST)
+                            left = sh_now - sh_sell
+                            if left > 0:
+                                positions[c] = left
+                            else:
+                                positions.pop(c, None)
+                            trades.append(dict(d=str(ed.date()), side="卖出", code=c,
+                                               name=label_of.get(c, c), px=round(pr, 3), shares=int(sh_sell)))
+                nav_open = cash + sum(sh * float(px[c].loc[ed, "open"]) for c, sh in positions.items() if c in px)
+                for code, wgt in sorted(pending["target"].items(), key=lambda kv: -kv[1]):
+                    if code not in px or ed not in px[code].index:
+                        continue
+                    pr = float(px[code].loc[ed, "open"])
+                    cur_val = positions.get(code, 0) * pr
+                    buy_val = wgt * nav_open - cur_val
+                    if buy_val > 1.0:
+                        sh = int(min(buy_val / (pr * (1 + COST)), cash / (pr * (1 + COST))))
+                        if sh > 0:
+                            cash -= sh * pr * (1 + COST)
+                            positions[code] = positions.get(code, 0) + sh
+                            trades.append(dict(d=str(ed.date()), side="买入", code=code,
+                                               name=label_of.get(code, code), px=round(pr, 3), shares=int(sh)))
+                pending = None
+
+        if ds not in done:
+            if cash_ret is not None and d in cash_ret.index and pd.notna(cash_ret.loc[d]):
+                cash *= (1 + float(cash_ret.loc[d]))
+            v = cash + sum(sh * float(px[c]["close"].asof(d)) for c, sh in positions.items() if c in px)
+            nav.append(dict(d=ds, nav=round(v / PAPER_INIT_CAP, 4)))
+            done.add(ds)
+
+        if ds in sig_map and ds > last_sig:
+            tw = {p["code"]: float(p["weight"]) / 100.0 for p in sig_map[ds]}
+            cur_close_val = {c: sh * float(px[c]["close"].asof(d)) for c, sh in positions.items() if c in px}
+            tot_close = cash + sum(cur_close_val.values())
+            tw_diff_ok = all(abs(cur_close_val.get(c, 0.0) / tot_close - tw.get(c, 0.0)) <= 0.02
+                             for c in set(list(cur_close_val.keys()) + list(tw.keys()))) if tot_close > 0 else False
+            fut = [x for x in trade_days if x > d]
+            ed_next = str(fut[0].date()) if fut else (pd.Timestamp(ds) + pd.Timedelta(days=3)).strftime("%Y-%m-%d")
+            if not tw_diff_ok:
+                cash_pct = max(0.0, 1.0 - sum(tw.values())) * 100
+                note_parts = ["%s %.0f%%" % (label_of.get(c, c), w * 100) for c, w in sorted(tw.items(), key=lambda kv: -kv[1])]
+                if cash_pct > 0.5:
+                    note_parts.append("短融现金 %.0f%%" % cash_pct)
+                pending = dict(signal_date=ds, exec_date=ed_next, target=tw,
+                               note="调仓至 " + " + ".join(note_parts))
+            else:
+                pending = None
+            last_sig = ds
+
+    st = dict(version="v1_qdii_c", inception=str(start.date()), cash=cash, positions=positions,
+              pending=pending, nav=nav, trades=trades, last_signal_asof=signal_asof_last or last_sig)
+    tmp = state_fp + ".tmp"
+    json.dump(st, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    os.replace(tmp, state_fp)
+
+
+def run_sector_paper(target_picks, signal_date, state_fp=None, paper_version=None, extra_names=None):
+    """正式实盘：100 万本金，周五信号 → 下一交易日开盘整手调仓，闲置资金按短融ETF收益计息。"""
+    state_fp = state_fp or STATE_FP
+    paper_version = paper_version or PAPER_VERSION
     tw = {p["code"]: float(p["weight"]) / 100.0 for p in target_picks}
     code2name = {p["code"]: p["label"] for p in target_picks}
     code2name[PAPER_CASH_CODE] = "短融ETF"
-    st = json.load(open(STATE_FP, encoding="utf-8")) if os.path.exists(STATE_FP) else {}
+    st = json.load(open(state_fp, encoding="utf-8")) if os.path.exists(state_fp) else {}
     # 补齐历史已成交持仓的 ETF 中文简称（避免展示裸代码）
     short_by_code = {}
     try:
@@ -310,6 +422,7 @@ def run_sector_paper(target_picks, signal_date):
     except Exception:
         short_by_code = {}
     short_by_code.update({"512690.SH": "酒ETF", "159151.SZ": "食品ETF", "511260.SH": "10年国债ETF"})
+    short_by_code.update(extra_names or {})
     for c in (st.get("positions") or {}).keys():
         if c not in code2name:
             code2name[c] = short_by_code.get(c, c)
@@ -321,12 +434,12 @@ def run_sector_paper(target_picks, signal_date):
 
     # 升级到 C5 干净口径时保留净值、现金、持仓与成交历史，但旧挂单作废、按新模型重新评估调仓
     if st.get("version") == "v3_paper":
-        st["version"] = PAPER_VERSION
+        st["version"] = paper_version
         st["pending"] = None
         st["last_signal_asof"] = None
-    elif st.get("version") != PAPER_VERSION:
+    elif st.get("version") != paper_version:
         today_s = pd.Timestamp.today().strftime("%Y-%m-%d")
-        st = dict(version=PAPER_VERSION, inception=today_s, cash=PAPER_INIT_CAP, positions={},
+        st = dict(version=paper_version, inception=today_s, cash=PAPER_INIT_CAP, positions={},
                   pending=None, nav=[dict(d=today_s, nav=1.0)], trades=[], last_signal_asof=None)
 
     px = load_paper_px(list(tw.keys()) + held + [PAPER_CASH_CODE])
@@ -435,9 +548,9 @@ def run_sector_paper(target_picks, signal_date):
     elif not st.get("last_signal_asof"):
         st["last_signal_asof"] = signal_date
 
-    tmp = STATE_FP + ".tmp"
+    tmp = state_fp + ".tmp"
     json.dump(st, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-    os.replace(tmp, STATE_FP)
+    os.replace(tmp, state_fp)
 
     nav_hist = st["nav"]
     cur_nav = nav_hist[-1]["nav"] if nav_hist else 1.0
@@ -737,6 +850,26 @@ def main():
     next_fri = last_fri + pd.Timedelta(days=7)
     paper = run_sector_paper(all_picks, str(last_fri.date()))
 
+    from sector_qdii_c import build_qdii_c_branch
+    c_branch = build_qdii_c_branch(dict(
+        d=d, cal=cal, sub_cal=sub_cal, fri_set=fri_set, sig_t=sig_t, sig_sub=sig_sub, a_tracks=a_tracks,
+        trk_ok=trk_ok, sig_hk_group=sig_hk_group, sig_hk_track=sig_hk_track, rs20_t_disp=rs20_t_disp,
+        rs120_t_disp=rs120_t_disp, hyb_ret=hyb_ret, hyb_gap=hyb_gap, cash_r=cash_r, fast=fast,
+        bond_ret=bond_ret, bond_gap=bond_gap, bond_ma_ok=bond_ma_ok, short_etf=short_etf, etf_of=etf_of,
+        base_r_s=r_s, perf_detail=perf_detail,
+    ))
+    c_state_fp = os.path.join(APP_DATA, "sector_strat_c_state.json")
+    main_inception = (json.load(open(STATE_FP, encoding="utf-8")).get("inception") if os.path.exists(STATE_FP) else None) or str(sub_cal[0].date())
+    cur_c_inception = json.load(open(c_state_fp, encoding="utf-8")).get("inception") if os.path.exists(c_state_fp) else None
+    if cur_c_inception != main_inception:
+        init_c_paper_state_replay(c_state_fp, c_branch["picks_seq"], main_inception, c_branch["signal_date"])
+    c_branch.pop("picks_seq", None)
+    c_branch["paper"] = run_sector_paper(
+        c_branch["current"]["all_picks"], c_branch["signal_date"],
+        state_fp=c_state_fp,
+        paper_version="v1_qdii_c", extra_names=c_branch["code_names"],
+    )
+
     stats_tbl = [dict(name="本策略", **st)]
     for name, n_s in [("20主题等权", ew_nav), ("沪深300", hs_nav)]:
         rr = n_s.pct_change(fill_method=None).fillna(0).iloc[1:]
@@ -762,7 +895,7 @@ def main():
         "信号始终用全收益指数计算；收益在 ETF 上市后取固定 ETF 的复权日收益（close/pre_close，含分红除权），上市前用同一全收益指数收益补齐（港股标的仅在 ETF 上市满 60 日后可入选，回测持仓无上市前指数成交）。"
         "仓位闸门（进攻型三级）：沪深300 六维快频分 F ≥ −0.15 满仓，−0.65 ≤ F < −0.15 半仓（×0.5），F < −0.65 清仓（A 股与港股主线统一适用）。"
         "闲置余仓管理（国债趋势过滤）：未被权益占用的余仓，在 10 年国债ETF（511260）收盘价高于其 60 日均线时配置 10 年国债ETF，低于或等于 60 日均线（或上市未满 60 个交易日）时退回短融（511360 日收益计息）；国债持仓买卖同样按换手率扣单边万五费用。"
-        "每周五收盘评估信号；如需调仓，在下一交易日（通常为周一，节假日顺延）9:25 以开盘价（集合竞价价）卖出旧标的、9:30 开盘买入新标的（回测与模拟盘均按当日开盘价成交），单边万五按换手双边扣除。历史业绩不代表未来表现。"
+        "每周五收盘评估信号；如需调仓，在下一交易日（通常为周一，节假日顺延）9:25 以开盘价（集合竞价价）卖出旧标的、9:30 开盘买入新标的（回测与实盘均按当日开盘价成交），单边万五按换手双边扣除。历史业绩不代表未来表现。"
     )
     payload = dict(
         asof=str(last_d.date()), start=str(sub_cal[0].date()), end=str(sub_cal[-1].date()),
@@ -779,15 +912,16 @@ def main():
                      theme_crowd=round(crowd, 1), picks=eq_picks, all_picks=all_picks, cash_weight=cash_w, bond_weight=bond_w,
                      bond_ma_ok=bool(last_snap["bond_ma_ok"]), live_diff=bool(live_diff),
                      sub_rank=sub_rank, theme_top5=theme_top5),
-        paper=paper,
+        paper=paper, c_branch=c_branch,
         method=method,
     )
-    js = "window.WAW = window.WAW || {};\nwindow.WAW.sector_strat=%s;\n" % json.dumps(
-        payload, ensure_ascii=False, separators=(",", ":"))
-    tmp = OUT + ".tmp"
-    open(tmp, "w", encoding="utf-8").write(js)
-    os.replace(tmp, OUT)
+    from encrypt_sector_data import save_sector_outputs
+    save_sector_outputs(payload)
     ptxt = " + ".join("%s %d%%" % (p["label"], p["weight"]) for p in all_picks) + (" + 短融现金 %d%%" % cash_w if cash_w > 0 else "")
+    cbm = c_branch["m2021"]
+    print("方案C分支（%s 起）：年化 %+.2f%%（同期本策略 %+.2f%%）｜ 回撤 %.2f%%（同期 %.2f%%）｜ 实盘净值 %.4f 持仓 %d 项" % (
+        c_branch["branch_start"], cbm["c"]["cagr"], cbm["base"]["cagr"], cbm["c"]["mdd"], cbm["base"]["mdd"],
+        c_branch["paper"]["nav"], len(c_branch["paper"]["positions"])))
     print("本策略（板块轮动）→ %s（%.1f KB）｜ 年化 %+.2f%% ｜ 回撤 %.2f%% ｜ 夏普 %.2f ｜ 卡玛 %.2f ｜ 换手 %.2f ｜ 当前主线：%s（%s，F=%.2f）→ %s" % (
         OUT, os.path.getsize(OUT) / 1024, st["cagr"], st["mdd"], st["sharpe"], st["calmar"], st["turnover"], cur_theme, gate_label, f_val, ptxt))
 

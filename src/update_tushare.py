@@ -322,7 +322,38 @@ def build_panel():
     return out
 
 
+ZZ1000_AMT_PQ = os.path.join(APP_DATA, "cache", "zz1000_daily_amount.parquet")
+
+
+def update_zz1000_amount(pro):
+    """增量更新中证1000(000852.SH)官方成交额缓存（彩票腿地量比值用，独立于指数收盘价表）。"""
+    old = pd.read_parquet(ZZ1000_AMT_PQ) if os.path.exists(ZZ1000_AMT_PQ) else pd.DataFrame(columns=["date", "close", "amount"])
+    last = pd.Timestamp(old["date"].max()) if len(old) else pd.Timestamp("2021-01-01")
+    end = _end_date()
+    start = (last - pd.Timedelta(days=15)).strftime("%Y%m%d")
+    if start > end:
+        start = (pd.Timestamp(end) - pd.Timedelta(days=30)).strftime("%Y%m%d")
+    df = call(pro, "index_daily", ts_code="000852.SH", start_date=start, end_date=end)
+    if df is None or not len(df):
+        print("中证1000成交额: 无新数据，沿用缓存")
+        return
+    df = df[["trade_date", "close", "amount"]].copy()
+    df["date"] = pd.to_datetime(df["trade_date"].astype(str)).dt.tz_localize(None)
+    df["close"] = pd.to_numeric(df["close"], errors="coerce")
+    df["amount"] = pd.to_numeric(df["amount"], errors="coerce")
+    out = pd.concat([old, df[["date", "close", "amount"]]], ignore_index=True).dropna(subset=["date", "amount"])
+    out = out.drop_duplicates("date", keep="last").sort_values("date")
+    tmp = ZZ1000_AMT_PQ + ".tmp"
+    out.to_parquet(tmp, index=False)
+    os.replace(tmp, ZZ1000_AMT_PQ)
+    print("中证1000成交额缓存更新到 %s（%d 行）" % (out["date"].max().strftime("%Y-%m-%d"), len(out)), flush=True)
+
+
 def update_index(pro):
+    try:
+        update_zz1000_amount(pro)
+    except Exception as exc:
+        print("[警告] 中证1000成交额缓存更新失败（沿用本地缓存）: %s" % str(exc)[:80], flush=True)
     idx = pd.read_csv(INDEX_CSV, dtype={"date": str})
     last = idx["date"].max()
     end = _end_date()
@@ -775,7 +806,7 @@ def update_mf(pro):
 def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else "all"
     if mode not in ("panel", "index", "basic", "margin", "limit",
-                    "valuation", "global", "etf", "opt", "hk", "mf", "downstream", "all"):
+                    "valuation", "global", "etf", "opt", "au_opt", "hk", "mf", "downstream", "all"):
         print(__doc__)
         sys.exit(1)
     if mode == "downstream":
@@ -796,6 +827,12 @@ def main():
         update_etf(pro)
     if mode in ("opt", "all"):
         update_opt(pro)
+    if mode in ("au_opt", "all"):
+        try:
+            import update_au_opt
+            update_au_opt.run(pro=pro)
+        except Exception as exc:
+            print("[au_opt] 黄金期权更新失败（沿用本地缓存，不影响主更新）: %s" % str(exc)[:120], flush=True)
     if mode in ("hk", "all"):
         update_hk(pro)
     if mode in ("mf", "all"):
