@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.join(ROOT, "src"))
 from config import INDEX_CSV, CACHE_DIR, APP_DATA, PANEL_PARQUET, STOCK_BASIC_CSV, ETF_DAILY_CSV, ETF_BASIC_CSV, DATA_DIR  # noqa: E402
 from theme_map import THEME_MAP  # noqa: E402
 
-OUT = os.path.join(ROOT, "web", "sector_strat.js")
+OUT = os.path.join(ROOT, "web", "sector_strat_local.js")
 STATE_FP = os.path.join(APP_DATA, "sector_strat_state.json")
 SUB_CACHE = os.path.join(CACHE_DIR, "sub_industry_mv_daily.parquet")
 COST = 0.0005
@@ -916,14 +916,14 @@ def main():
         method=method,
     )
     from encrypt_sector_data import save_sector_outputs
-    save_sector_outputs(payload)
+    _out_sz = save_sector_outputs(payload)
     ptxt = " + ".join("%s %d%%" % (p["label"], p["weight"]) for p in all_picks) + (" + 短融现金 %d%%" % cash_w if cash_w > 0 else "")
     cbm = c_branch["m2021"]
     print("方案C分支（%s 起）：年化 %+.2f%%（同期本策略 %+.2f%%）｜ 回撤 %.2f%%（同期 %.2f%%）｜ 实盘净值 %.4f 持仓 %d 项" % (
         c_branch["branch_start"], cbm["c"]["cagr"], cbm["base"]["cagr"], cbm["c"]["mdd"], cbm["base"]["mdd"],
         c_branch["paper"]["nav"], len(c_branch["paper"]["positions"])))
     print("本策略（板块轮动）→ %s（%.1f KB）｜ 年化 %+.2f%% ｜ 回撤 %.2f%% ｜ 夏普 %.2f ｜ 卡玛 %.2f ｜ 换手 %.2f ｜ 当前主线：%s（%s，F=%.2f）→ %s" % (
-        OUT, os.path.getsize(OUT) / 1024, st["cagr"], st["mdd"], st["sharpe"], st["calmar"], st["turnover"], cur_theme, gate_label, f_val, ptxt))
+        OUT, _out_sz / 1024, st["cagr"], st["mdd"], st["sharpe"], st["calmar"], st["turnover"], cur_theme, gate_label, f_val, ptxt))
 
 
 if __name__ == "__main__":

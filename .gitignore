@@ -28,3 +28,7 @@ raw_pdf/
 
 # 备份
 *.bak*
+
+# 板块策略仅本机可见（公网只显示「策略抢救中」）：本地明文绝不提交
+web/sector_strat_local.js
+web/sector_strat.js

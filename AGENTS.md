@@ -796,3 +796,11 @@ asof, indices[], market_env, tactic_cash, tactic_threshold, method
   - ② 周频主线 + 日频仓位修正：`src/exp_sector_weekly_daily_position.py`（`build_common()` 纯本地秒级返回，结果 JSON `项目/cache/exp_sector_weekly_daily_position_result.json`）。原脚本文件结果为周频三档 +37.76%/回撤 −21.11%/换手 13.31x、日频三档 +38.10%/−21.20%、日频连续 +35.14%/−20.56%。**注意原脚本有两处口径瑕疵（12-30 复核确认）**：① `run_model` 在当天 `dt` 先算 `f_val`、`b_ok` 和主线权重 `w_new` 后立刻当天成交（用当天 `hyb_gap`/`bond_gap` 和开盘到收盘收益结算），存在「用当日收盘信号按当日开盘价成交」的前视（导致周频基线虚高至 37.76%，真实官方 T+1 为 33.10%）；② `d["fast"]` 来自 `fast_hs300.parquet`（578 个索引 **100% 是周五**）再 `ffill`，周内 `gm` 完全不变，日频多出的 37 次调仓全部来自国债 60 日均线 `b_ok`（用当天收盘算）引发的余仓国债↔短融切换。**按官方严格 T+1（当日收盘信号→次日开盘成交）重跑无未来函数对照**：官方周频年化 **+33.10%** / 回撤 **−21.81%** / 换手 12.77x；日频三档修正年化 **+32.84%** / 回撤 **−22.24%** / 换手 14.50x；日频连续年化 **+28.52%** / 回撤 −22.74% / 换手 14.33x——日频三档在真实可执行口径下同样无增量（年化更低、回撤更大、换手更高）。
   - ③ 盘中沪深300 跌阈值止损安全阀：`/tmp/sector_sv_test.py`（12-29 脚本仍在 `/tmp`，重启易丢）。基线（该脚本口径）年化 **+37.76% / 回撤 −21.11% / 换手 12.9x**：盘中跌 2.5% 减仓年化 **35.91%**（周五恢复）/ **29.47%**（站 MA20 恢复）；跌 3.0% 为 **36.06% / 33.35%**；跌 4.0% 为 **36.64%（回撤反扩至 −22.45%）/ 31.12%**。所有止损方案最大回撤均未缩小（−21.11%～−22.45%），年化却下降 1.1～8.3 个百分点。
   - ④ **期权盘中每 10 分钟实时监控脚本（真实用过微信推送）**：位于 **`/tmp/opt_monitor_today/`**（`monitor.py`、`push_via_claw.js`、`send_wx.js`），12-28～12-29 每 10 分钟检查中证1000 点位与期权触发线距离、通过 Kimi Claw「牛马一号」推送微信。设定当日 **15:05 自动退出**，`run.log` 停在 2026-12-29 15:05，**当前无进程运行，crontab / launchd 均未挂载**（`/tmp` 下重启电脑可能丢失，若需长期复用应移入正式目录并另设 launchd）。crontab 状态（2026-12-30 已执行用户指令删除）：`crontab` 中的**锂电池日报**（`lithium_daily_trigger.sh`）与**豆粕-国债策略**（`run_trigger.sh` 三条时段任务及注释）均已删除并复核无残留、无运行中进程；`SHELL/PATH`、全球宏观简报、新宏观择时推送、`live_trading.py` 早晚任务均保留未动（删除前 crontab 备份在 `/tmp/crontab_backup_20261230_121615.txt`）。
+
+## 板块策略门禁：改为「仅本机可见」（2026-12-30）
+
+- 按用户要求**取消口令输入 / AES 加密 / 专属授权链接 / 锁定本机按钮**。
+- 公网（GitHub Pages，任何非 localhost 的 hostname）的 `#sector` **永远只显示「策略抢救中」**（`app.js` 的 `sectorIsLocalHost()` 判定：localhost / 127.0.0.1 / ::1 / file: 才加载内容）。
+- 本机明文只放 `web/sector_strat_local.js`（已加入 `.gitignore`，**不提交、不部署**）；`build_sector_strat.py` 末尾调 `encrypt_sector_data.save_sector_outputs(payload)` 同时写 `APP_DATA/sector_strat_plain.json`（项目外）与该本地 JS，并删除旧的公开 `web/sector_strat.js`。
+- `index.html` 不再引用 `sector_strat.js`；`app.js` 在 localhost 动态插 `<script src="sector_strat_local.js?v=WAW_BUILD_V">`（缺失则继续显示打码页）。
+- 注意：git 历史旧提交里仍有 12-24 之前的明文旧快照（本改法不重写历史）。

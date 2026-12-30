@@ -950,35 +950,19 @@
   <section id="view-sector" class="sector-locked" hidden>
     <div class="wrap" style="padding-bottom:70px">
       <style>
-        #view-sector.sector-locked > .wrap > *:not(#sector-gate):not(#sector-auth-bar):not(style) { display: none !important; }
-        #sector-gate[hidden], #sector-auth-bar[hidden] { display: none !important; }
+        #view-sector.sector-locked > .wrap > *:not(#sector-gate):not(style) { display: none !important; }
+        #sector-gate[hidden] { display: none !important; }
         .sector-gate-box { box-sizing: border-box; width: 100%; max-width: 440px; margin: 0 auto; padding: 84px 16px 100px; text-align: center; }
         .sector-gate-tag { font-size: 12px; letter-spacing: 3px; color: #8A97A8; margin-bottom: 14px; }
         .sector-gate-title { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; font-size: 32px; font-weight: 600; color: #0A1220; letter-spacing: 2px; margin: 0 0 10px; }
-        .sector-gate-sub { font-size: 13px; color: #8A97A8; margin-bottom: 32px; }
-        .sector-gate-form { box-sizing: border-box; display: flex; gap: 8px; width: 100%; max-width: 296px; margin: 0 auto; }
-        .sector-gate-form input { flex: 1; min-width: 0; border: 1px solid #DDE4EE; border-radius: 6px; padding: 9px 12px; font-size: 13px; color: #0A1220; background: #fff; outline: none; }
-        .sector-gate-form input:focus { border-color: #2F6BFF; }
-        .sector-gate-form button { border: 0; border-radius: 6px; background: #0A1830; color: #fff; font-size: 13px; padding: 9px 14px; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
-        .sector-gate-err { min-height: 18px; margin-top: 10px; font-size: 12px; color: #D23B3B; }
-        .sector-auth-bar { text-align: right; padding-top: 10px; font-size: 12px; color: #8A97A8; }
-        .sector-auth-bar button { background: none; border: 0; padding: 2px 6px; font-size: 12px; color: #8A97A8; cursor: pointer; }
-        .sector-auth-bar button:hover { color: #2F6BFF; }
+        .sector-gate-sub { font-size: 13px; color: #8A97A8; }
       </style>
       <div id="sector-gate">
         <div class="sector-gate-box">
           <div class="sector-gate-tag">板块策略 · 访问受限</div>
           <h2 class="sector-gate-title">策略抢救中</h2>
-          <div class="sector-gate-sub">暂未对外开放，持有访问权限的用户请输入口令</div>
-          <form class="sector-gate-form" id="sector-gate-form" autocomplete="off">
-            <input type="password" id="sector-pw-input" placeholder="输入访问口令" autocomplete="current-password">
-            <button type="submit">进入</button>
-          </form>
-          <div class="sector-gate-err" id="sector-pw-err"></div>
+          <div class="sector-gate-sub">正在抢救中，敬请稍候</div>
         </div>
-      </div>
-      <div id="sector-auth-bar" class="sector-auth-bar" hidden>
-        <button type="button" id="sector-auth-copy">复制专属授权链接</button><span style="margin:0 4px">·</span><button type="button" id="sector-auth-lock">锁定本机</button>
       </div>
       <section class="eds-hero" id="ss-top" style="padding:38px 0 22px">
         <div class="eds-hero-l">
@@ -1363,7 +1347,7 @@
 </footer>
 
 <script src="echarts.min.js?v=ef12c5c6"></script>
-<script>window.WAW_BUILD_V = "6c70ffefb4";</script>
+<script>window.WAW_BUILD_V = "aac19f2b96";</script>
 <script src="data-overlay.js?v=7754e16a"></script>
 <script src="corr.js?v=a1a03eb1"></script>
 <script src="riskret.js?v=474f6697"></script>
@@ -1384,10 +1368,9 @@
 <script src="paper.js?v=488ca6cd"></script>
 <script src="astate.js?v=b060e6d9"></script>
 <script src="weekly_changes.js?v=5a65a85a"></script>
-<script src="sector_strat.js?v=df16f7c0"></script>
 <script src="strategy_monitor.js?v=78d75104"></script>
 <script src="catalyst_pool.js?v=593182b8"></script>
 <script src="invest.js?v=bde61233"></script>
-<script src="app.js?v=f9b6a79e"></script>
+<script src="app.js?v=6a0dd30d"></script>
 </body>
 </html>

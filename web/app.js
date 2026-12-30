@@ -3305,134 +3305,39 @@
     });
   }));
 
-  /* ---------------- 板块策略访问门禁（AES-GCM 口令加密数据，未授权只显示「策略抢救中」） ---------------- */
-  const SECTOR_LS_KEY = 'waw_sector_gate_pw_v1';
-  let sectorAuth = { unlocked: false, pw: null, data: null };
+  /* ---------------- 板块策略：仅本机可见；公网只显示「策略抢救中」 ---------------- */
+  let sectorAuth = { unlocked: false };
+
+  function sectorIsLocalHost() {
+    const h = location.hostname;
+    return location.protocol === 'file:' || h === 'localhost' || h === '127.0.0.1' || h === '::1' || h === '[::1]';
+  }
 
   function syncSectorLockUI() {
     const sec = document.getElementById('view-sector');
     const gate = document.getElementById('sector-gate');
-    const bar = document.getElementById('sector-auth-bar');
     if (!sec) return;
     sec.classList.toggle('sector-locked', !sectorAuth.unlocked);
     if (gate) gate.hidden = sectorAuth.unlocked;
-    if (bar) bar.hidden = !sectorAuth.unlocked;
-  }
-
-  function sectorB64Bytes(b64) {
-    const bin = atob(b64);
-    const out = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-    return out;
-  }
-
-  async function decryptSectorData(pw) {
-    const enc = window.WAW && window.WAW.sector_strat_enc;
-    if (!enc || !enc.b64) throw new Error('no_enc_data');
-    if (!window.crypto || !crypto.subtle) throw new Error('no_webcrypto');
-    const raw = sectorB64Bytes(enc.b64);
-    const salt = raw.slice(0, 16), iv = raw.slice(16, 28), ct = raw.slice(28);
-    const baseKey = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
-    const key = await crypto.subtle.deriveKey(
-      { name: 'PBKDF2', salt: salt, iterations: enc.iter || 100000, hash: 'SHA-256' },
-      baseKey, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
-    const plain = await crypto.subtle.decrypt(
-      { name: 'AES-GCM', iv: iv, additionalData: new TextEncoder().encode('waw-sector-v1') },
-      key, ct);
-    return JSON.parse(new TextDecoder().decode(plain));
-  }
-
-  async function unlockSectorWithPw(pw, remember) {
-    if (!pw) return false;
-    if (sectorAuth.unlocked && sectorAuth.pw === pw && sectorAuth.data) return true;
-    try {
-      const data = await decryptSectorData(pw);
-      if (!data || !data.backtest) return false;
-      sectorAuth = { unlocked: true, pw: pw, data: data };
-      window.WAW.sector_strat = data;
-      if (remember) {
-        try { localStorage.setItem(SECTOR_LS_KEY, pw); } catch (e) {}
-      }
-      syncSectorLockUI();
-      const sec = document.getElementById('view-sector');
-      if (sec && !sec.hidden) renderSectorStrat();
-      return true;
-    } catch (e) {
-      return false;
-    }
   }
 
   function initSectorGate() {
     syncSectorLockUI();
-    const form = document.getElementById('sector-gate-form');
-    const input = document.getElementById('sector-pw-input');
-    const errEl = document.getElementById('sector-pw-err');
-    if (form && input) {
-      form.addEventListener('submit', async e => {
-        e.preventDefault();
-        const pw = input.value.trim();
-        if (!pw) return;
-        const ok = await unlockSectorWithPw(pw, true);
-        if (ok) {
-          input.value = '';
-          if (errEl) errEl.textContent = '';
-        } else if (errEl) {
-          errEl.textContent = (window.crypto && crypto.subtle) ? '口令不正确，请重试' : '当前环境不支持解密，请用 localhost 或 https 打开';
-        }
-      });
-    }
-    const lockBtn = document.getElementById('sector-auth-lock');
-    if (lockBtn) {
-      lockBtn.addEventListener('click', () => {
-        try { localStorage.removeItem(SECTOR_LS_KEY); } catch (e) {}
-        try { delete window.WAW.sector_strat; } catch (e) { window.WAW.sector_strat = undefined; }
-        sectorAuth = { unlocked: false, pw: null, data: null };
-        location.reload();
-      });
-    }
-    const copyBtn = document.getElementById('sector-auth-copy');
-    if (copyBtn) {
-      copyBtn.addEventListener('click', () => {
-        if (!sectorAuth.pw) return;
-        const link = location.origin + location.pathname + '?sector_key=' + encodeURIComponent(sectorAuth.pw) + '#sector';
-        const done = () => {
-          copyBtn.textContent = '已复制专属链接';
-          setTimeout(() => { copyBtn.textContent = '复制专属授权链接'; }, 1800);
-        };
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(link).then(done).catch(() => { window.prompt('复制专属授权链接：', link); });
-        } else {
-          const ta = document.createElement('textarea');
-          ta.value = link; document.body.appendChild(ta); ta.select();
-          try { document.execCommand('copy'); done(); } catch (e) {}
-          document.body.removeChild(ta);
-        }
-      });
-    }
-
-    // URL 专属授权链接参数优先：验证通过后写入本机记忆并擦除地址栏参数
-    let urlPw = null;
-    try { urlPw = new URLSearchParams(location.search).get('sector_key'); } catch (e) {}
-    if (urlPw) {
-      try {
-        const qs = new URLSearchParams(location.search);
-        qs.delete('sector_key');
-        const rest = qs.toString();
-        history.replaceState({}, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
-      } catch (e) {}
-      unlockSectorWithPw(urlPw, true).then(ok => {
-        if (!ok && errEl) errEl.textContent = '授权链接口令无效，请手动输入口令';
-      });
-      return;
-    }
-    // 本机已记住的口令自动静默解锁
-    let saved = '';
-    try { saved = localStorage.getItem(SECTOR_LS_KEY) || ''; } catch (e) {}
-    if (saved) {
-      unlockSectorWithPw(saved, false).then(ok => {
-        if (!ok) { try { localStorage.removeItem(SECTOR_LS_KEY); } catch (e) {} }
-      });
-    }
+    if (!sectorIsLocalHost()) return;   // 公网（GitHub Pages）永远只显示「策略抢救中」
+    if (window.WAW && window.WAW.sector_strat) { sectorAuth.unlocked = true; syncSectorLockUI(); return; }
+    // 本机明文只放 web/sector_strat_local.js（.gitignore 排除，不进 GitHub）
+    const s = document.createElement('script');
+    s.src = 'sector_strat_local.js?v=' + (window.WAW_BUILD_V || Date.now());
+    s.onload = () => {
+      if (window.WAW && window.WAW.sector_strat) {
+        sectorAuth.unlocked = true;
+        syncSectorLockUI();
+        const sec = document.getElementById('view-sector');
+        if (sec && !sec.hidden) renderSectorStrat();
+      }
+    };
+    s.onerror = () => { sectorAuth.unlocked = false; syncSectorLockUI(); };
+    document.head.appendChild(s);
   }
 
   function renderSectorStrat() {

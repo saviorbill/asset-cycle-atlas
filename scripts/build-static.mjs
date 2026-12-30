@@ -7,6 +7,6 @@ execFileSync('/usr/bin/python3', ['src/bump_asset_versions.py'], { stdio: 'inher
 rmSync('dist', { recursive: true, force: true });
 cpSync('web', 'dist', {
   recursive: true,
-  filter: src => !/(^|[\\/])dist([\\/]|$)/.test(src)
+  filter: src => !/(^|[\\/])dist([\\/]|$)/.test(src) && !/sector_strat_local\.js$/.test(src)
 });
 console.log('Static site built at dist/');
